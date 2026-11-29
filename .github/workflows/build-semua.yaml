@@ -25,6 +25,18 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Uji Node (tanpa browser)
+        run: |
+          set -e
+          (cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js)
+          (cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js)
+          (cd public/kdmp-pos-sembako && node alat/uji-mesin.js)
+
       - name: Build 3 modul & timpa file HTML di public/
         run: |
           # 1. Build modul Akuntansi Unit Baru & timpa ke public/
@@ -35,9 +47,10 @@ jobs:
           (cd public/kdmp-pos-sembako && python3 build.py)
           cp -f public/kdmp-pos-sembako/dist/*.html public/kdmp-pos-sembako.html
 
-          # 3. Build modul USP (akuntansiApp) & timpa ke public/
+          # 3. Build modul USP & simpan sebagai public/kdmp-usp.html
+          #    (JANGAN diarahkan ke akuntansiApp.html: itu berkas akuntansiApp lama)
           (cd public/kdmp-usp && python3 build.py)
-          cp -f public/kdmp-usp/dist/*.html public/akuntansiApp.html
+          cp -f public/kdmp-usp/dist/*.html public/kdmp-usp.html
 
       - name: Upload 3 file HTML akhir sebagai Artifact (ZIP)
         uses: actions/upload-artifact@v4
@@ -46,7 +59,7 @@ jobs:
           path: |
             public/kdmp-akuntansi-unit-baru.html
             public/kdmp-pos-sembako.html
-            public/akuntansiApp.html
+            public/kdmp-usp.html
 
       - name: Simpan dan timpa file ke repositori
         run: |

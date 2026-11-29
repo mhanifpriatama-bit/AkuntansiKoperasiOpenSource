@@ -72,56 +72,47 @@ Perangkat lunak ini memiliki nilai sejarah pengabdian masyarakat yang istimewa:
 
 ## 📂 Struktur Repositori
 
-Aplikasi ini menyediakan dua jalur implementasi yang dapat disesuaikan dengan kebutuhan:
+Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skrip build, dan uji sendiri. Berkas HTML di `public/` dihasilkan otomatis dari folder sumbernya; ubah sumbernya, bukan berkas hasilnya.
+
+| Folder sumber | Aplikasi | Hasil build (jangan diedit tangan) |
+| --- | --- | --- |
+| `public/kdmp-akuntansi-unit-baru-modular/` | akuntansiApp: jurnal, Buku Besar, laporan, konsolidasi | `public/kdmp-akuntansi-unit-baru.html` |
+| `public/kdmp-pos-sembako/` | POS Sembako: kasir, stok FIFO | `public/kdmp-pos-sembako.html` |
+| `public/kdmp-usp/` | Aplikasi USP: anggota, simpanan, pinjaman, kas harian | `public/kdmp-usp.html` |
+
+`public/akuntansiApp.html` adalah berkas akuntansiApp versi sebelumnya dan tidak dihasilkan oleh alur build. Tiap aplikasi bertukar data dengan akuntansiApp lewat berkas JSON sesuai kontrak (lihat spesifikasi kontrak di folder POS dan README tiap folder).
 
 ```text
-├── LICENSE                             # Lisensi resmi Apache-2.0
-├── NOTICE                              # Dokumen atribusi resmi KDMP & Mahasiswa PKN STAN
-├── README.md                           # Dokumentasi komprehensif proyek
-│
+├── CLAUDE.md                           # Panduan kerja untuk asisten AI dan kontributor
+├── build-semua.sh                      # Membangun ketiga aplikasi sekaligus
+├── .github/workflows/build-semua.yaml  # Build otomatis saat folder sumber berubah di main
 ├── public/
-│   └── kdmp-modular/                   # PILIHAN A: Versi Murni Vanilla ES Modules (Zero Build Step)
-│       ├── index.html                  # Shell HTML mandiri (dapat dibuka langsung di browser)
-│       ├── LICENSE                     # Salinan lisensi Apache-2.0
-│       ├── css/
-│       │   └── style.css               # Styling original akuntansi & media print A4
-│       └── js/
-│           ├── state.js                # State reaktif terpusat & sinkronisasi window
-│           ├── config.js               # Konfigurasi spesifikasi LPK/LR, COA, & Logo Base64
-│           ├── crypto.js               # Web Crypto: PBKDF2, AES-GCM, SHA-256 tokens
-│           ├── db.js                   # Adapter IndexedDB & snapshot manager
-│           ├── accounting-engine.js    # Mesin hitung saldo, penyusutan aset, & kartu stok
-│           ├── export.js               # Formatter Rupiah, tanggal ID, ekspor XLS, CSV, PDF
-│           ├── ui-renderers.js         # Renderer tabel ke-13 tab laporan keuangan
-│           ├── auth.js                 # Autentikasi multi-unit & background sync
-│           └── main.js                 # Entry point bootstrapper
-│
-└── src/                                # PILIHAN B: Versi Modern React 19 + TypeScript + Tailwind
-    ├── components/                     # Komponen UI modern, dashboard analitik, & blueprint open source
-    ├── services/                       # Accounting engine TypeScript modern
-    └── types/                          # TypeScript definitions untuk model data akuntansi
+│   ├── kdmp-akuntansi-unit-baru-modular/   # sumber akuntansiApp (src/, alat/, build.py)
+│   ├── kdmp-pos-sembako/                   # sumber POS Sembako
+│   ├── kdmp-usp/                           # sumber aplikasi USP
+│   └── *.html                              # hasil build, siap dibagikan
+└── src/                                # Versi React 19 + TypeScript (jalur terpisah)
 ```
 
 ---
 
 ## 🚀 Cara Menjalankan
 
-### 1. Menjalankan Versi Murni Vanilla ES Modules (Pilihan A)
-Versi ini tidak memerlukan instalasi Node.js atau dependensi apa pun. Cukup letakkan folder `/public/kdmp-modular/` di web server statis apa pun (Nginx, Apache, GitHub Pages, Vercel, Live Server VS Code):
+### 1. Memakai aplikasi (tanpa instalasi)
+Buka berkas `public/kdmp-akuntansi-unit-baru.html`, `public/kdmp-pos-sembako.html`, atau `public/kdmp-usp.html` langsung di browser. Tidak perlu server atau Node.js.
+
+### 2. Membangun dan menguji dari sumber
 ```bash
-# Akses langsung di browser setelah server berjalan:
-http://localhost:3000/kdmp-modular/index.html
+./build-semua.sh                          # bangun ketiganya (butuh Python 3)
+cd public/kdmp-usp && python3 build.py    # atau satu per satu
+node alat/uji-inti.js && node alat/uji-layanan.js
 ```
+Uji tiap folder dijelaskan di README folder itu.
 
-### 2. Menjalankan Versi React + TypeScript (Pilihan B)
+### 3. Menjalankan Versi React + TypeScript
 ```bash
-# 1. Pastikan dependensi terpasang
 npm install
-
-# 2. Jalankan development server
-npm run dev
-
-# 3. Buka browser di http://localhost:3000
+npm run dev     # http://localhost:3000
 ```
 
 ---
