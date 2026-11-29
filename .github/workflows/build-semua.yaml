@@ -1,0 +1,57 @@
+name: Build & Timpa HTML Utama
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'public/kdmp-akuntansi-unit-baru-modular/**'
+      - 'public/kdmp-pos-sembako/**'
+      - 'public/kdmp-usp/**'
+  workflow_dispatch: # Tombol jalankan manual di tab Actions
+
+permissions:
+  contents: write
+
+jobs:
+  build-dan-timpa:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build 3 modul & timpa file HTML di public/
+        run: |
+          # 1. Build modul Akuntansi Unit Baru & timpa ke public/
+          (cd public/kdmp-akuntansi-unit-baru-modular && python3 build.py)
+          cp -f public/kdmp-akuntansi-unit-baru-modular/dist/*.html public/kdmp-akuntansi-unit-baru.html
+
+          # 2. Build modul POS Sembako & timpa ke public/
+          (cd public/kdmp-pos-sembako && python3 build.py)
+          cp -f public/kdmp-pos-sembako/dist/*.html public/kdmp-pos-sembako.html
+
+          # 3. Build modul USP (akuntansiApp) & timpa ke public/
+          (cd public/kdmp-usp && python3 build.py)
+          cp -f public/kdmp-usp/dist/*.html public/akuntansiApp.html
+
+      - name: Upload 3 file HTML akhir sebagai Artifact (ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-build-html-utama
+          path: |
+            public/kdmp-akuntansi-unit-baru.html
+            public/kdmp-pos-sembako.html
+            public/akuntansiApp.html
+
+      - name: Simpan dan timpa file ke repositori
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@://github.com"
+          git add public/
+          git commit -m "Auto-build dan perbarui 3 HTML utama" || exit 0
+          git push
