@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USP Koperasi Merah Putih</title>
+<style>
+:root{--m:#b3261e;--g:#1f2937;--l:#e5e7eb;--b:#f8fafc}
+*{box-sizing:border-box}body{font:14px/1.45 system-ui,sans-serif;margin:0;color:var(--g);background:var(--b)}
+header{background:var(--m);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+header b{font-size:16px}nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid var(--l)}
+nav button{border:1px solid var(--l);background:#fff;padding:6px 12px;border-radius:6px;cursor:pointer}nav button.on{background:var(--m);color:#fff;border-color:var(--m)}
+main{padding:16px;max-width:1100px;margin:auto}h3,h4{margin:.6em 0 .3em}
+.k{background:#fff;border:1px solid var(--l);border-radius:8px;padding:12px;margin:0 0 12px}
+.baris{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.baris label{display:flex;flex-direction:column;font-size:12px;gap:2px}
+input,select,button{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}button{cursor:pointer;background:#fff}button.p{background:var(--m);color:#fff;border-color:var(--m)}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px solid var(--l);padding:5px 8px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.c{color:#6b7280;font-size:12px}.no{color:var(--m)}.ok{color:#15803d}#pesan{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:8px;color:#fff;display:none;z-index:9}
+#kunci{max-width:360px;margin:12vh auto}
+@media print{header,nav,.tdk{display:none!important}.k{border:0}}
+</style></head><body>
+<div id="akar"></div><div id="pesan"></div>
+<script>
+/*
+ * Inti hitung aplikasi USP: logika murni tanpa tampilan dan tanpa penyimpanan, dapat diuji di Node.
+ * Rupiah = bilangan bulat. Tanggal = 'YYYY-MM-DD'. Kontrak ke akuntansiApp: Spesifikasi Kontrak USP v1.
+ *
+ *   jadwal(p)                    jadwal angsuran flat | efektif | anuitas
+ *   alokasi(jadwal, bayar, jml)  pembagian satu pembayaran: denda -> jasa -> pokok, angsuran tertua dulu
+ *   ringkasPinjaman(pinj, trx, tgl, dendaParam)   sisa pokok, tagihan, tunggakan, umur
+ *   saldoSimpanan(trx, anggotaId, sub)
+ *   bangunDataUsp(o)             jurnal harian ringkas + kontrol + checksum (async)
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat(); else root.USP = buat();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const KOM = { PEL: 'Penerimaan Kas dari Pelayanan kepada Anggota', SIM: 'Simpanan Anggota', LAIN: 'Penerimaan Pendapatan Lain-lain' };
+  const bulat = Math.round;
+
+  function tambahBulan(iso, n) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1 + n, 1));
+    const akhir = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+    t.setUTCDate(Math.min(d, akhir));
+    return t.toISOString().slice(0, 10);
+  }
+  const selisihHari = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+  /** p: {pokok, tenor, metode:'flat'|'efektif'|'anuitas', suku (per bulan, mis. 0.015), tglCair} -> [{ke, jatuhTempo, pokok, jasa}] */
+  function jadwal(p) {
+    const { pokok: P, tenor: n, metode, suku: r, tglCair } = p;
+    if (!(P > 0) || !(n >= 1) || !(r >= 0)) throw new Error('Pokok, tenor, dan suku jasa tidak valid.');
+    if (!['flat', 'efektif', 'anuitas'].includes(metode)) throw new Error('Metode tidak dikenal: ' + metode);
+    const A = metode === 'anuitas' ? (r === 0 ? P / n : (P * r) / (1 - Math.pow(1 + r, -n))) : 0;
+    const out = [];
+    let sisa = P;
+    for (let ke = 1; ke <= n; ke++) {
+      let jasa, pok;
+      if (metode === 'flat') { jasa = bulat(P * r); pok = bulat(P / n); }
+      else if (metode === 'efektif') { jasa = bulat(sisa * r); pok = bulat(P / n); }
+      else { jasa = bulat(sisa * r); pok = bulat(A) - jasa; }
+      if (ke === n) pok = sisa; // selisih pembulatan ke angsuran terakhir
+      pok = Math.min(pok, sisa);
+      out.push({ ke, jatuhTempo: tambahBulan(tglCair, ke), pokok: pok, jasa });
+      sisa -= pok;
+    }
+    return out;
+  }
+
+  /** Menyebar total yang sudah dibayar ke angsuran, tertua dulu. Hasil: [{jasaSisa, pokokSisa}] per angsuran. */
+  function sisaPerAngsuran(jd, bayarJasa, bayarPokok) {
+    let j = bayarJasa, k = bayarPokok;
+    return jd.map((a) => {
+      const pj = Math.min(a.jasa, j); j -= pj;
+      const pk = Math.min(a.pokok, k); k -= pk;
+      return { ke: a.ke, jatuhTempo: a.jatuhTempo, jasaSisa: a.jasa - pj, pokokSisa: a.pokok - pk };
+    });
+  }
+
+  /** bayar: {pokok, jasa} yang sudah dibayar. Mengembalikan {denda, jasa, pokok, lebih}; lebih > 0 berarti melebihi tagihan. */
+  function alokasi(jd, bayar, jumlah, denda) {
+    let sisa = jumlah;
+    const d = Math.min(sisa, denda || 0); sisa -= d;
+    let jasa = 0, pokok = 0;
+    for (const a of sisaPerAngsuran(jd, bayar.jasa, bayar.pokok)) {
+      const j = Math.min(sisa, a.jasaSisa); jasa += j; sisa -= j;
+      const k = Math.min(sisa, a.pokokSisa); pokok += k; sisa -= k;
+      if (sisa <= 0) break;
+    }
+    return { denda: d, jasa, pokok, lebih: sisa };
+  }
+
+  const efektif = (trx) => (trx || []).filter((t) => !t.dibatalkan);
+  const tanda = (t) => (t.pembalik ? -1 : 1);
+
+  /** dendaParam: {mode:'tetap'|'persen', nilai}; bawaan nol sampai kebijakan ditetapkan. */
+  function hitungDenda(tunggakan, hari, prm) {
+    if (!prm || !(tunggakan > 0) || !(hari > 0)) return 0;
+    if (prm.mode === 'tetap') return bulat(prm.nilai || 0);
+    if (prm.mode === 'persen') return bulat(tunggakan * (prm.nilai || 0) * hari);
+    return 0;
+  }
+
+  function ringkasPinjaman(pinj, trx, tgl, dendaParam) {
+    const jd = pinj.jadwal;
+    const mine = efektif(trx).filter((t) => t.pinjamanId === pinj.id && t.jenis === 'angsur' && t.tgl <= tgl);
+    const bayar = mine.reduce((s, t) => ({ pokok: s.pokok + tanda(t) * t.pokok, jasa: s.jasa + tanda(t) * t.jasa }), { pokok: 0, jasa: 0 });
+    const sisa = sisaPerAngsuran(jd, bayar.jasa, bayar.pokok);
+    const jatuh = sisa.filter((a) => a.jatuhTempo <= tgl && (a.jasaSisa > 0 || a.pokokSisa > 0));
+    const tunggakan = jatuh.reduce((s, a) => s + a.jasaSisa + a.pokokSisa, 0);
+    const umur = jatuh.length ? selisihHari(jatuh[0].jatuhTempo, tgl) : 0;
+    return {
+      sisaPokok: pinj.pokok - bayar.pokok, sisaJasa: jd.reduce((s, a) => s + a.jasa, 0) - bayar.jasa,
+      tunggakan, umur, angsuranTunggak: jatuh.length, bayar,
+      lunas: pinj.pokok - bayar.pokok <= 0, dendaDisarankan: hitungDenda(tunggakan, umur, dendaParam)
+    };
+  }
+
+  function saldoSimpanan(trx, anggotaId, sub) {
+    return efektif(trx).filter((t) => t.anggotaId === anggotaId && t.sub === sub && (t.jenis === 'simpan' || t.jenis === 'tarik'))
+      .reduce((s, t) => s + tanda(t) * (t.jenis === 'simpan' ? t.jumlah : -t.jumlah), 0);
+  }
+
+  // ---------- Ekspor jurnal ke akuntansiApp ----------
+  const URUT = ['SIMPAN', 'TARIK', 'CAIR', 'ANGSUR', 'ADMIN', 'SETOR'];
+  const JENIS_TRX = { simpan: 'SIMPAN', tarik: 'TARIK', cair: 'CAIR', angsur: 'ANGSUR', adm: 'ADMIN', setorBank: 'SETOR' };
+
+  async function sha256(teks) {
+    const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function checksum(jurnal) {
+    const J = jurnal.map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
+    return sha256(JSON.stringify([J]));
+  }
+
+  /**
+   * o: {template, trx, dari, sampai, idBatch, dibuat, crkPersen?}
+   * Transaksi pembalik (pembalik:true) memuat angka asli dan diekspor sebagai baris berlawanan.
+   */
+  async function bangunDataUsp(o) {
+    const T = o.template, P = T.pemetaan;
+    const nama = {}, normal = {};
+    T.coa.forEach((a) => { nama[a[0]] = a[0] + ' ' + a[1]; normal[a[0]] = a[2]; });
+    const akun = (kode) => { if (!nama[kode]) throw new Error('Akun ' + kode + ' tidak ada di template.'); return nama[kode]; };
+    const kas = (cara) => (cara === 'bank' ? P.bank : P.kasTunai);
+    const aktif = efektif(o.trx).filter((t) => t.tgl >= o.dari && t.tgl <= o.sampai && JENIS_TRX[t.jenis]);
+    const hari = [...new Set(aktif.map((t) => t.tgl))].sort();
+    const jurnal = [];
+    for (const tgl of hari) {
+      const ymd = tgl.replace(/-/g, '');
+      for (const J of URUT) {
+        const grup = aktif.filter((t) => t.tgl === tgl && JENIS_TRX[t.jenis] === J);
+        if (!grup.length) continue;
+        const no = 'USP-' + ymd + '-' + J;
+        const jml = (f, saring) => grup.filter(saring || (() => true)).reduce((s, t) => s + tanda(t) * (f(t) || 0), 0);
+        const baris = (kode, debit, ket, kom) => {
+          if (!debit) return;
+          const r = { d: tgl, no, ak: akun(kode), db: debit > 0 ? debit : 0, kr: debit < 0 ? -debit : 0, ket };
+          if (kom) r.kom = kom;
+          jurnal.push(r);
+        };
+        const perCara = (f, c) => jml(f, (t) => (t.cara || 'tunai') === c);
+        if (J === 'SIMPAN') {
+          baris(P.kasTunai, perCara((t) => t.jumlah, 'tunai'), 'Setoran simpanan tunai', KOM.SIM);
+          baris(P.bank, perCara((t) => t.jumlah, 'bank'), 'Setoran simpanan transfer', KOM.SIM);
+          for (const [sub, peran] of [['pokok', 'simpananPokok'], ['wajib', 'simpananWajib'], ['sukarela', 'simpananSukarela']]) {
+            baris(P[peran], -jml((t) => t.jumlah, (t) => t.sub === sub), 'Setoran simpanan ' + sub);
+          }
+        } else if (J === 'TARIK') {
+          baris(P.simpananSukarela, jml((t) => t.jumlah), 'Penarikan simpanan sukarela');
+          baris(P.kasTunai, -perCara((t) => t.jumlah, 'tunai'), 'Penarikan simpanan sukarela', KOM.SIM);
+          baris(P.bank, -perCara((t) => t.jumlah, 'bank'), 'Penarikan simpanan sukarela', KOM.SIM);
+        } else if (J === 'CAIR') {
+          const neto = (t) => t.pokok - (t.provisi || 0) - (t.crk || 0);
+          baris(P.kredit, jml((t) => t.pokok), 'Pencairan pinjaman');
+          baris(P.kasTunai, -perCara(neto, 'tunai'), 'Pencairan pinjaman (neto provisi dan Dana CRK)', KOM.PEL);
+          baris(P.bank, -perCara(neto, 'bank'), 'Pencairan pinjaman (neto provisi dan Dana CRK)', KOM.PEL);
+          baris(P.provisi, -jml((t) => t.provisi), 'Provisi pinjaman');
+          baris(P.crk, -jml((t) => t.crk), 'Dana CRK' + (o.crkPersen ? ' ' + o.crkPersen + '%' : ''));
+        } else if (J === 'ANGSUR') {
+          const pj = (t) => t.pokok + t.jasa;
+          baris(P.kasTunai, perCara(pj, 'tunai'), 'Angsuran pokok dan jasa tunai', KOM.PEL);
+          baris(P.bank, perCara(pj, 'bank'), 'Angsuran pokok dan jasa transfer', KOM.PEL);
+          baris(P.kasTunai, perCara((t) => t.denda, 'tunai'), 'Denda keterlambatan tunai', KOM.LAIN);
+          baris(P.bank, perCara((t) => t.denda, 'bank'), 'Denda keterlambatan transfer', KOM.LAIN);
+          baris(P.kredit, -jml((t) => t.pokok), 'Angsuran pokok');
+          baris(P.jasaPinjaman, -jml((t) => t.jasa), 'Jasa pinjaman');
+          baris(P.denda, -jml((t) => t.denda), 'Denda keterlambatan');
+        } else if (J === 'ADMIN') {
+          baris(P.kasTunai, perCara((t) => t.jumlah, 'tunai'), 'Biaya administrasi anggota', KOM.LAIN);
+          baris(P.bank, perCara((t) => t.jumlah, 'bank'), 'Biaya administrasi anggota', KOM.LAIN);
+          baris(P.provisi, -jml((t) => t.jumlah), 'Biaya administrasi anggota');
+        } else if (J === 'SETOR') {
+          baris(P.bank, jml((t) => t.jumlah), 'Setoran kas ke bank');
+          baris(P.kasTunai, -jml((t) => t.jumlah), 'Setoran kas ke bank');
+        }
+      }
+    }
+    const totalDebit = jurnal.reduce((s, r) => s + r.db, 0), totalKredit = jurnal.reduce((s, r) => s + r.kr, 0);
+    const saldo = Object.assign({}, T.saldoReferensi);
+    jurnal.forEach((r) => {
+      const kode = r.ak.split(' ')[0];
+      if (!'123'.includes(kode[0])) return;
+      saldo[kode] = (saldo[kode] || 0) + (normal[kode] === 'Debit' ? r.db - r.kr : r.kr - r.db);
+    });
+    const saldoAkhir = {};
+    Object.keys(saldo).sort().forEach((k) => { saldoAkhir[k] = saldo[k]; });
+    return {
+      app: 'kdmp-usp-data', versi: 1, idBatch: o.idBatch, idTemplat: T.idTemplat, unit: 'USP', dibuat: o.dibuat,
+      periode: { dari: o.dari, sampai: o.sampai }, jurnal,
+      kontrol: { jumlahJurnal: jurnal.length, totalDebit, totalKredit, saldoAkhir, checksum: await checksum(jurnal) }
+    };
+  }
+
+  return { KOM, tambahBulan, selisihHari, jadwal, alokasi, hitungDenda, ringkasPinjaman, saldoSimpanan, bangunDataUsp, checksum, sisaPerAngsuran };
+});
+
+;
+/*
+ * Aturan transaksi aplikasi USP: logika murni di atas objek data (tanpa tampilan, tanpa penyimpanan).
+ * Setiap fungsi mengubah `data` hanya bila sah, dan mengembalikan {ok:true, ...} atau {ok:false, galat:'...'}.
+ * Tidak ada penghapusan: kesalahan dikoreksi dengan transaksi pembalik.
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat(require('./inti.js')); else root.USPL = buat(root.USP);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (U) {
+  'use strict';
+  const uuid = () => globalThis.crypto.randomUUID();
+  const gagal = (galat) => ({ ok: false, galat });
+  const bulat = Math.round;
+  const TGL = /^\d{4}-\d{2}-\d{2}$/;
+
+  function dataBaru() {
+    return {
+      versi: 1, anggota: [], pinjaman: [], trx: [], tutup: {}, batch: [], audit: [], seq: { anggota: 0, pinjaman: 0 }, template: null,
+      param: { provisiPersen: 1, crkPersen: 1, sukuBawaan: 0.015, denda: null, izinkanTidakAktif: false }
+    };
+  }
+  const catat = (data, oleh, aksi, detail) => data.audit.push({ ts: new Date().toISOString(), oleh: oleh || '', aksi, detail: detail || '' });
+  const efektif = (data) => data.trx.filter((t) => !t.dibatalkan);
+
+  function cekUmum(data, t, hariIni) {
+    if (!TGL.test(t.tgl || '')) return 'Tanggal tidak valid.';
+    if (hariIni && t.tgl > hariIni) return 'Tanggal depan tidak diizinkan.';
+    if (data.tutup[t.tgl]) return 'Kas tanggal ' + t.tgl + ' sudah ditutup. Koreksi lewat transaksi pembalik pada tanggal yang masih terbuka.';
+    if (!t.kasir || !String(t.kasir).trim()) return 'Nama kasir wajib diisi.';
+    return '';
+  }
+  function cekAnggota(data, id) {
+    const a = data.anggota.find((x) => x.id === id);
+    if (!a) return { galat: 'Anggota tidak ditemukan.' };
+    if (a.status === 'keluar') return { galat: 'Anggota sudah keluar.' };
+    if (a.status === 'tidak aktif' && !data.param.izinkanTidakAktif) return { galat: 'Anggota tidak aktif.' };
+    return { a };
+  }
+  const bilangan = (x) => Number.isInteger(x) && x > 0;
+
+  function tambahAnggota(data, f, oleh) {
+    const nama = String(f.nama || '').trim();
+    if (nama.length < 2) return gagal('Nama anggota minimal 2 karakter.');
+    const no = String(f.no || '').trim();
+    if (!no) return gagal('Nomor anggota wajib diisi (samakan dengan nomor anggota di aplikasi POS).');
+    if (data.anggota.some((x) => x.no.toLowerCase() === no.toLowerCase())) return gagal('Nomor anggota sudah dipakai: ' + no);
+    const a = { id: uuid(), no, nama, alamat: f.alamat || '', telepon: f.telepon || '', tglMasuk: f.tglMasuk || '', status: 'aktif' };
+    data.anggota.push(a);
+    catat(data, oleh, 'anggota.tambah', a.no + ' ' + a.nama);
+    return { ok: true, anggota: a };
+  }
+  function ubahStatus(data, id, status, oleh) {
+    const a = data.anggota.find((x) => x.id === id);
+    if (!a || !['aktif', 'tidak aktif', 'keluar'].includes(status)) return gagal('Anggota atau status tidak valid.');
+    const lama = a.status; a.status = status;
+    catat(data, oleh, 'anggota.status', a.no + ' ' + lama + ' -> ' + status);
+    return { ok: true };
+  }
+
+  function dasarTrx(data, t, hariIni) {
+    const g = cekUmum(data, t, hariIni); if (g) return g;
+    if (!['tunai', 'bank'].includes(t.cara || 'tunai')) return 'Cara bayar harus tunai atau bank.';
+    return '';
+  }
+  const dorong = (data, t) => { const x = Object.assign({ id: uuid(), cara: 'tunai', ts: new Date().toISOString() }, t); data.trx.push(x); catat(data, t.kasir, 'trx.' + t.jenis, JSON.stringify({ id: x.id, tgl: x.tgl })); return x; };
+
+  function setor(data, f, hariIni) {
+    let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
+    if (g) return gagal(g);
+    if (!['pokok', 'wajib', 'sukarela'].includes(f.sub)) return gagal('Jenis simpanan tidak dikenal.');
+    if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
+    return { ok: true, trx: dorong(data, { jenis: 'simpan', tgl: f.tgl, anggotaId: f.anggotaId, sub: f.sub, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
+  }
+  function tarik(data, f, hariIni) {
+    let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
+    if (g) return gagal(g);
+    if (f.sub !== 'sukarela') return gagal('Hanya simpanan sukarela yang bisa ditarik. Simpanan pokok dan wajib dikembalikan saat anggota keluar, di luar v1.');
+    if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
+    const saldo = U.saldoSimpanan(efektif(data), f.anggotaId, 'sukarela');
+    if (f.jumlah > saldo) return gagal('Penarikan melebihi saldo simpanan sukarela (' + saldo + ').');
+    return { ok: true, trx: dorong(data, { jenis: 'tarik', tgl: f.tgl, anggotaId: f.anggotaId, sub: 'sukarela', jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
+  }
+
+  // ---- Pinjaman: pengajuan -> persetujuan (orang lain) -> pencairan (kasir lain) ----
+  function ajukan(data, f) {
+    const c = cekAnggota(data, f.anggotaId); if (c.galat) return gagal(c.galat);
+    if (!bilangan(f.pokok) || !bilangan(f.tenor)) return gagal('Pokok dan tenor harus bilangan bulat lebih dari 0.');
+    if (!(f.suku >= 0)) return gagal('Suku jasa tidak valid.');
+    if (!f.pengaju || !String(f.pengaju).trim()) return gagal('Nama pengaju wajib diisi.');
+    try { U.jadwal({ pokok: f.pokok, tenor: f.tenor, metode: f.metode, suku: f.suku, tglCair: f.tgl }); } catch (e) { return gagal(e.message); }
+    data.seq.pinjaman += 1;
+    const p = { id: uuid(), no: 'P' + String(data.seq.pinjaman).padStart(4, '0'), anggotaId: f.anggotaId, pokok: f.pokok, tenor: f.tenor, metode: f.metode, suku: f.suku, status: 'diajukan', pengaju: String(f.pengaju).trim(), tglAjuan: f.tgl, penyetuju: '', tglCair: '', jadwal: null };
+    data.pinjaman.push(p);
+    catat(data, p.pengaju, 'pinjaman.ajukan', p.no);
+    return { ok: true, pinjaman: p };
+  }
+  function putuskan(data, id, penyetuju, setuju) {
+    const p = data.pinjaman.find((x) => x.id === id);
+    if (!p || p.status !== 'diajukan') return gagal('Pengajuan tidak ditemukan atau sudah diputuskan.');
+    const nama = String(penyetuju || '').trim();
+    if (!nama) return gagal('Nama penyetuju wajib diisi.');
+    if (nama.toLowerCase() === p.pengaju.toLowerCase()) return gagal('Pengajuan tidak boleh disetujui oleh pengaju sendiri.');
+    p.status = setuju ? 'disetujui' : 'ditolak'; p.penyetuju = nama;
+    catat(data, nama, setuju ? 'pinjaman.setuju' : 'pinjaman.tolak', p.no);
+    return { ok: true };
+  }
+  function cairkan(data, f, hariIni) {
+    const p = data.pinjaman.find((x) => x.id === f.pinjamanId);
+    if (!p || p.status !== 'disetujui') return gagal('Pinjaman belum disetujui.');
+    const g = dasarTrx(data, f, hariIni) || cekAnggota(data, p.anggotaId).galat; if (g) return gagal(g);
+    const k = String(f.kasir).trim().toLowerCase();
+    if (k === p.pengaju.toLowerCase() || k === p.penyetuju.toLowerCase()) return gagal('Kasir yang mencairkan harus berbeda dari pengaju dan penyetuju.');
+    const provisi = bulat((p.pokok * data.param.provisiPersen) / 100), crk = bulat((p.pokok * data.param.crkPersen) / 100);
+    p.jadwal = U.jadwal({ pokok: p.pokok, tenor: p.tenor, metode: p.metode, suku: p.suku, tglCair: f.tgl });
+    p.status = 'aktif'; p.tglCair = f.tgl;
+    return { ok: true, trx: dorong(data, { jenis: 'cair', tgl: f.tgl, anggotaId: p.anggotaId, pinjamanId: p.id, pokok: p.pokok, provisi, crk, cara: f.cara, kasir: f.kasir }) };
+  }
+  function tagihan(data, pinjamanId, tgl) {
+    const p = data.pinjaman.find((x) => x.id === pinjamanId);
+    if (!p || !p.jadwal) return null;
+    return U.ringkasPinjaman(p, efektif(data), tgl, data.param.denda);
+  }
+  /** f: {pinjamanId, tgl, jumlah, denda, kasir, cara, lunas?, jasaLunas?} -> alokasi; lunas = pelunasan dipercepat (jasa diisi petugas). */
+  function angsur(data, f, hariIni) {
+    const p = data.pinjaman.find((x) => x.id === f.pinjamanId);
+    if (!p || p.status !== 'aktif') return gagal('Pinjaman tidak aktif.');
+    const g = dasarTrx(data, f, hariIni) || cekAnggota(data, p.anggotaId).galat; if (g) return gagal(g);
+    const denda = f.denda || 0;
+    if (!Number.isInteger(denda) || denda < 0) return gagal('Denda tidak valid.');
+    const r = tagihan(data, p.id, f.tgl);
+    let pokok, jasa;
+    if (f.lunas) {
+      if (!Number.isInteger(f.jasaLunas) || f.jasaLunas < 0) return gagal('Jasa pelunasan harus diisi (0 atau lebih).');
+      pokok = r.sisaPokok; jasa = f.jasaLunas;
+      if (pokok <= 0) return gagal('Pinjaman sudah lunas.');
+    } else {
+      if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
+      const a = U.alokasi(p.jadwal, r.bayar, f.jumlah, denda);
+      if (a.lebih > 0) return gagal('Pembayaran melebihi total tagihan sebesar ' + a.lebih + '. Gunakan pelunasan dipercepat bila ingin melunasi.');
+      pokok = a.pokok; jasa = a.jasa;
+      if (a.denda !== denda) return gagal('Jumlah kurang dari denda yang diisi.');
+    }
+    const t = dorong(data, { jenis: 'angsur', tgl: f.tgl, anggotaId: p.anggotaId, pinjamanId: p.id, pokok, jasa, denda, cara: f.cara, kasir: f.kasir, lunas: !!f.lunas });
+    if (tagihan(data, p.id, f.tgl).lunas) p.status = 'lunas';
+    return { ok: true, trx: t };
+  }
+  function adm(data, f, hariIni) {
+    const g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat; if (g) return gagal(g);
+    if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
+    return { ok: true, trx: dorong(data, { jenis: 'adm', tgl: f.tgl, anggotaId: f.anggotaId, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
+  }
+
+  // ---- Kas ----
+  function kasTunaiSampai(data, tgl) {
+    const ref = (data.template && data.template.saldoReferensi && data.template.pemetaan && data.template.saldoReferensi[data.template.pemetaan.kasTunai]) || 0;
+    return ref + efektif(data).filter((t) => t.tgl <= tgl && (t.cara || 'tunai') === 'tunai').reduce((s, t) => {
+      const x = t.pembalik ? -1 : 1;
+      if (t.jenis === 'simpan' || t.jenis === 'adm') return s + x * t.jumlah;
+      if (t.jenis === 'tarik') return s - x * t.jumlah;
+      if (t.jenis === 'cair') return s - x * (t.pokok - t.provisi - t.crk);
+      if (t.jenis === 'angsur') return s + x * (t.pokok + t.jasa + (t.denda || 0));
+      return s;
+    }, 0) - efektif(data).filter((t) => t.tgl <= tgl && t.jenis === 'setorBank').reduce((s, t) => s + (t.pembalik ? -1 : 1) * t.jumlah, 0);
+  }
+  function setorBank(data, f, hariIni) {
+    const g = cekUmum(data, f, hariIni); if (g) return gagal(g);
+    if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
+    if (f.jumlah > kasTunaiSampai(data, f.tgl)) return gagal('Setoran melebihi saldo kas tunai sistem.');
+    return { ok: true, trx: dorong(data, { jenis: 'setorBank', tgl: f.tgl, jumlah: f.jumlah, kasir: f.kasir }) };
+  }
+  /** Tutup kas satu hari: mengunci semua transaksi pada tanggal itu. */
+  function tutupKas(data, f, hariIni) {
+    if (!TGL.test(f.tgl || '')) return gagal('Tanggal tidak valid.');
+    if (hariIni && f.tgl > hariIni) return gagal('Tanggal depan tidak bisa ditutup.');
+    if (data.tutup[f.tgl]) return gagal('Kas tanggal ini sudah ditutup.');
+    if (!f.kasir || !String(f.kasir).trim()) return gagal('Nama kasir wajib diisi.');
+    if (!Number.isInteger(f.saldoFisik) || f.saldoFisik < 0) return gagal('Saldo fisik harus bilangan bulat 0 atau lebih.');
+    const sistem = kasTunaiSampai(data, f.tgl), selisih = f.saldoFisik - sistem;
+    if (selisih !== 0 && !String(f.alasan || '').trim()) return gagal('Ada selisih ' + selisih + ' antara uang fisik dan sistem; alasan wajib diisi.');
+    data.tutup[f.tgl] = { kasir: f.kasir, saldoSistem: sistem, saldoFisik: f.saldoFisik, selisih, alasan: f.alasan || '', ts: new Date().toISOString() };
+    catat(data, f.kasir, 'kas.tutup', f.tgl + ' selisih ' + selisih);
+    return { ok: true, tutup: data.tutup[f.tgl] };
+  }
+
+  /** Pembalik: transaksi baru dengan angka asli dan tanda pembalik, pada tanggal yang masih terbuka. */
+  function balik(data, f, hariIni) {
+    const asal = data.trx.find((t) => t.id === f.trxId);
+    if (!asal || asal.pembalik) return gagal('Transaksi asal tidak ditemukan atau sudah berupa pembalik.');
+    if (data.trx.some((t) => t.pembalikDari === asal.id)) return gagal('Transaksi ini sudah dibalik.');
+    if (!String(f.alasan || '').trim()) return gagal('Alasan pembalikan wajib diisi.');
+    const g = cekUmum(data, f, hariIni); if (g) return gagal(g);
+    if (f.tgl < asal.tgl) return gagal('Tanggal pembalik tidak boleh sebelum transaksi asal.');
+    if (asal.jenis === 'simpan' && asal.sub === 'sukarela' && U.saldoSimpanan(efektif(data), asal.anggotaId, 'sukarela') < asal.jumlah) return gagal('Pembalikan membuat saldo sukarela negatif.');
+    if (asal.jenis === 'cair') {
+      if (data.trx.some((t) => t.pinjamanId === asal.pinjamanId && t.jenis === 'angsur' && !t.pembalik && !data.trx.some((b) => b.pembalikDari === t.id))) return gagal('Pencairan tidak bisa dibalik selama masih ada angsuran yang belum dibalik.');
+    }
+    const t = Object.assign({}, asal, { id: uuid(), tgl: f.tgl, pembalik: true, pembalikDari: asal.id, alasan: f.alasan, kasir: f.kasir, ts: new Date().toISOString() });
+    data.trx.push(t);
+    const p = asal.pinjamanId && data.pinjaman.find((x) => x.id === asal.pinjamanId);
+    if (p) {
+      if (asal.jenis === 'cair') { p.status = 'disetujui'; p.jadwal = null; p.tglCair = ''; }
+      else if (asal.jenis === 'angsur' && p.status === 'lunas') p.status = 'aktif';
+    }
+    catat(data, f.kasir, 'trx.balik', asal.id + ': ' + f.alasan);
+    return { ok: true, trx: t };
+  }
+
+  /** Daftar hari yang punya transaksi tetapi belum ditutup, dalam rentang. */
+  function hariBelumTutup(data, dari, sampai) {
+    return [...new Set(data.trx.filter((t) => !t.dibatalkan && t.tgl >= dari && t.tgl <= sampai).map((t) => t.tgl))].filter((d) => !data.tutup[d]).sort();
+  }
+
+  /** Periksa dan buat berkas data USP untuk akuntansiApp. */
+  async function ekspor(data, f) {
+    const T = data.template;
+    if (!T) return gagal('Muat template dari akuntansiApp dulu.');
+    if (!f.dari || !f.sampai || f.dari > f.sampai) return gagal('Rentang tanggal tidak valid.');
+    const per = T.periode, awal = per.tahun + '-' + String(per.bulan).padStart(2, '0');
+    if (f.dari.slice(0, 7) !== awal || f.sampai.slice(0, 7) !== awal) return gagal('Rentang harus berada dalam bulan template (' + awal + ').');
+    const buka = hariBelumTutup(data, f.dari, f.sampai);
+    if (buka.length) return gagal('Kas belum ditutup pada: ' + buka.join(', '));
+    const o = await U.bangunDataUsp({ template: T, trx: data.trx, dari: f.dari, sampai: f.sampai, idBatch: f.idBatch || uuid(), dibuat: f.dibuat || new Date().toISOString(), crkPersen: data.param.crkPersen });
+    if (o.kontrol.totalDebit !== o.kontrol.totalKredit) return gagal('Total debit dan kredit tidak sama.');
+    if (!o.jurnal.length) return gagal('Tidak ada transaksi pada rentang itu.');
+    data.batch.push({ idBatch: o.idBatch, idTemplat: T.idTemplat, dari: f.dari, sampai: f.sampai, dibuat: o.dibuat, checksum: o.kontrol.checksum });
+    catat(data, f.oleh, 'ekspor', o.idBatch + ' ' + f.dari + '..' + f.sampai);
+    return { ok: true, data: o };
+  }
+
+  return { dataBaru, tambahAnggota, ubahStatus, setor, tarik, ajukan, putuskan, cairkan, tagihan, angsur, adm, setorBank, tutupKas, balik, kasTunaiSampai, hariBelumTutup, ekspor };
+});
+
+;
+/* Penyimpanan terenkripsi: IndexedDB + AES-GCM, kunci dari kata sandi (PBKDF2-SHA256). Hanya untuk browser. */
+(function (root) {
+  'use strict';
+  const NAMA = 'kdmp-usp', TOKO = 'kv', KUNCI = 'data', ITER = 200000;
+  const b64 = (buf) => { let s = ''; new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b))); return btoa(s); };
+  const dariB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const buka = () => new Promise((ok, no) => { const r = indexedDB.open(NAMA, 1); r.onupgradeneeded = () => r.result.createObjectStore(TOKO); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const ambil = async () => { const db = await buka(); return new Promise((ok, no) => { const r = db.transaction(TOKO).objectStore(TOKO).get(KUNCI); r.onsuccess = () => ok(r.result || null); r.onerror = () => no(r.error); }); };
+  const taruh = async (v) => { const db = await buka(); return new Promise((ok, no) => { const t = db.transaction(TOKO, 'readwrite'); t.objectStore(TOKO).put(v, KUNCI); t.oncomplete = ok; t.onerror = () => no(t.error); }); };
+
+  async function turunkan(sandi, garam) {
+    const dasar = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: garam, iterations: ITER, hash: 'SHA-256' }, dasar, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function kunci(sandi, garam) { return { kunci: await turunkan(sandi, garam), garam }; }
+  async function enkripsi(k, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.kunci, new TextEncoder().encode(JSON.stringify(obj)));
+    return { v: 1, garam: b64(k.garam), iv: b64(iv), c: b64(c) };
+  }
+  async function dekripsi(k, rec) {
+    const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: dariB64(rec.iv) }, k.kunci, dariB64(rec.c));
+    return JSON.parse(new TextDecoder().decode(p));
+  }
+  root.SIMPAN = {
+    ada: async () => !!(await ambil()),
+    /** Buat basis data baru dengan sandi baru. */
+    async baru(sandi, data) { const k = await kunci(sandi, crypto.getRandomValues(new Uint8Array(16))); await taruh(await enkripsi(k, data)); return k; },
+    /** Buka dengan sandi; melempar galat bila sandi salah. */
+    async masuk(sandi) { const rec = await ambil(); const k = await kunci(sandi, dariB64(rec.garam)); return { k, data: await dekripsi(k, rec) }; },
+    async tulis(k, data) { await taruh(await enkripsi(k, data)); },
+    async mentah() { return ambil(); },
+    /** Memulihkan berkas cadangan (sandi harus sama dengan saat dibuat). */
+    async pulihkan(rec, sandi) { const k = await kunci(sandi, dariB64(rec.garam)); const data = await dekripsi(k, rec); await taruh(rec); return { k, data }; }
+  };
+})(globalThis);
+
+;
+/* Antarmuka aplikasi USP. Aturan ada di layanan.js dan inti.js (diuji di Node); berkas ini hanya tampilan. */
+(function () {
+  'use strict';
+  const U = globalThis.USP, L = globalThis.USPL;
+  const S = { data: null, k: null, tab: 'Loket', aid: null, cari: '', kasir: '', tglKas: null };
+  const D = () => S.data;
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rp = (n) => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(n || 0).toLocaleString('id-ID');
+  const hariIni = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const $ = (s, r) => (r || document).querySelector(s);
+  const angka = (v) => (v === '' || v == null ? 0 : Number(v));
+  const TABS = ['Loket', 'Anggota', 'Pinjaman', 'Kas Harian', 'Ekspor', 'Laporan', 'Pengaturan'];
+
+  function pesan(t, galat) { const e = $('#pesan'); e.textContent = t; e.style.background = galat ? '#b3261e' : '#15803d'; e.style.display = 'block'; clearTimeout(pesan.t); pesan.t = setTimeout(() => (e.style.display = 'none'), galat ? 6000 : 2500); }
+  async function simpan() { await SIMPAN.tulis(S.k, S.data); }
+  async function jalan(r, sukses) { if (!r.ok) { pesan(r.galat, true); return false; } await simpan(); pesan(sukses || 'Tersimpan'); render(); return true; }
+  const ambil = (el) => { const k = el.closest('[data-f]'); const o = {}; k.querySelectorAll('[name]').forEach((i) => { o[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); return o; };
+  const anggotaNama = (id) => { const a = D().anggota.find((x) => x.id === id); return a ? a.no + ' ' + a.nama : '?'; };
+  const opsiAnggota = () => D().anggota.filter((a) => a.status !== 'keluar').map((a) => `<option value="${a.id}">${esc(a.no + ' ' + a.nama)}</option>`).join('');
+  const inp = (label, nama, v, tipe, extra) => `<label>${label}<input name="${nama}" type="${tipe || 'text'}" value="${esc(v == null ? '' : v)}" ${extra || ''}></label>`;
+  const cara = () => '<label>Cara<select name="cara"><option value="tunai">Tunai</option><option value="bank">Bank</option></select></label>';
+  const kolom = (a) => a.map((s) => `<th>${s}</th>`).join('');
+
+  // ---------- Layar masuk ----------
+  async function layarMasuk() {
+    const ada = await SIMPAN.ada();
+    $('#akar').innerHTML = `<div id="kunci" class="k" data-f><h3>USP Koperasi Merah Putih</h3>${ada
+      ? '<p class=c>Masukkan kata sandi untuk membuka data.</p><div class=baris>' + inp('Kata sandi', 'sandi', '', 'password') + '<button class=p data-a=masuk>Masuk</button></div>'
+      : '<p>Belum ada data di browser ini. Buat kata sandi baru.</p><p class="no"><b>Kata sandi tidak bisa dipulihkan.</b> Bila hilang, data tidak bisa dibuka. Simpan cadangan secara rutin (menu Pengaturan).</p><div class=baris>' + inp('Kata sandi baru (min. 8 karakter)', 'sandi', '', 'password') + inp('Ulangi', 'ulang', '', 'password') + '<button class=p data-a=buat>Buat</button></div>'}</div>`;
+  }
+
+  // ---------- Tab ----------
+  function tabLoket() {
+    const a = D().anggota.find((x) => x.id === S.aid);
+    let h = `<div class=k><div class=baris><label>Cari anggota (nomor atau nama)<input id=cari value="${esc(S.cari)}" data-a=cari autocomplete=off></label></div><div id=hasilCari>${hasilCari()}</div></div>`;
+    if (!a) return h + '<p class=c>Pilih anggota untuk mencatat setoran, penarikan, atau angsuran.</p>';
+    const t = D().trx, hi = hariIni();
+    const pin = D().pinjaman.filter((p) => p.anggotaId === a.id && p.status === 'aktif');
+    h += `<div class=k><h3>${esc(a.no)} · ${esc(a.nama)} <span class=c>(${a.status})</span></h3><table><tr>${kolom(['Simpanan pokok', 'Simpanan wajib', 'Simpanan sukarela'])}</tr><tr>${['pokok', 'wajib', 'sukarela'].map((s) => `<td>${rp(U.saldoSimpanan(t, a.id, s))}</td>`).join('')}</tr></table>`;
+    h += pin.length ? `<table><tr>${kolom(['Pinjaman', 'Sisa pokok', 'Tunggakan', 'Umur (hari)', 'Denda disarankan'])}</tr>${pin.map((p) => { const r = L.tagihan(D(), p.id, hi); return `<tr><td>${p.no}</td><td>${rp(r.sisaPokok)}</td><td class="${r.tunggakan ? 'no' : ''}">${rp(r.tunggakan)}</td><td>${r.umur}</td><td>${rp(r.dendaDisarankan)}</td></tr>`; }).join('')}</table>` : '<p class=c>Tidak ada pinjaman aktif.</p>';
+    h += '</div>';
+    const dasar = `${inp('Tanggal', 'tgl', hi, 'date')}${inp('Kasir', 'kasir', S.kasir)}`;
+    h += `<div class=k data-f><h4>Setoran simpanan</h4><div class=baris>${dasar}<label>Jenis<select name=sub><option value=wajib>Wajib</option><option value=pokok>Pokok</option><option value=sukarela>Sukarela</option></select></label>${inp('Jumlah (Rp)', 'jumlah', '', 'number', 'min=1')}${cara()}<button class=p data-a=setor>Simpan setoran</button></div></div>`;
+    h += `<div class=k data-f><h4>Penarikan simpanan sukarela</h4><div class=baris>${dasar}${inp('Jumlah (Rp)', 'jumlah', '', 'number', 'min=1')}${cara()}<button class=p data-a=tarik>Simpan penarikan</button></div></div>`;
+    if (pin.length) h += `<div class=k data-f><h4>Angsuran</h4><div class=baris>${dasar}<label>Pinjaman<select name=pinjamanId>${pin.map((p) => `<option value="${p.id}">${p.no}</option>`).join('')}</select></label>${inp('Jumlah dibayar (Rp)', 'jumlah', '', 'number', 'min=1')}${inp('Denda (Rp)', 'denda', 0, 'number', 'min=0')}${cara()}<label>Pelunasan dipercepat <input type=checkbox name=lunas></label>${inp('Jasa pelunasan (Rp)', 'jasaLunas', 0, 'number', 'min=0')}<button class=p data-a=angsur>Simpan angsuran</button></div><p class=c>Pembayaran diterapkan ke denda, lalu jasa, lalu pokok, mulai dari angsuran tertua. Untuk pelunasan, isi jasa yang disepakati; jumlah dibayar diabaikan.</p></div>`;
+    h += `<div class=k data-f><h4>Biaya administrasi</h4><div class=baris>${dasar}${inp('Jumlah (Rp)', 'jumlah', '', 'number', 'min=1')}${cara()}<button data-a=adm>Simpan</button></div></div>`;
+    h += riwayat(t.filter((x) => x.anggotaId === a.id).slice(-15).reverse());
+    return h;
+  }
+  function hasilCari() {
+    const q = S.cari.toLowerCase();
+    const r = D().anggota.filter((a) => a.status !== 'keluar' && (!q || a.no.toLowerCase().includes(q) || a.nama.toLowerCase().includes(q))).slice(0, 8);
+    return r.length ? '<div class=baris>' + r.map((a) => `<button data-a=pilih data-id="${a.id}" class="${a.id === S.aid ? 'p' : ''}">${esc(a.no + ' ' + a.nama)}</button>`).join('') + '</div>' : '<p class=c>Tidak ditemukan.</p>';
+  }
+  const URAI = { simpan: 'Setoran', tarik: 'Penarikan', cair: 'Pencairan', angsur: 'Angsuran', adm: 'Administrasi', setorBank: 'Setor ke bank' };
+  function nilaiTrx(t) { return t.jenis === 'cair' ? t.pokok : t.jenis === 'angsur' ? t.pokok + t.jasa + (t.denda || 0) : t.jumlah; }
+  function riwayat(list) {
+    if (!list.length) return '';
+    const sudah = new Set(D().trx.filter((x) => x.pembalikDari).map((x) => x.pembalikDari));
+    return `<div class=k><h4>Transaksi terakhir</h4><table><tr>${kolom(['Tanggal', 'Jenis', 'Rincian', 'Jumlah', 'Kasir', ''])}</tr>${list.map((t) => `<tr><td>${t.tgl}</td><td>${URAI[t.jenis]}${t.pembalik ? ' <b class=no>(pembalik)</b>' : ''}</td><td class=c>${esc(t.sub || t.cara || '')}</td><td class=n>${rp(nilaiTrx(t))}</td><td>${esc(t.kasir)}</td><td>${t.pembalik || sudah.has(t.id) ? '' : `<button data-a=balik data-id="${t.id}">Balik</button>`}</td></tr>`).join('')}</table></div>`;
+  }
+
+  function tabAnggota() {
+    return `<div class=k data-f><h4>Anggota baru</h4><p class=c>Nomor anggota diisi manual dan harus sama dengan nomor di aplikasi POS. Nomor tidak bisa diubah setelah disimpan.</p><div class=baris>${inp('Nomor anggota (sama dengan POS)', 'no', '')}${inp('Nama', 'nama', '')}${inp('Alamat', 'alamat', '')}${inp('Telepon', 'telepon', '')}${inp('Tanggal masuk', 'tglMasuk', hariIni(), 'date')}<button class=p data-a=anggotaBaru>Daftarkan</button></div></div>
+    <div class=k><table><tr>${kolom(['No', 'Nama', 'Alamat', 'Telepon', 'Status'])}</tr>${D().anggota.map((a) => `<tr><td>${esc(a.no)}</td><td>${esc(a.nama)}</td><td>${esc(a.alamat)}</td><td>${esc(a.telepon)}</td><td><select data-a=status data-id="${a.id}">${['aktif', 'tidak aktif', 'keluar'].map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan=5 class=c>Belum ada anggota.</td></tr>'}</table></div>`;
+  }
+
+  function simulasi(f) {
+    try {
+      const j = U.jadwal({ pokok: angka(f.pokok), tenor: angka(f.tenor), metode: f.metode, suku: angka(f.suku) / 100, tglCair: f.tgl || hariIni() });
+      return `<table><tr>${kolom(['Ke', 'Jatuh tempo', 'Pokok', 'Jasa', 'Angsuran'])}</tr>${j.map((a) => `<tr><td>${a.ke}</td><td>${a.jatuhTempo}</td><td class=n>${rp(a.pokok)}</td><td class=n>${rp(a.jasa)}</td><td class=n>${rp(a.pokok + a.jasa)}</td></tr>`).join('')}<tr><th colspan=2>Jumlah</th><th class=n>${rp(j.reduce((s, a) => s + a.pokok, 0))}</th><th class=n>${rp(j.reduce((s, a) => s + a.jasa, 0))}</th><th class=n>${rp(j.reduce((s, a) => s + a.pokok + a.jasa, 0))}</th></tr></table>`;
+    } catch (e) { return '<p class=c>Isi pokok, tenor, dan suku untuk melihat simulasi.</p>'; }
+  }
+  function tabPinjaman() {
+    const P = D().param, STAT = { diajukan: 'Diajukan', disetujui: 'Disetujui', aktif: 'Aktif', lunas: 'Lunas', ditolak: 'Ditolak' };
+    const aksi = (p) => p.status === 'diajukan' ? `<button data-a=setuju data-id="${p.id}">Setujui</button> <button data-a=tolakP data-id="${p.id}">Tolak</button>` : p.status === 'disetujui' ? `<button class=p data-a=cairkan data-id="${p.id}">Cairkan</button>` : '';
+    return `<div class=k data-f><h4>Pengajuan pinjaman (perorangan)</h4><div class=baris><label>Anggota<select name=anggotaId>${opsiAnggota()}</select></label>${inp('Pokok (Rp)', 'pokok', '', 'number', 'min=1 data-a=sim')}${inp('Tenor (bulan)', 'tenor', 10, 'number', 'min=1 data-a=sim')}<label>Metode<select name=metode data-a=sim><option value=flat>Flat</option><option value=efektif>Efektif</option><option value=anuitas>Anuitas</option></select></label>${inp('Jasa per bulan (%)', 'suku', P.sukuBawaan * 100, 'number', 'step=0.01 min=0 data-a=sim')}${inp('Tanggal', 'tgl', hariIni(), 'date')}${inp('Pengaju', 'pengaju', S.kasir)}<button class=p data-a=ajukan>Ajukan</button></div><div id=sim>${simulasi({ pokok: 0, tenor: 0, metode: 'flat', suku: 0 })}</div></div>
+    <div class=k><h4>Daftar pinjaman</h4><table><tr>${kolom(['No', 'Anggota', 'Pokok', 'Tenor', 'Metode', 'Status', 'Pengaju / penyetuju', ''])}</tr>${D().pinjaman.map((p) => `<tr><td>${p.no}</td><td>${esc(anggotaNama(p.anggotaId))}</td><td class=n>${rp(p.pokok)}</td><td>${p.tenor}</td><td>${p.metode}</td><td>${STAT[p.status]}</td><td class=c>${esc(p.pengaju)} / ${esc(p.penyetuju || '-')}</td><td>${aksi(p)}</td></tr>`).join('') || '<tr><td colspan=8 class=c>Belum ada pinjaman.</td></tr>'}</table><p class=c>Pencairan: potong provisi ${P.provisiPersen}% dan Dana CRK ${P.crkPersen}% dari pokok. Persetujuan harus oleh orang lain dari pengaju, dan kasir pencairan berbeda dari keduanya.</p></div>`;
+  }
+
+  function tabKas() {
+    const tgl = S.tglKas || hariIni(), t = D().trx.filter((x) => x.tgl === tgl), tutup = D().tutup[tgl];
+    return `<div class=k data-f><div class=baris>${inp('Tanggal', 'tgl', tgl, 'date', 'data-a=tglKas')}</div>
+    <p>Saldo kas tunai menurut sistem sampai tanggal ini: <b>${rp(L.kasTunaiSampai(D(), tgl))}</b>${D().template ? '' : ' <span class=no>(saldo awal kas belum diketahui: muat template di tab Ekspor)</span>'} ${tutup ? `· <b class=ok>Ditutup oleh ${esc(tutup.kasir)}</b> (fisik ${rp(tutup.saldoFisik)}, selisih ${rp(tutup.selisih)})` : '· <span class=no>belum ditutup</span>'}</p></div>
+    ${tutup ? '' : `<div class=k data-f><h4>Setor kas ke bank</h4><div class=baris><input type=hidden name=tgl value="${tgl}">${inp('Jumlah (Rp)', 'jumlah', '', 'number', 'min=1')}${inp('Kasir', 'kasir', S.kasir)}<button data-a=setorBank>Catat setoran</button></div></div>
+    <div class=k data-f><h4>Tutup kas</h4><div class=baris><input type=hidden name=tgl value="${tgl}">${inp('Uang tunai fisik (Rp)', 'saldoFisik', '', 'number', 'min=0')}${inp('Kasir', 'kasir', S.kasir)}${inp('Alasan selisih', 'alasan', '')}<button class=p data-a=tutup>Tutup kas</button></div><p class=c>Setelah ditutup, transaksi tanggal ini terkunci. Koreksi lewat transaksi pembalik pada tanggal yang masih terbuka.</p></div>`}
+    ${riwayat(t.slice().reverse())}<div class=k><h4>Hari yang sudah ditutup</h4>${Object.keys(D().tutup).sort().reverse().map((d) => `<span class=c>${d}</span> `).join('') || '<span class=c>Belum ada.</span>'}</div>`;
+  }
+
+  const unduh = (nama, obj) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)], { type: 'application/json' })); a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  function tabEkspor() {
+    const T = D().template;
+    let h = `<div class=k><h4>1. Muat template dari akuntansiApp</h4><label>Berkas template (.json) <input type=file accept=.json data-a=template></label>`;
+    if (T) h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${T.periode.tahun}-${String(T.periode.bulan).padStart(2, '0')} · posisi saldo ${T.posisiSaldo}</p>`;
+    else h += '<p class=c>Belum ada template. Di akuntansiApp, buka tab Data pada unit USP lalu klik "Ekspor template USP".</p>';
+    h += '</div>';
+    if (!T) return h;
+    const bln = T.periode.tahun + '-' + String(T.periode.bulan).padStart(2, '0'), akhir = new Date(Date.UTC(T.periode.tahun, T.periode.bulan, 0)).getUTCDate();
+    const dari = bln + '-01', sampai = bln + '-' + String(akhir).padStart(2, '0');
+    const buka = L.hariBelumTutup(D(), dari, sampai);
+    h += `<div class=k data-f><h4>2. Buat berkas data USP</h4><div class=baris>${inp('Dari', 'dari', dari, 'date')}${inp('Sampai', 'sampai', sampai, 'date')}<button class=p data-a=ekspor>Periksa dan unduh</button></div>${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}</p>` : '<p class=ok>Semua hari bertransaksi sudah ditutup.</p>'}<p class=c>Berkas dibuat dari transaksi, tidak diketik. Impor di akuntansiApp bersifat idempoten dan tidak menyentuh jurnal manual.</p></div>`;
+    h += `<div class=k><h4>Riwayat ekspor</h4><table><tr>${kolom(['Batch', 'Rentang', 'Dibuat', 'Checksum'])}</tr>${D().batch.slice().reverse().map((b) => `<tr><td class=c>${esc(b.idBatch.slice(0, 8))}</td><td>${b.dari} s.d. ${b.sampai}</td><td>${esc(b.dibuat.slice(0, 16))}</td><td class=c>${esc(b.checksum.slice(0, 12))}…</td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada.</td></tr>'}</table></div>`;
+    return h;
+  }
+
+  function tabLaporan() {
+    const t = D().trx, hi = hariIni();
+    const baris = D().anggota.map((a) => ({ a, p: U.saldoSimpanan(t, a.id, 'pokok'), w: U.saldoSimpanan(t, a.id, 'wajib'), s: U.saldoSimpanan(t, a.id, 'sukarela') }));
+    const tot = baris.reduce((s, r) => ({ p: s.p + r.p, w: s.w + r.w, s: s.s + r.s }), { p: 0, w: 0, s: 0 });
+    const akt = D().pinjaman.filter((p) => p.status === 'aktif').map((p) => ({ p, r: L.tagihan(D(), p.id, hi) }));
+    return `<div class="baris tdk"><button class=p data-a=cetak>Cetak / simpan PDF</button></div>
+    <div class=k><h4>Rekap simpanan (${hi})</h4><table><tr>${kolom(['Anggota', 'Pokok', 'Wajib', 'Sukarela'])}</tr>${baris.map((r) => `<tr><td>${esc(r.a.no + ' ' + r.a.nama)}</td><td class=n>${rp(r.p)}</td><td class=n>${rp(r.w)}</td><td class=n>${rp(r.s)}</td></tr>`).join('')}<tr><th>Jumlah</th><th class=n>${rp(tot.p)}</th><th class=n>${rp(tot.w)}</th><th class=n>${rp(tot.s)}</th></tr></table></div>
+    <div class=k><h4>Rekap pinjaman aktif</h4><table><tr>${kolom(['Pinjaman', 'Anggota', 'Sisa pokok', 'Tunggakan', 'Umur (hari)'])}</tr>${akt.map(({ p, r }) => `<tr><td>${p.no}</td><td>${esc(anggotaNama(p.anggotaId))}</td><td class=n>${rp(r.sisaPokok)}</td><td class="n ${r.tunggakan ? 'no' : ''}">${rp(r.tunggakan)}</td><td>${r.umur}</td></tr>`).join('') || '<tr><td colspan=5 class=c>Tidak ada.</td></tr>'}</table></div>
+    <div class=k><h4>Daftar tunggakan untuk penagihan</h4><table><tr>${kolom(['Pinjaman', 'Anggota', 'Telepon', 'Tunggakan', 'Umur (hari)'])}</tr>${akt.filter((x) => x.r.tunggakan > 0).sort((x, y) => y.r.umur - x.r.umur).map(({ p, r }) => { const a = D().anggota.find((z) => z.id === p.anggotaId); return `<tr><td>${p.no}</td><td>${esc(a.nama)}</td><td>${esc(a.telepon)}</td><td class=n>${rp(r.tunggakan)}</td><td>${r.umur}</td></tr>`; }).join('') || '<tr><td colspan=5 class=c>Tidak ada tunggakan.</td></tr>'}</table></div>`;
+  }
+
+  function tabPengaturan() {
+    const P = D().param;
+    return `<div class=k data-f><h4>Parameter</h4><div class=baris>${inp('Provisi (% dari pokok)', 'provisiPersen', P.provisiPersen, 'number', 'step=0.01 min=0')}${inp('Dana CRK (% dari pokok)', 'crkPersen', P.crkPersen, 'number', 'step=0.01 min=0')}${inp('Jasa bawaan per bulan (%)', 'suku', P.sukuBawaan * 100, 'number', 'step=0.01 min=0')}<label>Denda<select name=dendaMode><option value="" ${!P.denda ? 'selected' : ''}>Tidak ada (nol)</option><option value=tetap ${P.denda && P.denda.mode === 'tetap' ? 'selected' : ''}>Nominal tetap</option><option value=persen ${P.denda && P.denda.mode === 'persen' ? 'selected' : ''}>Persen per hari dari tunggakan</option></select></label>${inp('Nilai denda (Rp atau %)', 'dendaNilai', P.denda ? (P.denda.mode === 'persen' ? P.denda.nilai * 100 : P.denda.nilai) : 0, 'number', 'step=0.01 min=0')}<label>Anggota tidak aktif boleh bertransaksi <input type=checkbox name=izin ${P.izinkanTidakAktif ? 'checked' : ''}></label><button class=p data-a=param>Simpan parameter</button></div><p class=c>Denda bernilai nol sampai pengurus menetapkan kebijakannya. Simapan 2% belum ada di v1 karena belum dipastikan wajib.</p></div>
+    <div class=k><h4>Cadangan</h4><div class=baris><button class=p data-a=backup>Unduh cadangan terenkripsi</button><label>Pulihkan cadangan <input type=file accept=.json data-a=pulihkan></label></div><p class=c>Cadangan hanya bisa dibuka dengan kata sandi yang sama saat dibuat. Lakukan setiap hari kerja; menghapus data browser tanpa cadangan berarti kehilangan buku pembantu.</p></div>
+    <div class=k><h4>Log audit (50 terakhir)</h4><table><tr>${kolom(['Waktu', 'Oleh', 'Aksi', 'Rincian'])}</tr>${D().audit.slice(-50).reverse().map((a) => `<tr><td class=c>${esc(a.ts.slice(0, 19).replace('T', ' '))}</td><td>${esc(a.oleh)}</td><td>${esc(a.aksi)}</td><td class=c>${esc(a.detail)}</td></tr>`).join('')}</table></div>`;
+  }
+
+  function render() {
+    const isi = { Loket: tabLoket, Anggota: tabAnggota, Pinjaman: tabPinjaman, 'Kas Harian': tabKas, Ekspor: tabEkspor, Laporan: tabLaporan, Pengaturan: tabPengaturan }[S.tab]();
+    $('#akar').innerHTML = `<header><b>USP · Koperasi Merah Putih</b><button data-a=keluar>Kunci</button></header><nav class=tdk>${TABS.map((t) => `<button data-a=tab data-id="${t}" class="${t === S.tab ? 'on' : ''}">${t}</button>`).join('')}</nav><main>${isi}</main>`;
+  }
+
+  // ---------- Aksi ----------
+  const H = {
+    async buat(el) {
+      const f = ambil(el);
+      if (f.sandi.length < 8) return pesan('Kata sandi minimal 8 karakter.', true);
+      if (f.sandi !== f.ulang) return pesan('Kata sandi tidak sama.', true);
+      S.data = L.dataBaru(); S.k = await SIMPAN.baru(f.sandi, S.data); render();
+    },
+    async masuk(el) { try { const r = await SIMPAN.masuk(ambil(el).sandi); S.k = r.k; S.data = r.data; render(); } catch (e) { pesan('Kata sandi salah atau data rusak.', true); } },
+    keluar() { S.data = null; S.k = null; layarMasuk(); },
+    tab(el) { S.tab = el.dataset.id; render(); },
+    cari(el) { S.cari = el.value; $('#hasilCari').innerHTML = hasilCari(); },
+    pilih(el) { S.aid = el.dataset.id; render(); },
+    tglKas(el) { S.tglKas = el.value; render(); },
+    sim(el) { $('#sim').innerHTML = simulasi(ambil(el)); },
+    cetak() { window.print(); },
+    anggotaBaru(el) { const f = ambil(el); return jalan(L.tambahAnggota(D(), f, S.kasir), 'Anggota didaftarkan'); },
+    async status(el) { return jalan(L.ubahStatus(D(), el.dataset.id, el.value, S.kasir), 'Status diubah'); },
+    setor(el) { const f = ambil(el); S.kasir = f.kasir; return jalan(L.setor(D(), { ...f, anggotaId: S.aid, jumlah: angka(f.jumlah) }, hariIni()), 'Setoran tersimpan'); },
+    tarik(el) { const f = ambil(el); S.kasir = f.kasir; return jalan(L.tarik(D(), { ...f, anggotaId: S.aid, sub: 'sukarela', jumlah: angka(f.jumlah) }, hariIni()), 'Penarikan tersimpan'); },
+    adm(el) { const f = ambil(el); S.kasir = f.kasir; return jalan(L.adm(D(), { ...f, anggotaId: S.aid, jumlah: angka(f.jumlah) }, hariIni()), 'Tersimpan'); },
+    angsur(el) { const f = ambil(el); S.kasir = f.kasir; return jalan(L.angsur(D(), { ...f, jumlah: angka(f.jumlah), denda: angka(f.denda), jasaLunas: angka(f.jasaLunas) }, hariIni()), 'Angsuran tersimpan'); },
+    balik(el) {
+      const alasan = prompt('Alasan pembalikan (wajib):'); if (!alasan) return;
+      const kasir = S.kasir || prompt('Nama kasir:'); if (!kasir) return; S.kasir = kasir;
+      return jalan(L.balik(D(), { trxId: el.dataset.id, tgl: hariIni(), kasir, alasan }, hariIni()), 'Pembalik dicatat pada ' + hariIni());
+    },
+    ajukan(el) { const f = ambil(el); S.kasir = f.pengaju; return jalan(L.ajukan(D(), { ...f, pokok: angka(f.pokok), tenor: angka(f.tenor), suku: angka(f.suku) / 100 }), 'Pengajuan dicatat'); },
+    setuju(el) { const n = prompt('Nama penyetuju (harus berbeda dari pengaju):'); if (n) return jalan(L.putuskan(D(), el.dataset.id, n, true), 'Disetujui'); },
+    tolakP(el) { const n = prompt('Nama pemutus:'); if (n) return jalan(L.putuskan(D(), el.dataset.id, n, false), 'Ditolak'); },
+    cairkan(el) {
+      const kasir = prompt('Nama kasir yang menyerahkan uang (berbeda dari pengaju dan penyetuju):'); if (!kasir) return;
+      const c = confirm('Uang diserahkan TUNAI? OK = tunai, Batal = lewat bank.') ? 'tunai' : 'bank';
+      return jalan(L.cairkan(D(), { pinjamanId: el.dataset.id, tgl: hariIni(), kasir, cara: c }, hariIni()), 'Pinjaman dicairkan');
+    },
+    setorBank(el) { const f = ambil(el); S.kasir = f.kasir; return jalan(L.setorBank(D(), { ...f, jumlah: angka(f.jumlah) }, hariIni()), 'Setoran ke bank dicatat'); },
+    tutup(el) {
+      const f = ambil(el); S.kasir = f.kasir;
+      if (!confirm('Tutup kas ' + f.tgl + '? Transaksi tanggal ini akan terkunci.')) return;
+      return jalan(L.tutupKas(D(), { ...f, saldoFisik: f.saldoFisik === '' ? NaN : angka(f.saldoFisik) }, hariIni()), 'Kas ditutup');
+    },
+    async template(el) {
+      const b = el.files[0]; el.value = ''; if (!b) return;
+      let T; try { T = JSON.parse(await b.text()); } catch (e) { return pesan('Bukan JSON yang valid.', true); }
+      if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) return pesan('Bukan berkas template USP v1.', true);
+      D().template = T; await simpan(); pesan('Template dimuat'); render();
+    },
+    async ekspor(el) {
+      const f = ambil(el);
+      if (!confirm('Buat berkas data USP untuk ' + f.dari + ' s.d. ' + f.sampai + '?')) return;
+      const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
+      if (!r.ok) return pesan(r.galat, true);
+      const raw = await SIMPAN.mentah(); void raw; await simpan();
+      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', r.data);
+      pesan('Berkas dibuat: ' + r.data.jurnal.length + ' baris jurnal'); render();
+    },
+    param(el) {
+      const f = ambil(el), P = D().param;
+      P.provisiPersen = angka(f.provisiPersen); P.crkPersen = angka(f.crkPersen); P.sukuBawaan = angka(f.suku) / 100; P.izinkanTidakAktif = !!f.izin;
+      P.denda = f.dendaMode ? { mode: f.dendaMode, nilai: f.dendaMode === 'persen' ? angka(f.dendaNilai) / 100 : angka(f.dendaNilai) } : null;
+      return jalan({ ok: true }, 'Parameter disimpan');
+    },
+    async backup() { unduh('KDMP_USP_cadangan_' + hariIni() + '.json', await SIMPAN.mentah()); },
+    async pulihkan(el) {
+      const b = el.files[0]; el.value = ''; if (!b) return;
+      const sandi = prompt('Kata sandi cadangan itu:'); if (!sandi) return;
+      if (!confirm('Memulihkan akan MENGGANTI semua data di browser ini. Lanjutkan?')) return;
+      try { const r = await SIMPAN.pulihkan(JSON.parse(await b.text()), sandi); S.k = r.k; S.data = r.data; pesan('Data dipulihkan'); render(); } catch (e) { pesan('Gagal: kata sandi salah atau berkas rusak.', true); }
+    }
+  };
+  document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (el && el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && H[el.dataset.a]) H[el.dataset.a](el); });
+  document.addEventListener('change', (e) => { const el = e.target.closest('[data-a]'); if (el && (el.tagName === 'SELECT' || el.type === 'file' || el.type === 'date') && H[el.dataset.a]) H[el.dataset.a](el); });
+  document.addEventListener('input', (e) => { const el = e.target.closest('[data-a]'); if (el && (el.dataset.a === 'cari' || el.dataset.a === 'sim')) H[el.dataset.a](el); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('#kunci')) { const b = $('#kunci [data-a]'); if (b) b.click(); } });
+  layarMasuk();
+})();
+
+</script></body></html>
