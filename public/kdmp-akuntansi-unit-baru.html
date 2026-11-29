@@ -87,6 +87,8 @@ table.sg,table.sg td{border:0;background:none}
 #ov{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto}
 .dt{position:relative;display:flex;align-items:center;min-width:120px}.dt .dti{flex:1;min-width:88px}.dtb{border:0;background:none;padding:0 4px;cursor:pointer;font-size:14px;line-height:1}.dtb:hover{background:none}.dtp{position:absolute;right:0;top:0;width:28px;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;border:0}.dtp::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 
+tr.pos td{background:#eef6ff}
+
 </style>
 <style>
 /* Aturan cetak / PDF */
@@ -1998,9 +2000,11 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
- * Buku pembantu persediaan: kartu stok dengan biaya rata-rata bergerak (moving average), tanpa DOM.
- * Barang: {k (kode), n (nama), akun}. Mutasi: {d, no, k, j: 'Saldo Awal'|'Masuk'|'Keluar', q, h (harga satuan), ket}.
- * Mutasi "Keluar" dinilai dari harga rata-rata saat itu (kolom harga tidak dipakai).
+ * Buku pembantu persediaan: kartu stok, tanpa DOM. Dua metode biaya:
+ *   'RATA' (bawaan) = rata-rata bergerak; 'FIFO' = lapisan masuk pertama keluar pertama.
+ * Barang: {k (kode), n (nama), akun}. Mutasi: {d, no, k, j: 'Saldo Awal'|'Masuk'|'Keluar', q, h (harga satuan), ket, lot?}.
+ * Mutasi "Keluar" dinilai otomatis (kolom harga tidak dipakai). Pada FIFO, `lot` (opsional, = No Bukti mutasi Masuk asal)
+ * membuat Keluar mengambil dari lapisan itu lebih dulu (retur pembelian), sisanya FIFO biasa.
  */
 (function (KDMP) {
   'use strict';
@@ -2010,9 +2014,11 @@ KDMP.config.konsolidasi={
    * @param {Array} barang
    * @param {Array} mutasi
    * @param {string} batas  tanggal ISO akhir (inklusif)
-   * @returns {{m:Object, tidakDikenal:Array}}  m[kode] = {it, q, v, h:[riwayat], in, out, vin, vout}
+   * @param {string} [metode]  'RATA' (bawaan) atau 'FIFO'
+   * @returns {{m:Object, tidakDikenal:Array}}  m[kode] = {it, q, v, h:[riwayat], in, out, vin, vout, minus, lapisan}
    */
-  function hitungStok(barang, mutasi, batas) {
+  function hitungStok(barang, mutasi, batas, metode) {
+    if (metode === 'FIFO') return hitungStokFifo(barang, mutasi, batas);
     const m = {};
     barang.forEach((x) => { if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0 }; });
     const bulanBatas = periodeDari(batas);
@@ -2042,8 +2048,413 @@ KDMP.config.konsolidasi={
     return { m, tidakDikenal };
   }
 
-  KDMP.core.persediaan = { hitungStok };
+  const URUT_JENIS = { 'Saldo Awal': 0, 'Masuk': 1, 'Keluar': 2 };
+
+  /** Urutan FIFO: tanggal, lalu Saldo Awal < Masuk < Keluar, lalu urutan input. */
+  const urutFifo = (a, b) => (a.t.d < b.t.d ? -1 : a.t.d > b.t.d ? 1 : (URUT_JENIS[a.t.j] ?? 1) - (URUT_JENIS[b.t.j] ?? 1) || a.i - b.i);
+
+  /** Sama dengan hitungStok tetapi berlapis (FIFO). r.lapisan = sisa lapisan [{id, q, h}]; r.minus = true bila ada Keluar melebihi stok. */
+  function hitungStokFifo(barang, mutasi, batas) {
+    const m = {};
+    barang.forEach((x) => { if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0, minus: false, lapisan: [] }; });
+    const bulanBatas = periodeDari(batas);
+    const tidakDikenal = [];
+    mutasi
+      .map((t, i) => ({ t, i }))
+      .filter((x) => x.t.d && x.t.d <= batas && x.t.k)
+      .sort(urutFifo)
+      .forEach(function ({ t }) {
+        const r = m[t.k];
+        if (!r) { tidakDikenal.push(t); return; }
+        const q = angkaAman(t.q);
+        let nilai = 0, masuk = 0, keluar = 0;
+        if (t.j == 'Keluar') {
+          let sisa = q;
+          const ambil = (l) => {
+            const x = Math.min(sisa, l.q);
+            if (x <= 0) return;
+            nilai += x * l.h; l.q -= x; sisa -= x;
+          };
+          if (t.lot) r.lapisan.filter((l) => l.id === t.lot).forEach(ambil);
+          r.lapisan.forEach(ambil);
+          r.lapisan = r.lapisan.filter((l) => l.q > 1e-9);
+          if (sisa > 1e-9) r.minus = true;
+          r.q -= q; r.v -= nilai; keluar = q;
+        } else {
+          nilai = q * angkaAman(t.h);
+          if (q > 0) r.lapisan.push({ id: t.no || '', q, h: angkaAman(t.h) });
+          r.q += q; r.v += nilai; masuk = q;
+        }
+        r.h.push({ t, iq: masuk, oq: keluar, cost: nilai, q: r.q, v: r.v });
+        if (periodeDari(t.d) == bulanBatas) {
+          if (keluar) { r.out += keluar; r.vout += nilai; } else { r.in += masuk; r.vin += nilai; }
+        }
+      });
+    return { m, tidakDikenal };
+  }
+
+  /** Metode biaya unit aktif ('RATA' bila belum diatur). Disimpan di data.sub.hpp. */
+  const metodeUnit = (data) => ((data && data.sub && data.sub.hpp) === 'FIFO' ? 'FIFO' : 'RATA');
+
+  KDMP.core.persediaan = { hitungStok, hitungStokFifo, metodeUnit };
 })(globalThis.KDMP);
+
+</script>
+<script>
+/*
+ * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (akuntansiApp -> POS) dan data POS (POS -> akuntansiApp).
+ * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
+ *
+ *   bangunTemplat(ctx)            membuat objek template
+ *   hitungChecksum(jurnal, mutasi, barangBaru)   SHA-256 heksadesimal (hanya integritas, bukan keaslian)
+ *   validasiData(pos, ctx)        {galat:[], peringatan:[]}  (async karena checksum)
+ *   rencanaImpor(pos, ctx)        hasil penerapan idempoten + ringkasan pratinjau (tidak mengubah masukan)
+ *
+ * ctx (data akuntansiApp yang dibutuhkan):
+ *   unit, rows (jurnal), barang (Master Barang), mutasi (Mutasi Stok), impor (data.imporPos), templatDikenal [id],
+ *   coaAda(kode)->bool, coaDaftar [[kode,nama,normal]], komponen [nama], koperasi, now (ISO), idTemplat
+ */
+(function (KDMP) {
+  'use strict';
+  const { kodeAkun, angkaAman, periodeDari } = KDMP.core.format;
+  const VERSI = 1;
+  const AWALAN = 'POS-';
+  const TOLERANSI = 1;
+
+  const adaPos = (no) => String(no || '').startsWith(AWALAN);
+  const bulatKe = (x) => Math.round(angkaAman(x) * 100) / 100;
+  const ymKe = (iso) => periodeDari(iso);
+  const akhirBulanIso = (tahun, bulan) => new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
+
+  /** SHA-256 (heksadesimal) dari JSON.stringify([jurnal, mutasiStok, barangBaru]) dengan urutan kunci seperti spesifikasi. */
+  async function hitungChecksum(jurnal, mutasiStok, barangBaru) {
+    const J = (jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom }));
+    const M = (mutasiStok || []).map((r) => ({ d: r.d, no: r.no, k: r.k, j: r.j, q: r.q, h: r.h, nilai: r.nilai, ket: r.ket, lot: r.lot }));
+    const B = (barangBaru || []).map((r) => ({ k: r.k, n: r.n, akun: r.akun }));
+    const buf = new TextEncoder().encode(JSON.stringify([J, M, B]));
+    const h = await globalThis.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * Template untuk POS. Periode = bulan yang akan diisi; stok awal = posisi akhir bulan sebelumnya (lapisan FIFO).
+   * @param {{unit, tahun, bulan, rows, barang, mutasi, coaDaftar, komponen, koperasi, now, idTemplat, pemetaan?}} c
+   */
+  function bangunTemplat(c) {
+    const posisiStok = akhirBulanIso(c.bulan == 1 ? c.tahun - 1 : c.tahun, c.bulan == 1 ? 12 : c.bulan - 1);
+    const dipakai = (kode) => kode.startsWith('1.1.1.') || kode.startsWith('1.1.2.') || kode.startsWith('1.1.4.') || kode.startsWith('2.1.3.');
+    const pem = Object.assign({
+      kasTunai: '1.1.1.01', bank: '1.1.1.02', penjualan: '4.1.1.01', hpp: '5.1.1.01', piutang: '1.1.2.01', utangUsaha: '2.1.3.01',
+      selisihOpnameKurang: '6.1.9.12', selisihOpnameLebih: '4.1.9.02'
+    }, c.pemetaan || {});
+    const wajib = new Set(Object.values(pem));
+    const coa = c.coaDaftar.filter((a) => dipakai(a[0]) || wajib.has(a[0])).map((a) => [a[0], a[1], a[2]]);
+    const st = KDMP.core.persediaan.hitungStokFifo(c.barang, c.mutasi, posisiStok).m;
+    const stokAwal = [];
+    Object.keys(st).forEach((k) => st[k].lapisan.forEach((l) => stokAwal.push({ k, tgl: posisiStok, q: l.q, h: l.h, lot: l.id })));
+    const bulanSaldo = c.bulan == 1 ? 12 : c.bulan - 1;
+    const o = KDMP.core.saldo.hitungSaldo(c.rows, c.bulan == 1 ? c.tahun - 1 : c.tahun, bulanSaldo);
+    const saldoReferensi = {};
+    coa.forEach((a) => { if (dipakai(a[0]) && Math.abs(o.cum[a[0]] || 0) > 0.005) saldoReferensi[a[0]] = bulatKe(o.cum[a[0]]); });
+    return {
+      app: 'kdmp-pos-template', versi: VERSI, idTemplat: c.idTemplat, dibuat: c.now, unit: c.unit, koperasi: c.koperasi,
+      periode: { tahun: c.tahun, bulan: c.bulan }, metodeHpp: 'FIFO', posisiStok,
+      coa, komponenArusKas: c.komponen.slice(),
+      barang: c.barang.filter((b) => b.k).map((b) => ({ k: b.k, n: b.n, akun: b.akun })),
+      stokAwal, saldoReferensi, pemetaan: pem
+    };
+  }
+
+  const tulis = (arr, tingkat, kode, pesan, baris) => arr.push({ tingkat, kode, pesan, baris });
+
+  /** Menilai sebuah daftar mutasi lengkap dengan FIFO; mengembalikan riwayat per mutasi lewat identitas objek. */
+  function nilaiFifo(barang, mutasi, batas) {
+    const hasil = KDMP.core.persediaan.hitungStokFifo(barang, mutasi, batas);
+    const biaya = new Map();
+    Object.keys(hasil.m).forEach((k) => hasil.m[k].h.forEach((x) => biaya.set(x.t, x.cost)));
+    return { hasil, biaya };
+  }
+
+  /**
+   * @param {object} pos  isi berkas data POS
+   * @param {object} ctx  lihat atas
+   * @returns {Promise<{galat:Array, peringatan:Array}>}
+   */
+  async function validasiData(pos, ctx) {
+    const galat = [], peringatan = [];
+    const G = (kode, pesan, baris) => tulis(galat, 'galat', kode, pesan, baris);
+    const W = (kode, pesan, baris) => tulis(peringatan, 'peringatan', kode, pesan, baris);
+
+    // 1. Baca berkas
+    if (!pos || typeof pos !== 'object' || pos.app !== 'kdmp-pos-data') { G('FORMAT', 'Bukan berkas data POS (app harus kdmp-pos-data).'); return { galat, peringatan }; }
+    if (pos.versi !== VERSI) { G('VERSI', 'Versi berkas ' + pos.versi + ' tidak didukung (didukung: ' + VERSI + ').'); return { galat, peringatan }; }
+    const jurnal = Array.isArray(pos.jurnal) ? pos.jurnal : [];
+    const mutasi = Array.isArray(pos.mutasiStok) ? pos.mutasiStok : [];
+    const barangBaru = Array.isArray(pos.barangBaru) ? pos.barangBaru : [];
+    const per = pos.periode || {};
+    if (!per.dari || !per.sampai || per.dari > per.sampai) { G('PERIODE', 'Periode tidak lengkap atau terbalik.'); return { galat, peringatan }; }
+
+    // 2. Konteks
+    if (pos.unit !== ctx.unit) G('UNIT', 'Berkas untuk unit "' + pos.unit + '", sedang login di unit "' + ctx.unit + '".');
+    if (!(ctx.templatDikenal || []).includes(pos.idTemplat)) W('TEMPLAT', 'idTemplat tidak dikenal (template tidak diekspor dari data ini).');
+
+    // 3. Jurnal
+    const jumlah = {};
+    const kodeKas = (k) => k.startsWith('1.1.1.');
+    // No Bukti yang punya sisi kredit kas/bank = pemindahan antar-kas (mis. setoran ke bank): tidak butuh komponen arus kas
+    const pindahKas = new Set(jurnal.filter((r) => kodeKas(kodeAkun(r.ak)) && angkaAman(r.kr) > 0).map((r) => r.no));
+    jurnal.forEach((r, i) => {
+      const b = i + 1;
+      const kode = kodeAkun(r.ak);
+      if (!ctx.coaAda(kode)) G('AKUN', 'Kode akun tidak ada di COA: ' + (r.ak || '(kosong)'), b);
+      if (!r.d || r.d < per.dari || r.d > per.sampai) G('TANGGAL', 'Tanggal di luar periode: ' + (r.d || '(kosong)'), b);
+      if (!adaPos(r.no)) G('NOMOR', 'No Bukti harus berawalan ' + AWALAN + ': ' + (r.no || '(kosong)'), b);
+      const db = angkaAman(r.db), kr = angkaAman(r.kr);
+      if (db < 0 || kr < 0 || (db > 0 && kr > 0)) G('NILAI', 'db/kr negatif atau keduanya terisi.', b);
+      if (r.kom) {
+        if (!(ctx.komponen || []).includes(r.kom)) G('KOMPONEN', 'Komponen arus kas tidak dikenal: ' + r.kom, b);
+        if (!kodeKas(kode)) G('KOMPONEN', 'kom hanya boleh pada baris kas/bank.', b);
+      } else if (kodeKas(kode) && db > 0 && !pindahKas.has(r.no)) W('KOMPONEN', 'Penerimaan kas tanpa komponen arus kas.', b);
+      const s = (jumlah[r.no] = jumlah[r.no] || { db: 0, kr: 0 });
+      s.db += db; s.kr += kr;
+    });
+    Object.keys(jumlah).forEach((no) => { if (Math.abs(jumlah[no].db - jumlah[no].kr) > 0.5) G('SEIMBANG', 'Debit ≠ kredit pada No Bukti ' + no + ' (' + jumlah[no].db + ' vs ' + jumlah[no].kr + ').'); });
+
+    // 4. Barang dan stok
+    const kodeBarang = new Set(ctx.barang.filter((b) => b.k).map((b) => b.k));
+    barangBaru.forEach((b) => { if (!b.k) G('BARANG', 'barangBaru tanpa kode.'); else kodeBarang.add(b.k); });
+    mutasi.forEach((r, i) => {
+      const b = i + 1;
+      if (!kodeBarang.has(r.k)) G('BARANG', 'Kode barang tidak ada di Master Barang maupun barangBaru: ' + r.k, b);
+      if (!['Masuk', 'Keluar'].includes(r.j)) G('JENIS', 'Jenis mutasi harus Masuk atau Keluar: ' + r.j, b);
+      if (!r.d || r.d < per.dari || r.d > per.sampai) G('TANGGAL', 'Tanggal mutasi di luar periode: ' + (r.d || '(kosong)'), b);
+      if (!adaPos(r.no)) G('NOMOR', 'No Bukti mutasi harus berawalan ' + AWALAN + ': ' + (r.no || '(kosong)'), b);
+      if (!(angkaAman(r.q) > 0)) G('NILAI', 'Jumlah (q) harus lebih dari 0.', b);
+    });
+
+    // 5. Stok setelah penggantian: tidak boleh minus, lot harus ada, nilai Keluar dibandingkan dengan FIFO
+    if (!galat.length) {
+      const rencana = rencanaImpor(pos, ctx);
+      const masuk = new Set(rencana.mutasi.filter((t) => t.j !== 'Keluar').map((t) => t.no));
+      const { hasil, biaya } = nilaiFifo(rencana.barang, rencana.mutasi, per.sampai);
+      Object.keys(hasil.m).forEach((k) => { if (hasil.m[k].minus) G('STOK', 'Keluar melebihi stok pada barang ' + k + '.'); });
+      rencana.mutasiBaru.forEach((t, i) => {
+        if (t.j === 'Keluar' && t.lot && !masuk.has(t.lot)) G('LOT', 'lot tidak ditemukan: ' + t.lot, i + 1);
+        if (t.j === 'Keluar' && t.nilai != null && biaya.has(t) && Math.abs(biaya.get(t) - angkaAman(t.nilai)) > TOLERANSI) W('HPP', 'Nilai Keluar ' + t.no + ' ' + t.k + ' (' + t.nilai + ') berbeda dari hitungan FIFO (' + Math.round(biaya.get(t)) + ').', i + 1);
+      });
+    }
+
+    // 6. Total kontrol dan checksum
+    const k = pos.kontrol || {};
+    const td = jurnal.reduce((s, r) => s + angkaAman(r.db), 0);
+    const tk = jurnal.reduce((s, r) => s + angkaAman(r.kr), 0);
+    if (k.jumlahJurnal !== jurnal.length) G('KONTROL', 'jumlahJurnal ' + k.jumlahJurnal + ' ≠ ' + jurnal.length + ' baris.');
+    if (k.jumlahMutasi !== mutasi.length) G('KONTROL', 'jumlahMutasi ' + k.jumlahMutasi + ' ≠ ' + mutasi.length + ' baris.');
+    if (Math.abs(angkaAman(k.totalDebit) - td) > 0.5 || Math.abs(angkaAman(k.totalKredit) - tk) > 0.5) G('KONTROL', 'totalDebit/totalKredit tidak cocok dengan isi jurnal.');
+    if (k.checksum !== (await hitungChecksum(jurnal, mutasi, barangBaru))) G('CHECKSUM', 'Checksum tidak cocok: berkas berubah atau rusak setelah dibuat.');
+
+    // 7. Saldo kontrol terhadap Buku Besar setelah penerapan (peringatan)
+    if (!galat.length && k.saldoAkhir) {
+      const rencana = rencanaImpor(pos, ctx);
+      const [t, b] = [+per.sampai.slice(0, 4), +per.sampai.slice(5, 7)];
+      const o = KDMP.core.saldo.hitungSaldo(rencana.jurnal.map((r) => Object.assign({}, r)), t, b);
+      Object.keys(k.saldoAkhir).forEach((kode) => {
+        const bb = bulatKe(o.cum[kode] || 0);
+        if (Math.abs(bb - angkaAman(k.saldoAkhir[kode])) > TOLERANSI) W('SALDO', 'Saldo ' + kode + ': POS ' + k.saldoAkhir[kode] + ', Buku Besar ' + bb + '.');
+      });
+    }
+
+    // 8. Tumpang tindih dengan batch yang lebih baru
+    Object.keys(ctx.impor || {}).forEach((id) => {
+      const x = ctx.impor[id];
+      if (id !== pos.idBatch && x.dari <= per.sampai && x.sampai >= per.dari && (x.dibuat || '') > (pos.dibuat || '')) W('TUMPANG', 'Rentang tumpang tindih dengan batch lebih baru (' + id + ').');
+    });
+    return { galat, peringatan };
+  }
+
+  /**
+   * Hasil penerapan idempoten: baris POS- dalam periode diganti isi berkas. Tidak mengubah masukan.
+   * @returns {{jurnal:Array, mutasi:Array, barang:Array, mutasiBaru:Array, ringkasan:Object}}
+   */
+  function rencanaImpor(pos, ctx) {
+    const per = pos.periode;
+    const dalam = (d) => d && d >= per.dari && d <= per.sampai;
+    const jurnalPos = (pos.jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: angkaAman(r.db), kr: angkaAman(r.kr), ket: r.ket || '', kom: r.kom || '' }));
+    const mutasiPos = (pos.mutasiStok || []).map((r) => ({ d: r.d, no: r.no, k: r.k, j: r.j, q: angkaAman(r.q), h: angkaAman(r.h), nilai: r.nilai, ket: r.ket || '', lot: r.lot || '' }));
+    const lamaJ = ctx.rows.filter((r) => adaPos(r.no) && dalam(r.d));
+    const lamaM = ctx.mutasi.filter((r) => adaPos(r.no) && dalam(r.d));
+    const tetapJ = ctx.rows.filter((r) => !(adaPos(r.no) && dalam(r.d)));
+    const tetapM = ctx.mutasi.filter((r) => !(adaPos(r.no) && dalam(r.d)));
+    const barang = ctx.barang.slice();
+    const kode = new Set(barang.map((b) => b.k));
+    const barangTambah = (pos.barangBaru || []).filter((b) => b.k && !kode.has(b.k)).map((b) => ({ k: b.k, n: b.n || '', akun: b.akun || '' }));
+    const noLama = new Set(lamaJ.map((r) => r.no)), noBaru = new Set(jurnalPos.map((r) => r.no));
+    const sum = (a, f) => a.reduce((s, r) => s + f(r), 0);
+    const jenis = (no) => String(no).replace(/^POS-\d{8}-/, '').replace(/-\d+$/, '');
+    const perJenis = {};
+    jurnalPos.forEach((r) => { const j = jenis(r.no); const x = (perJenis[j] = perJenis[j] || { baris: 0, debit: 0, kredit: 0 }); x.baris++; x.debit += r.db; x.kredit += r.kr; });
+    return {
+      jurnal: tetapJ.concat(jurnalPos),
+      mutasi: tetapM.concat(mutasiPos),
+      mutasiBaru: mutasiPos,
+      barang: barang.concat(barangTambah),
+      barangTambah,
+      ringkasan: {
+        jurnalBaru: jurnalPos.filter((r) => !noLama.has(r.no)).length,
+        jurnalDiganti: lamaJ.filter((r) => noBaru.has(r.no)).length,
+        jurnalDihapus: lamaJ.filter((r) => !noBaru.has(r.no)).length,
+        mutasiBaru: mutasiPos.length, mutasiDihapus: lamaM.length,
+        totalDebit: sum(jurnalPos, (r) => r.db), totalKredit: sum(jurnalPos, (r) => r.kr), perJenis,
+        barangBaru: barangTambah.map((b) => b.k)
+      }
+    };
+  }
+
+  KDMP.core.posKontrak = { VERSI, AWALAN, hitungChecksum, bangunTemplat, validasiData, rencanaImpor, adaPos };
+})(globalThis.KDMP);
+
+</script>
+<script>
+/*
+ * Kontrak pertukaran dengan aplikasi USP (spesifikasi v1): data USP -> akuntansiApp. Logika murni, tanpa DOM.
+ *
+ *   bangunTemplat(c)         objek template untuk USP
+ *
+ *   hitungChecksum(jurnal)   SHA-256 heksadesimal atas JSON.stringify([jurnal]), urutan kunci d,no,ak,db,kr,ket,kom
+ *   validasiData(usp, ctx)   {galat:[], peringatan:[]}  (async karena checksum)
+ *   rencanaImpor(usp, ctx)   hasil penerapan idempoten + ringkasan pratinjau (tidak mengubah masukan)
+ *
+ * ctx: unit, rows (jurnal), impor, templatDikenal [id], coaAda(kode)->bool, komponen [nama]
+ */
+(function (KDMP) {
+  'use strict';
+  const { kodeAkun, angkaAman } = KDMP.core.format;
+  const VERSI = 1;
+  const AWALAN = 'USP-';
+  const TOLERANSI = 1;
+
+  const adaUsp = (no) => String(no || '').startsWith(AWALAN);
+  const bulatKe = (x) => Math.round(angkaAman(x) * 100) / 100;
+  const tulis = (arr, tingkat, kode, pesan, baris) => arr.push({ tingkat, kode, pesan, baris });
+  const kodeKas = (k) => k.startsWith('1.1.1.');
+
+  async function hitungChecksum(jurnal) {
+    const J = (jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
+    const buf = new TextEncoder().encode(JSON.stringify([J]));
+    const h = await globalThis.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * Template untuk USP: akun yang dipakai USP, komponen arus kas, saldo referensi akhir bulan sebelumnya, dan pemetaan peran.
+   * @param {{unit, tahun, bulan, rows, coaDaftar, komponen, koperasi, now, idTemplat, pemetaan?}} c
+   */
+  function bangunTemplat(c) {
+    const pem = Object.assign({
+      kasTunai: '1.1.1.01', bank: '1.1.1.02', kredit: '1.1.2.06', crk: '1.1.3.05',
+      simpananPokok: '3.1.1.01', simpananWajib: '3.1.2.01', simpananSukarela: '2.1.1.03',
+      jasaPinjaman: '4.1.3.02', provisi: '4.1.3.05', denda: '9.1.3.01'
+    }, c.pemetaan || {});
+    const wajib = new Set(Object.values(pem));
+    const neraca = (k) => k.startsWith('1.1.1.') || wajib.has(k);
+    const coa = c.coaDaftar.filter((a) => neraca(a[0])).map((a) => [a[0], a[1], a[2]]);
+    const tSaldo = c.bulan == 1 ? c.tahun - 1 : c.tahun, bSaldo = c.bulan == 1 ? 12 : c.bulan - 1;
+    const o = KDMP.core.saldo.hitungSaldo(c.rows, tSaldo, bSaldo);
+    const nominal = new Set(['4', '5', '6', '9']);
+    const saldoReferensi = {};
+    coa.forEach((a) => { if (!nominal.has(a[0][0]) && Math.abs(o.cum[a[0]] || 0) > 0.005) saldoReferensi[a[0]] = bulatKe(o.cum[a[0]]); });
+    return {
+      app: 'kdmp-usp-template', versi: VERSI, idTemplat: c.idTemplat, dibuat: c.now, unit: c.unit, koperasi: c.koperasi,
+      periode: { tahun: c.tahun, bulan: c.bulan }, dasarJasa: 'KAS',
+      posisiSaldo: new Date(Date.UTC(tSaldo, bSaldo, 0)).toISOString().slice(0, 10),
+      coa, komponenArusKas: c.komponen.slice(), saldoReferensi, pemetaan: pem
+    };
+  }
+
+  async function validasiData(usp, ctx) {
+    const galat = [], peringatan = [];
+    const G = (kode, pesan, baris) => tulis(galat, 'galat', kode, pesan, baris);
+    const W = (kode, pesan, baris) => tulis(peringatan, 'peringatan', kode, pesan, baris);
+
+    if (!usp || typeof usp !== 'object' || usp.app !== 'kdmp-usp-data') { G('APP', 'Bukan berkas data USP (app harus kdmp-usp-data).'); return { galat, peringatan }; }
+    if (usp.versi !== VERSI) { G('VERSI', 'Versi berkas ' + usp.versi + ' tidak didukung (didukung: ' + VERSI + ').'); return { galat, peringatan }; }
+    const jurnal = Array.isArray(usp.jurnal) ? usp.jurnal : [];
+    const per = usp.periode || {};
+    if (!per.dari || !per.sampai || per.dari > per.sampai) { G('PERIODE', 'Periode tidak lengkap atau terbalik.'); return { galat, peringatan }; }
+
+    if (usp.unit !== ctx.unit) G('UNIT', 'Berkas untuk unit "' + usp.unit + '", sedang login di unit "' + ctx.unit + '".');
+    if (!(ctx.templatDikenal || []).includes(usp.idTemplat)) W('TEMPLAT', 'idTemplat tidak dikenal (template tidak diekspor dari data ini).');
+
+    // No Bukti yang seluruh barisnya akun kas/bank = pemindahan antar-kas (setoran ke bank): tanpa komponen arus kas
+    const semuaKas = {};
+    jurnal.forEach((r) => { semuaKas[r.no] = (semuaKas[r.no] !== false) && kodeKas(kodeAkun(r.ak)); });
+    const jumlah = {};
+    jurnal.forEach((r, i) => {
+      const b = i + 1;
+      const kode = kodeAkun(r.ak);
+      if (!ctx.coaAda(kode)) G('AKUN', 'Kode akun tidak ada di COA: ' + (r.ak || '(kosong)'), b);
+      if (!r.d || r.d < per.dari || r.d > per.sampai) G('TANGGAL', 'Tanggal di luar periode: ' + (r.d || '(kosong)'), b);
+      if (!adaUsp(r.no)) G('NOMOR', 'No Bukti harus berawalan ' + AWALAN + ': ' + (r.no || '(kosong)'), b);
+      const db = angkaAman(r.db), kr = angkaAman(r.kr);
+      if (db < 0 || kr < 0 || (db > 0 && kr > 0)) G('NILAI', 'db/kr negatif atau keduanya terisi.', b);
+      if (r.kom) {
+        if (!(ctx.komponen || []).includes(r.kom)) G('KOMPONEN', 'Komponen arus kas tidak dikenal: ' + r.kom, b);
+        if (!kodeKas(kode)) G('KOMPONEN', 'kom hanya boleh pada baris kas/bank.', b);
+      } else if (kodeKas(kode) && !semuaKas[r.no]) G('KOM', 'Baris kas/bank wajib punya komponen arus kas (kom).', b);
+      const s = (jumlah[r.no] = jumlah[r.no] || { db: 0, kr: 0 });
+      s.db += db; s.kr += kr;
+    });
+    Object.keys(jumlah).forEach((no) => { if (Math.abs(jumlah[no].db - jumlah[no].kr) > 0.5) G('SEIMBANG', 'Debit ≠ kredit pada No Bukti ' + no + ' (' + jumlah[no].db + ' vs ' + jumlah[no].kr + ').'); });
+
+    const k = usp.kontrol || {};
+    const td = jurnal.reduce((s, r) => s + angkaAman(r.db), 0);
+    const tk = jurnal.reduce((s, r) => s + angkaAman(r.kr), 0);
+    if (k.jumlahJurnal !== jurnal.length) G('KONTROL', 'jumlahJurnal ' + k.jumlahJurnal + ' ≠ ' + jurnal.length + ' baris.');
+    if (Math.abs(angkaAman(k.totalDebit) - td) > 0.5 || Math.abs(angkaAman(k.totalKredit) - tk) > 0.5) G('KONTROL', 'totalDebit/totalKredit tidak cocok dengan isi jurnal.');
+    if (k.checksum !== (await hitungChecksum(jurnal))) G('CHECKSUM', 'Checksum tidak cocok: berkas berubah atau rusak setelah dibuat.');
+
+    if (!galat.length && k.saldoAkhir) {
+      const rencana = rencanaImpor(usp, ctx);
+      const [t, b] = [+per.sampai.slice(0, 4), +per.sampai.slice(5, 7)];
+      const o = KDMP.core.saldo.hitungSaldo(rencana.jurnal.map((r) => Object.assign({}, r)), t, b);
+      Object.keys(k.saldoAkhir).forEach((kode) => {
+        const bb = bulatKe(o.cum[kode] || 0);
+        if (Math.abs(bb - angkaAman(k.saldoAkhir[kode])) > TOLERANSI) W('SALDO', 'Saldo ' + kode + ': USP ' + k.saldoAkhir[kode] + ', Buku Besar ' + bb + '.');
+      });
+    }
+
+    Object.keys(ctx.impor || {}).forEach((id) => {
+      const x = ctx.impor[id];
+      if (id !== usp.idBatch && x.dari <= per.sampai && x.sampai >= per.dari && (x.dibuat || '') > (usp.dibuat || '')) W('TUMPANG', 'Rentang tumpang tindih dengan batch lebih baru (' + id + ').');
+    });
+    return { galat, peringatan };
+  }
+
+  /** Baris USP- dalam periode diganti isi berkas; baris lain (termasuk manual) tidak disentuh. Tidak mengubah masukan. */
+  function rencanaImpor(usp, ctx) {
+    const per = usp.periode;
+    const dalam = (d) => d && d >= per.dari && d <= per.sampai;
+    const jurnalUsp = (usp.jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: angkaAman(r.db), kr: angkaAman(r.kr), ket: r.ket || '', kom: r.kom || '' }));
+    const lama = ctx.rows.filter((r) => adaUsp(r.no) && dalam(r.d));
+    const tetap = ctx.rows.filter((r) => !(adaUsp(r.no) && dalam(r.d)));
+    const noLama = new Set(lama.map((r) => r.no)), noBaru = new Set(jurnalUsp.map((r) => r.no));
+    const sum = (a, f) => a.reduce((s, r) => s + f(r), 0);
+    const jenis = (no) => String(no).replace(/^USP-\d{8}-/, '').replace(/-\d+$/, '');
+    const perJenis = {};
+    jurnalUsp.forEach((r) => { const j = jenis(r.no); const x = (perJenis[j] = perJenis[j] || { baris: 0, debit: 0, kredit: 0 }); x.baris++; x.debit += r.db; x.kredit += r.kr; });
+    return {
+      jurnal: tetap.concat(jurnalUsp),
+      ringkasan: {
+        jurnalBaru: jurnalUsp.filter((r) => !noLama.has(r.no)).length,
+        jurnalDiganti: lama.filter((r) => noBaru.has(r.no)).length,
+        jurnalDihapus: lama.filter((r) => !noBaru.has(r.no)).length,
+        totalDebit: sum(jurnalUsp, (r) => r.db), totalKredit: sum(jurnalUsp, (r) => r.kr), perJenis
+      }
+    };
+  }
+
+  KDMP.core.uspKontrak = { VERSI, AWALAN, hitungChecksum, bangunTemplat, validasiData, rencanaImpor, adaUsp };
+})(window.KDMP);
 
 </script>
 <script>
@@ -3478,6 +3889,208 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
+ * Ekspor template POS dan impor data POS (tab Data, unit yang memakai persediaan). Kontraknya ada di core/pos-kontrak.
+ * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
+ */
+(function (KDMP) {
+  'use strict';
+  const { esc, rupiah, tanggalId } = KDMP.core.format;
+  const { klik, ubah } = KDMP.ui.aksi;
+  const app = KDMP.app.state;
+  const K = () => KDMP.core.posKontrak;
+  let tertunda = null; // {pos, rencana, namaBerkas} hasil validasi yang menunggu konfirmasi
+
+  const aktif = () => !app.konsol && KDMP.core.unit.punyaPersediaan(app.unit);
+  const kotak = () => document.getElementById('posbox');
+  const tampil = (h) => { const e = kotak(); if (e) e.innerHTML = h; };
+  const ctxData = (extra) => Object.assign({
+    unit: app.unit, rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
+    impor: app.data.imporPos || {}, templatDikenal: app.data.templatPos || [],
+    coaAda: (k) => !!KDMP.core.coa.saldoNormal[k], komponen: KDMP.config.komponenArusKas
+  }, extra || {});
+  const fifo = () => KDMP.core.persediaan.metodeUnit(app.data) === 'FIFO';
+  const wajibFifo = () => alert('Pertukaran data POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".');
+
+  function html() {
+    if (!aktif()) return '';
+    return `<h4>Pertukaran data dengan POS</h4><div class=bar><button class=p ${klik('pos.ekspor')}>Ekspor template POS (.json)</button><label>Impor data POS <input type=file accept=.json ${ubah('pos.impor')}></label></div><p class=c>Template memuat daftar akun, barang, stok awal, dan saldo referensi untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>POS-</b> pada rentang tanggal berkas, jadi aman diulang.</p><div id=posbox></div>`;
+  }
+
+  async function ekspor() {
+    if (!fifo()) return wajibFifo();
+    await KDMP.app.simpan.saatIni();
+    const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
+    const t = K().bangunTemplat({
+      unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
+      coaDaftar: KDMP.core.coa.daftar, komponen: KDMP.config.komponenArusKas, koperasi: KDMP.config.aplikasi.namaLengkap,
+      now: new Date().toISOString(), idTemplat: id
+    });
+    app.data.templatPos = (app.data.templatPos || []).concat(id);
+    KDMP.app.simpan.jadwalkan();
+    await KDMP.ui.berkas.simpanJson('KDMP_POS_template_' + app.unit + '_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
+    KDMP.ui.pesan.toast('Template POS diekspor');
+  }
+
+  const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
+
+  function pratinjau(pos, v, r, nama) {
+    const s = r.ringkasan;
+    let h = `<h4>Pratinjau impor: ${esc(nama)}</h4><p class=c>Batch ${esc(pos.idBatch)} · rentang ${tanggalId(pos.periode.dari)} s.d. ${tanggalId(pos.periode.sampai)}</p>`;
+    if (v.galat.length) h += `<p class=no><b>${v.galat.length} galat — impor ditolak:</b></p>` + daftar(v.galat, 'no');
+    if (v.peringatan.length) h += `<p><b>${v.peringatan.length} peringatan</b> (tidak menghalangi impor):</p>` + daftar(v.peringatan, 'c');
+    if (!v.galat.length) {
+      h += `<table><tr><th>Baris jurnal baru</th><th>Diganti</th><th>Dihapus</th><th>Mutasi stok baru</th><th>Mutasi POS lama dihapus</th><th>Total debit</th><th>Total kredit</th></tr><tr><td class=n>${s.jurnalBaru}</td><td class=n>${s.jurnalDiganti}</td><td class=n>${s.jurnalDihapus}</td><td class=n>${s.mutasiBaru}</td><td class=n>${s.mutasiDihapus}</td><td class=n>${rupiah(s.totalDebit)}</td><td class=n>${rupiah(s.totalKredit)}</td></tr></table>`;
+      h += '<table><tr><th>Jenis transaksi</th><th>Baris</th><th>Debit</th><th>Kredit</th></tr>' + Object.keys(s.perJenis).map((j) => `<tr><td>${esc(j)}</td><td class=n>${s.perJenis[j].baris}</td><td class=n>${rupiah(s.perJenis[j].debit)}</td><td class=n>${rupiah(s.perJenis[j].kredit)}</td></tr>`).join('') + '</table>';
+      if (s.barangBaru.length) h += `<p>Barang baru ditambahkan ke Master Barang: <b>${s.barangBaru.map(esc).join(', ')}</b>. Periksa akun persediaannya.</p>`;
+      h += `<div class=bar><button class=p ${klik('pos.terapkan')}>Terapkan impor</button><button ${klik('pos.batal')}>Batal</button></div><p class=c>Sebelum diterapkan, titik pulih otomatis dibuat ("Sebelum impor POS ${esc(pos.idBatch)}").</p>`;
+    }
+    tampil(h);
+  }
+
+  async function impor(el) {
+    const berkas = el.files && el.files[0];
+    el.value = '';
+    tertunda = null;
+    if (!berkas) return;
+    if (!fifo()) return wajibFifo();
+    let pos;
+    try { pos = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    const ctx = ctxData();
+    const v = await K().validasiData(pos, ctx);
+    if (v.galat.some((g) => ['FORMAT', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
+    const r = K().rencanaImpor(pos, ctx);
+    if (!v.galat.length) tertunda = { pos, namaBerkas: berkas.name };
+    pratinjau(pos, v, r, berkas.name);
+  }
+
+  async function terapkan() {
+    if (!tertunda) return;
+    const { pos, namaBerkas } = tertunda;
+    tertunda = null;
+    const r = K().rencanaImpor(pos, ctxData());
+    await KDMP.app.simpan.saatIni();
+    const lama = await KDMP.storage.kv.get(app.kunci.KEY);
+    if (lama) await KDMP.storage.titikPulih.buat(app.unit, 'Sebelum impor POS ' + pos.idBatch, lama);
+    app.data.rows = r.jurnal;
+    app.data.sub.pm = r.mutasi;
+    app.data.sub.pb = r.barang;
+    app.data.imporPos = app.data.imporPos || {};
+    app.data.imporPos[pos.idBatch] = { ts: Date.now(), dari: pos.periode.dari, sampai: pos.periode.sampai, dibuat: pos.dibuat, namaBerkas };
+    KDMP.app.simpan.jadwalkan();
+    const s = r.ringkasan;
+    tampil(`<p class=ok><b>Impor selesai.</b> ${s.jurnalBaru + s.jurnalDiganti} baris jurnal dan ${s.mutasiBaru} mutasi stok dari batch ${esc(pos.idBatch)} diterapkan. Buka tab Jurnal, BP Persediaan, dan Neraca untuk memeriksa.</p>`);
+  }
+
+  KDMP.ui.aksi.daftar({
+    'pos.ekspor': () => ekspor(),
+    'pos.impor': (el) => impor(el),
+    'pos.terapkan': () => terapkan(),
+    'pos.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
+  });
+
+  KDMP.app.imporPos = { html };
+})(globalThis.KDMP);
+
+</script>
+<script>
+/*
+ * Ekspor template USP dan impor data USP (tab Data, unit USP). Kontraknya ada di core/usp-kontrak.
+ * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
+ */
+(function (KDMP) {
+  'use strict';
+  const { esc, rupiah, tanggalId } = KDMP.core.format;
+  const { klik, ubah } = KDMP.ui.aksi;
+  const app = KDMP.app.state;
+  const K = () => KDMP.core.uspKontrak;
+  let tertunda = null; // {usp, namaBerkas} hasil validasi yang menunggu konfirmasi
+
+  const aktif = () => !app.konsol && app.unit === 'USP';
+  const kotak = () => document.getElementById('uspbox');
+  const tampil = (h) => { const e = kotak(); if (e) e.innerHTML = h; };
+  const ctxData = () => ({
+    unit: app.unit, rows: app.data.rows, impor: app.data.imporUsp || {}, templatDikenal: app.data.templatUsp || [],
+    coaAda: (k) => !!KDMP.core.coa.saldoNormal[k], komponen: KDMP.config.komponenArusKas
+  });
+
+  function html() {
+    if (!aktif()) return '';
+    return `<h4>Pertukaran data dengan aplikasi USP</h4><div class=bar><button class=p ${klik('usp.ekspor')}>Ekspor template USP (.json)</button><label>Impor data USP <input type=file accept=.json ${ubah('usp.impor')}></label></div><p class=c>Template memuat daftar akun, komponen arus kas, saldo referensi, dan pemetaan peran akun untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>USP-</b> pada rentang tanggal berkas, jadi aman diulang. Jurnal manual tidak disentuh.</p><div id=uspbox></div>`;
+  }
+
+  async function ekspor() {
+    await KDMP.app.simpan.saatIni();
+    const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
+    const t = K().bangunTemplat({
+      unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows,
+      coaDaftar: KDMP.core.coa.daftar, komponen: KDMP.config.komponenArusKas, koperasi: KDMP.config.aplikasi.namaLengkap,
+      now: new Date().toISOString(), idTemplat: id
+    });
+    app.data.templatUsp = (app.data.templatUsp || []).concat(id);
+    KDMP.app.simpan.jadwalkan();
+    await KDMP.ui.berkas.simpanJson('KDMP_USP_template_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
+    KDMP.ui.pesan.toast('Template USP diekspor');
+  }
+
+  const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
+
+  function pratinjau(usp, v, r, nama) {
+    const s = r.ringkasan;
+    let h = `<h4>Pratinjau impor: ${esc(nama)}</h4><p class=c>Batch ${esc(usp.idBatch)} · rentang ${tanggalId(usp.periode.dari)} s.d. ${tanggalId(usp.periode.sampai)}</p>`;
+    if (v.galat.length) h += `<p class=no><b>${v.galat.length} galat — impor ditolak:</b></p>` + daftar(v.galat, 'no');
+    if (v.peringatan.length) h += `<p><b>${v.peringatan.length} peringatan</b> (tidak menghalangi impor):</p>` + daftar(v.peringatan, 'c');
+    if (!v.galat.length) {
+      h += `<table><tr><th>Baris jurnal baru</th><th>Diganti</th><th>Dihapus</th><th>Total debit</th><th>Total kredit</th></tr><tr><td class=n>${s.jurnalBaru}</td><td class=n>${s.jurnalDiganti}</td><td class=n>${s.jurnalDihapus}</td><td class=n>${rupiah(s.totalDebit)}</td><td class=n>${rupiah(s.totalKredit)}</td></tr></table>`;
+      h += '<table><tr><th>Jenis transaksi</th><th>Baris</th><th>Debit</th><th>Kredit</th></tr>' + Object.keys(s.perJenis).map((j) => `<tr><td>${esc(j)}</td><td class=n>${s.perJenis[j].baris}</td><td class=n>${rupiah(s.perJenis[j].debit)}</td><td class=n>${rupiah(s.perJenis[j].kredit)}</td></tr>`).join('') + '</table>';
+      h += `<div class=bar><button class=p ${klik('usp.terapkan')}>Terapkan impor</button><button ${klik('usp.batal')}>Batal</button></div><p class=c>Sebelum diterapkan, titik pulih otomatis dibuat ("Sebelum impor USP ${esc(usp.idBatch)}").</p>`;
+    }
+    tampil(h);
+  }
+
+  async function impor(el) {
+    const berkas = el.files && el.files[0];
+    el.value = '';
+    tertunda = null;
+    if (!berkas) return;
+    let usp;
+    try { usp = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    const ctx = ctxData();
+    const v = await K().validasiData(usp, ctx);
+    if (v.galat.some((g) => ['APP', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
+    const r = K().rencanaImpor(usp, ctx);
+    if (!v.galat.length) tertunda = { usp, namaBerkas: berkas.name };
+    pratinjau(usp, v, r, berkas.name);
+  }
+
+  async function terapkan() {
+    if (!tertunda) return;
+    const { usp, namaBerkas } = tertunda;
+    tertunda = null;
+    const r = K().rencanaImpor(usp, ctxData());
+    await KDMP.app.simpan.saatIni();
+    const lama = await KDMP.storage.kv.get(app.kunci.KEY);
+    if (lama) await KDMP.storage.titikPulih.buat(app.unit, 'Sebelum impor USP ' + usp.idBatch, lama);
+    app.data.rows = r.jurnal;
+    app.data.imporUsp = app.data.imporUsp || {};
+    app.data.imporUsp[usp.idBatch] = { ts: Date.now(), dari: usp.periode.dari, sampai: usp.periode.sampai, dibuat: usp.dibuat, namaBerkas };
+    KDMP.app.simpan.jadwalkan();
+    const s = r.ringkasan;
+    tampil(`<p class=ok><b>Impor selesai.</b> ${s.jurnalBaru + s.jurnalDiganti} baris jurnal dari batch ${esc(usp.idBatch)} diterapkan. Buka tab Jurnal, Neraca, dan Arus Kas untuk memeriksa.</p>`);
+  }
+
+  KDMP.ui.aksi.daftar({
+    'usp.ekspor': () => ekspor(),
+    'usp.impor': (el) => impor(el),
+    'usp.terapkan': () => terapkan(),
+    'usp.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
+  });
+
+  KDMP.app.imporUsp = { html };
+})(globalThis.KDMP);
+
+</script>
+<script>
+/*
  * Menambah unit usaha baru (selain USP & Sembako) tanpa mengubah kode.
  *
  * Penyimpanan (IndexedDB):
@@ -3869,7 +4482,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
       const al = m ? Object.keys(m).join(' + ') : '';
       const teks = (k) => `<td><input class="i" ${k == 'ak' ? 'list=dl' : ''} value="${esc(r[k])}" ${ubah('jurnal.isi', { i, k })}></td>`;
       const angka = (k) => `<td class=n><input class="i n" data-f=1 inputmode=numeric value="${angkaInput(r[k])}" ${input('angka.ketik')} ${ubah('jurnal.angka', { i, k })}></td>`;
-      h += `<tr class="${salah ? 'bad' : ''}"><td class=c>${n + 1}</td><td>${kolomTanggal(r.d, 'rows:' + i + ':d', 1)}</td>${teks('no')}${teks('ak')}${angka('db')}${angka('kr')}${teks('ket')}<td><select ${ubah('jurnal.komponen', { i })}><option value="">${al ? '(otomatis) ' + esc(al) : ''}</option>${KDMP.config.komponenArusKas.map((x) => `<option ${r.kom == x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><button ${klik('jurnal.hapus', { i })}>×</button></td></tr>`;
+      h += `<tr class="${salah ? 'bad' : ''}${KDMP.core.posKontrak.adaPos(r.no) ? ' pos' : ''}"${KDMP.core.posKontrak.adaPos(r.no) ? ' title="Baris dari POS: diganti saat data POS diimpor ulang"' : ''}><td class=c>${n + 1}</td><td>${kolomTanggal(r.d, 'rows:' + i + ':d', 1)}</td>${teks('no')}${teks('ak')}${angka('db')}${angka('kr')}${teks('ket')}<td><select ${ubah('jurnal.komponen', { i })}><option value="">${al ? '(otomatis) ' + esc(al) : ''}</option>${KDMP.config.komponenArusKas.map((x) => `<option ${r.kom == x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><button ${klik('jurnal.hapus', { i })}>×</button></td></tr>`;
     });
     KDMP.ui.dom.isi(h + `</table><p>Total Debit <b id=jtd></b> | Total Kredit <b id=jtk></b> <span class=c>(periode ini)</span></p>`);
     totalPeriode();
@@ -4258,6 +4871,8 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
   function render() {
     KDMP.ui.dom.isi(`<div class=bar>${KDMP.ui.kop.isianIdentitas()}</div><div class=bar><button class=p ${klik('paket.ekspor')}>Ekspor paket untuk bendahara (.kdmp.json)</button><button ${klik('backup.unduh')}>Unduh Backup Database (.json)</button><label>Pulihkan backup <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor paket <input type=file accept=.json ${ubah('paket.impor')}></label><button ${klik('sandi.gantiUnit')}>Ganti sandi</button><button ${klik('sesi.keluar')}>Keluar</button><button ${klik('data.hapusSemua')}>Hapus semua</button></div><p id=ei class=c></p><p class=c>Data tersimpan otomatis di database IndexedDB browser ini (offline, tanpa server). Unduh <b>Backup Database (.json)</b> secara rutin — data akan hilang bila data situs browser dihapus. Klik <b>Simpan data ke file</b> untuk menyimpan salinan ke komputer (pilih folder, mis. Documents atau flashdisk) — lakukan rutin sebagai cadangan. Laporan: <b>Cetak / PDF</b> (pilih printer atau 'Simpan sebagai PDF') dan <b>Excel (CSV)</b>.</p>`);
     KDMP.app.paket.infoEkspor();
+    KDMP.ui.dom.tambahDiAkhir(KDMP.app.imporPos.html());
+    KDMP.ui.dom.tambahDiAkhir(KDMP.app.imporUsp.html());
     KDMP.ui.dom.tambahDiAkhir(KDMP.app.panelDb.html());
   }
 
@@ -4362,23 +4977,30 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
 <script>
 /*
  * Tab BP Persediaan (unit yang memakainya: Sembako dan unit tambahan dengan opsi itu): Master Barang, Mutasi Stok, Kartu Stok, Rekap & Rekonsiliasi.
- * Hitungan stok (rata-rata bergerak) ada di KDMP.core.persediaan.
+ * Hitungan stok (rata-rata bergerak atau FIFO, sesuai pengaturan unit) ada di KDMP.core.persediaan.
  */
 (function (KDMP) {
   'use strict';
   const { esc, tanggalId, akhirBulan, akhirBulanSebelumnya, angkaAman } = KDMP.core.format;
   const { grid, subTab, rekonsiliasi, pilih, barisTotal, selAngka: nq, selRupiah: nc } = KDMP.ui.grid;
   const { kop, tandaTangan } = KDMP.ui.kop;
+  const { ubah } = KDMP.ui.aksi;
   const app = KDMP.app.state;
 
+  const metode = () => KDMP.core.persediaan.metodeUnit(app.data);
   function hitungStok(batas) {
-    return KDMP.core.persediaan.hitungStok(KDMP.app.sub('pb'), KDMP.app.sub('pm'), batas);
+    return KDMP.core.persediaan.hitungStok(KDMP.app.sub('pb'), KDMP.app.sub('pm'), batas, metode());
   }
   const akhirPeriode = () => akhirBulan(app.data.tahun, KDMP.app.bulan());
 
+  function pilihMetode() {
+    const m = metode();
+    return `<div class=bar><label>Metode biaya persediaan: <select ${ubah('persediaan.metode')}><option value=RATA${m == 'RATA' ? ' selected' : ''}>Rata-rata bergerak</option><option value=FIFO${m == 'FIFO' ? ' selected' : ''}>FIFO (masuk pertama keluar pertama)</option></select></label></div>`;
+  }
+
   function renderMaster() {
     const akun = KDMP.core.coa.daftar.filter((a) => a[0].startsWith('1.1.4.')).map((a) => [a[0], a[0] + ' ' + a[1]]);
-    return grid('pb', [{ k: 'k', l: 'Kode Barang', w: 100 }, { k: 'n', l: 'Nama Barang', w: 260 }, { k: 'akun', l: 'Akun Persediaan (Buku Besar)', o: akun }], 'Tiap barang dikaitkan ke akun persediaan agar bisa direkonsiliasi dengan Buku Besar.');
+    return pilihMetode() + grid('pb', [{ k: 'k', l: 'Kode Barang', w: 100 }, { k: 'n', l: 'Nama Barang', w: 260 }, { k: 'akun', l: 'Akun Persediaan (Buku Besar)', o: akun }], 'Tiap barang dikaitkan ke akun persediaan agar bisa direkonsiliasi dengan Buku Besar.');
   }
 
   const daftarBarang = () => '<datalist id=dlb>' + KDMP.app.sub('pb').filter((x) => x.k).map((x) => `<option value="${esc(x.k)}" label="${esc(x.n)}">`).join('') + '</datalist>';
@@ -4387,8 +5009,11 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
     return grid('pm', [
       { k: 'd', l: 'Tanggal', t: 'date' }, { k: 'no', l: 'No Bukti', w: 110 }, { k: 'k', l: 'Kode Barang', list: 'dlb', w: 110 },
       { k: 'j', l: 'Jenis', o: ['Saldo Awal', 'Masuk', 'Keluar'] }, { k: 'q', l: 'Jumlah', t: 'number', w: 90 },
-      { k: 'h', l: 'Harga Satuan (Saldo Awal/Masuk)', t: 'number', w: 130 }, { k: 'ket', l: 'Keterangan', w: 220 }
-    ], 'Metode biaya: rata-rata bergerak. Mutasi Keluar dinilai otomatis dari harga rata-rata saat itu; kolom harga tidak dipakai.', 'd');
+      { k: 'h', l: 'Harga Satuan (Saldo Awal/Masuk)', t: 'number', w: 130 }, { k: 'ket', l: 'Keterangan', w: 220 },
+      { k: 'lot', l: 'Lot asal (retur, FIFO)', w: 130 }
+    ], metode() == 'FIFO'
+      ? 'Metode biaya: FIFO. Mutasi Keluar dinilai otomatis dari lapisan masuk tertua; kolom harga tidak dipakai. Isi Lot asal (No Bukti mutasi Masuk) hanya untuk retur pembelian.'
+      : 'Metode biaya: rata-rata bergerak. Mutasi Keluar dinilai otomatis dari harga rata-rata saat itu; kolom harga tidak dipakai.', 'd');
   }
 
   function renderKartu() {
@@ -4418,7 +5043,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
       to += r.vout;
       const ak = r.it.akun || '(belum diisi)';
       A[ak] = (A[ak] || 0) + r.v;
-      if (r.q < -1e-9) minus.push(r.it.k);
+      if (r.q < -1e-9 || r.minus) minus.push(r.it.k);
       h += `<tr><td>${esc(r.it.k)}</td><td>${esc(r.it.n)}</td>${nq(a.q)}${nq(r.in)}${nq(r.out)}${nq(r.q)}${nc(r.q > 0 ? r.v / r.q : 0)}${nc(r.v)}${nc(r.vout)}</tr>`;
     });
     h += barisTotal(`<td colspan=7>JUMLAH</td>${nc(tv)}${nc(to)}`) + '</table>';
@@ -4438,6 +5063,14 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
     KDMP.ui.dom.isi(h);
   }
 
+  KDMP.ui.aksi.daftar({
+    'persediaan.metode': (el) => {
+      if (!app.data.sub) app.data.sub = {};
+      app.data.sub.hpp = el.value == 'FIFO' ? 'FIFO' : 'RATA';
+      KDMP.app.simpan.jadwalkan();
+      render();
+    }
+  });
   KDMP.app.tab['BP Persediaan'] = { render };
 })(globalThis.KDMP);
 
