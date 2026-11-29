@@ -14,7 +14,7 @@ else
 fi
 
 # Simpan lokasi direktori tempat script ini berada
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Daftar folder target
 FOLDERS=(
@@ -23,7 +23,16 @@ FOLDERS=(
   "public/kdmp-usp"
 )
 
-for FOLDER in "${FOLDERS[@]}"; do
+# Nama berkas hasil di public/ (sama dengan .github/workflows/build-semua.yaml),
+# urutannya mengikuti FOLDERS.
+HASIL=(
+  "kdmp-akuntansi-unit-baru.html"
+  "kdmp-pos-sembako.html"
+  "kdmp-usp.html"
+)
+
+for i in "${!FOLDERS[@]}"; do
+  FOLDER="${FOLDERS[$i]}"
   echo "=========================================="
   echo "Memproses: $FOLDER"
   echo "=========================================="
@@ -42,8 +51,8 @@ for FOLDER in "${FOLDERS[@]}"; do
 
   # Salin isi folder dist ke folder tempat script berada
   if [ -d "dist" ]; then
-    echo "Menyalin isi $FOLDER/dist/ ke $ROOT_DIR/..."
-    cp -rf dist/* "$ROOT_DIR/"
+    echo "Menyalin $FOLDER/dist/*.html ke public/${HASIL[$i]}"
+    cp -f dist/*.html "$ROOT_DIR/public/${HASIL[$i]}"
   else
     echo "Peringatan: Folder dist/ tidak ditemukan di $FOLDER"
   fi
