@@ -84,6 +84,7 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 
 ```text
 ├── CLAUDE.md                           # Panduan kerja untuk asisten AI dan kontributor
+├── docs/                               # Fungsi aplikasi, kontrak dan rancangan USP (mulai dari docs/README.md)
 ├── build-semua.sh                      # Membangun ketiga aplikasi sekaligus
 ├── .github/workflows/build-semua.yaml  # Build otomatis saat folder sumber berubah di main
 ├── public/
