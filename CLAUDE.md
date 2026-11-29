@@ -1,5 +1,7 @@
 # CLAUDE.md — panduan kerja repositori KDMP
 
+Urutan baca untuk chat baru: file ini → `docs/README.md` → `CLAUDE.md` di folder aplikasi yang dikerjakan (`public/kdmp-usp/`, `public/kdmp-pos-sembako/`, `public/kdmp-akuntansi-unit-baru-modular/`) → README folder itu.
+
 Bahasa kerja: Indonesia (komentar, pesan galat, dokumentasi). Pemilik proyek: Koperasi Merah Putih Kalurahan Sinduadi.
 
 ## Peta repositori
@@ -43,7 +45,7 @@ akuntansiApp mengekspor **template** (akun, komponen arus kas, saldo awal, pemet
 - Awalan No Bukti: `POS-` dan `USP-`. Impor menimpa baris berawalan itu dalam rentang tanggal berkas dan tidak menyentuh jurnal manual. Impor harus idempoten.
 - Checksum: SHA-256 atas `JSON.stringify([jurnal])` dengan urutan kunci `d,no,ak,db,kr,ket,kom` (`kom` dihilangkan bila kosong).
 - Baris kas/bank wajib punya `kom` (komponen arus kas), kecuali pemindahan kas ke kas.
-- Spesifikasi: `public/kdmp-pos-sembako/` memuat spesifikasi kontrak POS; spesifikasi kontrak USP ada di dokumen Claude "Spesifikasi Kontrak USP (v1)" dan di `public/kdmp-usp/README.md`.
+- Spesifikasi: kontrak POS di `public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – akuntansiApp (v1.1).md`; kontrak USP di `docs/kontrak-usp.md`; rancangan USP di `docs/rancangan-usp.md`; fungsi ketiga aplikasi di `docs/fungsi-aplikasi.md`.
 - Contoh data kontrak USP: `public/kdmp-akuntansi-unit-baru-modular/alat/contoh/usp-data-contoh.json`. Diuji dari dua sisi (`uji-usp-kontrak.js` dan `uji-inti.js` USP). Mengubah kontrak berarti mengubah contoh, checksum, dan kedua uji bersama-sama.
 
 ## Konvensi
