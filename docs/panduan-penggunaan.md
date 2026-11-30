@@ -227,6 +227,8 @@ Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim 
 
 **USP: saldo kas tunai terhitung dua kali.** Saldo kas menjumlahkan saldo dari template baru ditambah transaksi tunai bulan sebelumnya. Belum ada cara aman mengatasinya dari tampilan. **Batasi uji coba USP pada satu bulan** sampai berkas diganti. Jika sudah terlanjur, tulis angka selisihnya pada alasan tutup kas dan jangan membuat transaksi tiruan.
 
+**POS: retur ganda.** Bila satu penjualan memuat barang yang sama dengan dua harga, retur tercatat dua kali. Jangan mencampur dua harga untuk satu barang dalam satu transaksi; simpan sebagai dua penjualan. Retur ganda yang sudah tercatat: hapus di **Menu → Riwayat**, lalu catat ulang sesudah berkas diganti. Perbaikannya juga ada di pull request #10.
+
 ### Batasan lain
 
 - Belum ada impor Excel/CSV; saldo awal diketik manual.
