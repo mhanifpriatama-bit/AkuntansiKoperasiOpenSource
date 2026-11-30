@@ -1,0 +1,241 @@
+# Panduan penggunaan aplikasi
+
+Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam. Disusun dari kode per November 2026. Bila panduan berbeda dengan tampilan aplikasi, yang berlaku aplikasinya; catat bedanya.
+
+| Aplikasi | Berkas | Dipakai oleh |
+| --- | --- | --- |
+| akuntansiApp | `public/kdmp-akuntansi-unit-baru.html` | Bendahara, pengurus |
+| POS Sembako | `public/kdmp-pos-sembako.html` | Kasir dan petugas gudang |
+| Aplikasi USP | `public/kdmp-usp.html` | Petugas simpan pinjam |
+
+## 1. Sebelum mulai
+
+- Salin berkas HTML ke perangkat, lalu buka dengan Chrome, Edge, atau Firefox terbaru. Tidak perlu internet atau instalasi.
+- **Data tersimpan di browser perangkat itu.** Buka selalu dengan browser yang sama, dari folder dan nama berkas yang sama. Jangan memakai mode penyamaran, dan jangan menghapus data situs.
+- **Unduh cadangan setiap selesai bekerja** dan simpan di flashdisk atau tempat terpisah.
+- **Kata sandi yang hilang tidak bisa dipulihkan.**
+- Selama uji coba lapangan, pembukuan Excel tetap menjadi catatan resmi.
+- Baca [Masalah yang diketahui](#7-masalah-yang-diketahui) sebelum memakai aplikasi lebih dari satu bulan.
+
+### Gambaran alur
+
+```
+akuntansiApp --(template)--> POS / USP --(berkas data)--> akuntansiApp
+```
+
+1. Bendahara membuat **template** dari akuntansiApp.
+2. Petugas unit memuat template, lalu mencatat transaksi harian.
+3. Petugas mengunduh **berkas data** dan mengirimkannya ke bendahara.
+4. Bendahara mengimpor berkas, lalu memeriksa laporan.
+
+## 2. akuntansiApp: persiapan awal
+
+### Pengaturan pertama
+
+1. Buka berkas. Isi **Sandi Admin**, **sandi USP**, dan **sandi Sembako** (minimal 6 karakter), lalu klik **Buat**.
+2. Pakai **Sandi Admin yang sama** di semua perangkat.
+3. Pernah dipakai sebelumnya? Jangan klik Buat. Pilih **Pulihkan dari file cadangan lengkap**.
+
+Unit selain USP dan Sembako ditambahkan lewat **+ Tambah unit usaha baru** di layar login (butuh Sandi Admin).
+
+### Masuk dan keluar
+
+Pilih **Masuk sebagai** (unit atau **Konsolidasi (Admin)**), isi sandi, klik **Masuk**. Aplikasi keluar sendiri setelah 10 menit tanpa aktivitas.
+
+Di kanan atas ada pilihan **Periode** (bulan dan tahun). Semua isian dan laporan mengikuti periode ini. Data tersimpan otomatis; tombol **Simpan** atau Ctrl+S menyimpan seketika.
+
+### Daftar akun
+
+Masuk sebagai Konsolidasi, buka tab **Master COA** untuk menambah atau mengubah akun. Kode berbentuk `x.x.x.xx`. Akun yang sudah dipakai di jurnal tidak bisa diubah kode dan saldo normalnya. Bila unit memakai perangkat lain, klik **Ekspor COA**, lalu di perangkat unit buka tab **Data** → **Impor COA dari Admin**.
+
+### Saldo awal
+
+Lakukan di tiap unit, urut dari atas:
+
+1. **Jurnal:** ganti periode ke bulan saldo awal (mis. Desember tahun lalu). Masukkan saldo tiap akun dengan No Bukti yang sama (mis. `SA-2026`) dan keterangan **Saldo Awal**. Total debit harus sama dengan total kredit.
+2. **BP Aset → Daftar Aset:** isi tiap aset tetap.
+3. **BP Persediaan → Master Barang:** isi kode, nama, dan akun persediaan. Untuk unit yang memakai POS, pilih **Metode biaya persediaan: FIFO**.
+4. **BP Persediaan → Mutasi Stok:** isi stok awal dengan jenis **Saldo Awal**, jumlah, dan harga satuan.
+5. Cocokkan di **BP Aset → Rekonsiliasi & Jurnal** dan **BP Persediaan → Rekap & Rekonsiliasi** sampai berstatus **Sesuai**.
+
+## 3. akuntansiApp: pekerjaan rutin
+
+### Mencatat jurnal
+
+1. Buka tab **Jurnal**, klik **+ Baris**.
+2. Isi tanggal (dd/mm/yyyy), No Bukti, akun (ketik lalu pilih dari saran), debit atau kredit, dan keterangan.
+3. Beri No Bukti yang sama untuk baris dalam satu transaksi.
+4. Untuk baris kas atau bank, pilih **Komponen Arus Kas**. Kas keluar bisa terisi otomatis (tertulis "otomatis"); **kas masuk harus dipilih sendiri**.
+5. Pastikan penanda di atas bertuliskan **Jurnal balance**.
+
+Jangan memakai No Bukti berawalan `POS-` atau `USP-` untuk jurnal manual, karena akan tertimpa saat impor. Koreksi transaksi dengan jurnal pembalik, bukan dengan menghapus.
+
+Biaya operasional (gaji, honor, ongkos kantor) dan pembayaran ke Dinas Koperasi dicatat di sini.
+
+### Penyusutan bulanan
+
+**BP Aset → Rekonsiliasi & Jurnal → Buat jurnal penyusutan**. Membuat ulang pada bulan yang sama akan mengganti jurnal sebelumnya.
+
+### Laporan
+
+| Tab | Isi |
+| --- | --- |
+| Buku Besar | Mutasi dan saldo berjalan satu akun |
+| Neraca Saldo | Saldo seluruh akun |
+| Laba Rugi | Bulan berjalan dan sampai bulan berjalan |
+| Neraca | Posisi keuangan |
+| Arus Kas | Arus kas operasi, investasi, pendanaan |
+
+Untuk mencetak atau menyimpan, klik **Cetak / PDF**, atau buka **Unduh** (Excel, CSV, atau semua laporan sekaligus). Nama koperasi pada kop diatur di tab **Data**.
+
+### Konsolidasi
+
+1. Di perangkat unit: tab **Data** → **Ekspor paket untuk bendahara (.kdmp.json)**.
+2. Di perangkat bendahara: masuk sebagai Konsolidasi → **Data Unit** → pilih berkas dari semua unit.
+3. Buka **Neraca Konsolidasi** dan **Laba Rugi Konsolidasi**.
+
+Data unit yang dikerjakan di browser yang sama terbaca tanpa impor. Paket berumur lebih dari 7 hari diberi peringatan. Eliminasi otomatis hanya untuk rekening koran antara USP dan Sembako; selisih lain diisi manual di kolom eliminasi.
+
+## 4. POS Sembako
+
+POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya. Tab selain Kasir dibuka lewat tombol **Menu**.
+
+### Persiapan
+
+1. Di akuntansiApp (unit Sembako): pilih **periode bulan yang akan dicatat**, pastikan metode FIFO, lalu tab **Data** → **Ekspor template POS (.json)**.
+2. Di POS: **Menu → Ekspor/Impor → Impor template**.
+3. **Menu → Master:**
+   - isi **harga jual** tiap barang (dan barcode bila ada);
+   - tambahkan pelanggan, centang **Anggota** bila anggota, isi **saldo awal piutang**;
+   - tambahkan pemasok dan **saldo awal utang**.
+4. Total piutang dan utang di **Piutang & Utang** harus sama dengan saldo di Buku Besar akuntansiApp.
+
+### Transaksi harian
+
+| Pekerjaan | Tab | Langkah |
+| --- | --- | --- |
+| Penjualan | Kasir | Scan barcode atau pilih barang → **Masuk keranjang** → isi Tunai, Non-tunai, atau Kredit (**Tunai pas** untuk bayar penuh tunai) → **Simpan penjualan** |
+| Pembelian | Pembelian | Pilih pemasok, no. faktur, cara bayar → tambah barang dan harga beli → **Simpan pembelian** |
+| Retur | Retur | Pilih transaksi asal → isi jumlah retur dan pengembalian dana → **Simpan retur** |
+| Pelunasan piutang | Piutang & Utang | Pilih pelanggan → isi Tunai/Bank → **Simpan** |
+| Bayar utang | Piutang & Utang | Pilih pemasok → isi jumlah dan sumber dana → **Simpan** |
+| Hitung stok | Stok & Opname | Isi stok fisik → **Simpan opname** |
+| Setor ke bank | Kas | Isi jumlah → **Simpan setoran** |
+
+Hal yang perlu diketahui:
+
+- Total pembayaran harus sama dengan total belanja. Catat tunai sebesar total, bukan uang yang diterima sebelum kembalian.
+- Penjualan kredit hanya untuk pelanggan terdaftar. Tanpa nama pelanggan dianggap non-anggota.
+- Transaksi yang membuat stok minus ditolak. Catat pembelian lebih dulu.
+- Salah catat: **Menu → Riwayat → hapus**. Transaksi yang sudah punya retur harus dihapus returnya dulu. Selama uji coba, catat alasan setiap penghapusan di buku.
+
+### Mengirim data
+
+1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**, klik **Unduh data POS (.json)**.
+2. Klik **Unduh backup**.
+3. Di akuntansiApp (unit Sembako): **Data → Impor data POS**, periksa pratinjau, klik **Terapkan impor**.
+
+## 5. Aplikasi USP
+
+> Versi ini **belum bisa memasukkan saldo simpanan dan pinjaman lama per anggota**. Untuk uji coba, pakai transaksi baru atau data latihan.
+
+Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sandi, dan nama petugas diketik saat transaksi.
+
+### Persiapan
+
+1. Buka berkas, buat kata sandi (minimal 8 karakter), klik **Buat**.
+2. Di akuntansiApp (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Ekspor template USP (.json)**.
+3. Di USP: tab **Ekspor** → **Muat template dari akuntansiApp**.
+4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
+5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota harus sama dengan di POS dan tidak bisa diubah.**
+
+### Simpanan dan angsuran (tab Loket)
+
+Cari anggota, klik namanya, lalu isi tanggal, kasir, jumlah, dan cara bayar (tunai atau bank).
+
+- **Setoran:** pilih Wajib, Pokok, atau Sukarela → **Simpan setoran**.
+- **Penarikan:** hanya simpanan sukarela, tidak boleh melebihi saldo → **Simpan penarikan**.
+- **Angsuran:** pilih pinjaman, isi jumlah dan denda → **Simpan angsuran**. Pembayaran dipakai untuk denda, lalu jasa, lalu pokok, dari angsuran tertua.
+- **Pelunasan dipercepat:** centang, isi **Jasa pelunasan**.
+- **Biaya administrasi:** isi jumlah → **Simpan**.
+
+### Pinjaman (tab Pinjaman)
+
+Memerlukan tiga orang berbeda.
+
+1. **Pengaju** mengisi anggota, pokok, tenor, metode, dan jasa per bulan. Periksa simulasi, klik **Ajukan**.
+2. **Penyetuju** klik **Setujui** atau **Tolak**, lalu mengetik namanya.
+3. **Kasir** klik **Cairkan**, mengetik namanya, memilih tunai (OK) atau bank (Batal). Tanggal pencairan adalah hari ini, dan uang yang diterima anggota sudah dipotong provisi serta Dana CRK.
+
+### Tutup kas (tab Kas Harian)
+
+Dilakukan **setiap hari yang ada transaksi**.
+
+1. Catat setoran kas ke bank bila ada.
+2. Hitung uang fisik, isi **Uang tunai fisik** dan nama kasir. Bila ada selisih, isi alasannya.
+3. Klik **Tutup kas**. Transaksi tanggal itu terkunci.
+
+Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal hari ini; bila kas hari ini sudah ditutup, lakukan pada hari berikutnya. Setelah itu catat transaksi yang benar.
+
+### Mengirim data
+
+1. Tab **Ekspor**: semua hari bertransaksi harus sudah ditutup. Atur rentang dalam bulan template, klik **Periksa dan unduh**.
+2. Tab **Pengaturan** → **Unduh cadangan terenkripsi**.
+3. Di akuntansiApp (unit USP): **Data → Impor data USP**, periksa pratinjau, klik **Terapkan impor**.
+
+Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
+
+## 6. Cadangan, pemulihan, dan akhir bulan
+
+| Aplikasi | Unduh cadangan | Pulihkan |
+| --- | --- | --- |
+| akuntansiApp | **Unduh → Unduh Backup Database (.json)** | **Unduh → Pulihkan dari Backup (.json)** |
+| POS | **Menu → Ekspor/Impor → Unduh backup** | **Pulihkan dari backup** |
+| USP | **Pengaturan → Unduh cadangan terenkripsi** | **Pulihkan cadangan** (sandi saat cadangan dibuat) |
+
+Pemulihan **mengganti** data yang ada di perangkat. akuntansiApp juga membuat titik pulih sebelum setiap impor POS dan USP (bagian bawah tab **Data**).
+
+### Akhir bulan
+
+1. Kirim berkas data POS dan USP sampai akhir bulan, lalu impor di akuntansiApp.
+2. Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.
+3. Unduh cadangan ketiga aplikasi.
+4. Pindahkan periode akuntansiApp ke bulan baru, ekspor template baru untuk POS dan USP.
+5. Ikuti bagian 7 sebelum memuat template baru.
+
+## 7. Masalah yang diketahui
+
+Kedua masalah ini ditemukan saat panduan disusun dan sudah ditiru dengan skrip pada kode logikanya. Belum diperbaiki.
+
+### POS: saldo piutang dan utang mundur setelah ganti template
+
+Saat template bulan baru dimuat, transaksi lama dibuang tetapi **saldo awal tiap pelanggan dan pemasok tidak diperbarui**, sehingga saldo kembali ke angka sebelum transaksi bulan lalu.
+
+Penanganan sementara, **sebelum ada transaksi bulan baru**:
+
+1. Foto atau catat saldo tiap pihak di tab **Piutang & Utang**.
+2. Muat template baru.
+3. Ketik angka tadi ke **saldo awal** di **Menu → Master**.
+
+### USP: saldo kas tunai terhitung dua kali setelah ganti template
+
+Setelah template bulan baru dimuat, saldo kas menurut sistem menjumlahkan saldo kas dari template baru **ditambah** transaksi tunai bulan sebelumnya yang masih tersimpan. Contoh: saldo seharusnya Rp 1.500.000 tampil Rp 2.000.000. Akibatnya tutup kas menunjukkan selisih dan batas setoran bank salah.
+
+Belum ada cara aman mengatasinya dari tampilan. **Batasi uji coba USP pada satu bulan** sampai diperbaiki. Jika sudah terlanjur, tulis angka selisihnya pada alasan tutup kas dan jangan membuat transaksi tiruan.
+
+### Batasan lain
+
+- Belum ada impor Excel/CSV; saldo awal diketik manual.
+- USP belum memuat saldo lama per anggota, Simapan, penyisihan piutang, dan SHU.
+
+## 8. Daftar periksa uji coba lapangan
+
+- [ ] Ketiga berkas terbuka di perangkat yang akan dipakai.
+- [ ] Template bisa diekspor dan dimuat di POS dan USP.
+- [ ] Satu hari transaksi dicatat, diekspor, dan diimpor.
+- [ ] Impor berkas yang sama dua kali tidak menggandakan jurnal.
+- [ ] Kas, stok, piutang, dan utang cocok dengan hitungan fisik atau Excel.
+- [ ] Neraca seimbang dan Arus Kas tidak berselisih.
+- [ ] Cadangan berhasil dipulihkan di perangkat lain.
+
+Untuk tiap kendala, catat: tanggal, aplikasi, tab, langkah yang dilakukan, pesan yang muncul, dan tangkapan layar (tutupi data pribadi anggota).
