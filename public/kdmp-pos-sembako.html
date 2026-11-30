@@ -57,8 +57,9 @@ header{position:relative}
  *   PELUNASAN {pelanggan, tunai, bank}
  *   BELI      {pemasok, faktur, item:[{k,q,h}], cara:'tunai'|'bank'|'kredit'}
  *   BAYAR     {pemasok, jumlah, dari:'tunai'|'bank'}
- *   RJUAL     {ref (id JUAL), pelanggan?, item:[{k,q}], cara:'tunai'|'bank'|'piutang'}
+ *   RJUAL     {ref (id JUAL), pelanggan?, item:[{k,q,harga}], cara:'tunai'|'bank'|'piutang'} (data lama tanpa harga)
  *   RBELI     {ref (id BELI), item:[{k,q}], cara:'tunai'|'bank'|'utang'}
+ *             (RJUAL/RBELI yang transaksi asalnya sudah dibuang saat ganti template membawa salinannya di `asal`)
  *   OPNAME    {item:[{k,fisik}]}
  *   SETOR     {jumlah}
  */
@@ -103,6 +104,53 @@ header{position:relative}
   const urutTx = (tx) => tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut));
   const jumlahItem = (items, f) => items.reduce((s, x) => s + f(x), 0);
   const totalJual = (t) => jumlahItem(t.item, (x) => bulat(x.q * x.harga));
+  /** Harga jual satu baris retur. Retur lama tidak menyimpan harga: dipakai harga baris pertama barang itu pada penjualan asal. */
+  const hargaRetur = (x, asal) => { const j = asal && asal.item.find((y) => y.k === x.k); return !j ? 0 : x.harga !== undefined ? x.harga : j.harga; };
+  /** Nilai retur penjualan pada harga jual transaksi asal. */
+  const nilaiRjual = (t, asal) => jumlahItem(t.item, (x) => bulat(x.q * hargaRetur(x, asal)));
+
+  const bulatQty = (x) => Math.round(x * 1e6) / 1e6;
+  /**
+   * Baris yang bisa diretur dari penjualan atau pembelian `id`: [{k, harga? (JUAL), q, sisa}].
+   * Penjualan dipisah per barang dan harga jual; pembelian per barang (nilainya mengikuti FIFO lot).
+   */
+  function barisRetur(S, id) {
+    const asal = S.tx.find((t) => t.id === id);
+    if (!asal || (asal.jenis !== 'JUAL' && asal.jenis !== 'BELI')) return [];
+    const J = asal.jenis === 'JUAL';
+    const baris = [];
+    asal.item.forEach((x) => {
+      const b = baris.find((y) => y.k === x.k && (!J || y.harga === x.harga));
+      if (b) b.q = bulatQty(b.q + x.q); else baris.push(J ? { k: x.k, harga: x.harga, q: x.q } : { k: x.k, q: x.q });
+    });
+    const sudah = [].concat(...S.tx.filter((t) => t.ref === id && t.jenis === 'R' + asal.jenis).map((t) => t.item));
+    const jumlah = (daftar, cocok) => daftar.filter(cocok).reduce((s, x) => s + x.q, 0);
+    baris.forEach((b) => {
+      const sebaris = jumlah(sudah, (x) => x.k === b.k && (!J || hargaRetur(x, asal) === b.harga));
+      const sebarang = jumlah(asal.item, (x) => x.k === b.k) - jumlah(sudah, (x) => x.k === b.k);
+      b.sisa = Math.max(0, bulatQty(Math.min(b.q - sebaris, sebarang)));
+    });
+    return baris;
+  }
+
+  /** Item retur dari jumlah yang diisi, urut sesuai barisRetur. */
+  function susunRetur(S, id, jumlah) {
+    const item = [];
+    const baris = barisRetur(S, id);
+    for (let i = 0; i < baris.length; i++) {
+      const b = baris[i], q = jumlah[i] || 0;
+      if (!(q > 0)) continue;
+      if (q > b.sisa + EPS) return { ok: false, galat: 'Retur ' + b.k + ' melebihi sisa yang bisa diretur (' + String(b.sisa).replace('.', ',') + ').' };
+      item.push('harga' in b ? { k: b.k, q, harga: b.harga } : { k: b.k, q });
+    }
+    return item.length ? { ok: true, item } : { ok: false, galat: 'Isi jumlah retur.' };
+  }
+
+  /**
+   * Transaksi asal sebuah retur. Bila sudah dibuang saat ganti template, dipakai salinan ringkas di t.asal:
+   * JUAL {tgl, pelanggan, item:[{k,harga}], hpp:{k: HPP per satuan}} atau BELI {tgl, pemasok, no (lot)}.
+   */
+  const asalRetur = (tx, t) => tx.find((x) => x.id === t.ref) || t.asal || null;
 
   /** Status anggota pelanggan; transaksi tanpa pelanggan = non-anggota. */
   const anggota = (S, id) => { const p = S.pelanggan.find((x) => x.id === id); return !!(p && p.anggota); };
@@ -144,8 +192,9 @@ header{position:relative}
     perHari('JUAL', (g, x) => { g.q += x.q; }).forEach((g) => M.push(baris(g.d, 'POS-' + tglNo(g.d) + '-JUAL', g.k, 'Keluar', g.q, 0, 'Penjualan harian')));
     tx.forEach((t) => {
       if (t.jenis !== 'RBELI') return;
-      const asal = tx.find((x) => x.id === t.ref);
-      t.item.forEach((x) => M.push(baris(t.tgl, nomorRbeli[t.id], x.k, 'Keluar', x.q, 0, 'Retur pembelian', asal ? nomorBeli[asal.id] : '', t)));
+      const asal = asalRetur(tx, t);
+      const lot = asal ? asal.no || nomorBeli[asal.id] : '';
+      t.item.forEach((x) => M.push(baris(t.tgl, nomorRbeli[t.id], x.k, 'Keluar', x.q, 0, 'Retur pembelian', lot, t)));
     });
     const F1 = fifo(M);
     const hppJual = {}; // 'tgl|k' -> HPP per satuan penjualan hari itu
@@ -154,9 +203,9 @@ header{position:relative}
     // Retur penjualan: Masuk pada HPP per satuan penjualan asal
     const rj = {};
     tx.filter((t) => t.jenis === 'RJUAL').forEach((t) => {
-      const asal = tx.find((x) => x.id === t.ref);
+      const asal = asalRetur(tx, t);
       t.item.forEach((x) => {
-        const h = asal ? hppJual[asal.tgl + '|' + x.k] : undefined;
+        const h = !asal ? undefined : asal.hpp ? asal.hpp[x.k] : hppJual[asal.tgl + '|' + x.k];
         if (h === undefined) { galat.push('Retur penjualan ' + t.tgl + ': barang ' + x.k + ' tidak ada pada penjualan asal.'); return; }
         const g = (rj[t.tgl + '|' + x.k] = rj[t.tgl + '|' + x.k] || { d: t.tgl, k: x.k, q: 0, nilai: 0 });
         g.q += x.q; g.nilai += x.q * h; x._hpp = h;
@@ -261,8 +310,8 @@ header{position:relative}
       const no = 'POS-' + tglNo(d) + '-RJUAL';
       const kas = {}; let piutang = 0, total = 0;
       tx.filter((t) => t.jenis === 'RJUAL' && t.tgl === d).forEach((t) => {
-        const asal = tx.find((x) => x.id === t.ref);
-        const nilai = jumlahItem(t.item, (x) => { const j = asal && asal.item.find((y) => y.k === x.k); return bulat(x.q * (j ? j.harga : 0)); });
+        const asal = asalRetur(tx, t);
+        const nilai = nilaiRjual(t, asal);
         total += nilai;
         if (t.cara === 'piutang') piutang += nilai;
         else { const kk = t.cara + '|' + (anggota(S, asal && asal.pelanggan) ? 'a' : 'n'); kas[kk] = (kas[kk] || 0) + nilai; }
@@ -279,7 +328,7 @@ header{position:relative}
       const no = nomorRbeli[t.id];
       const per = perAkunPersediaan(nilaiHari(t.tgl, 'RBELI', 'Keluar').filter((x) => t.item.some((y) => y.k === x.k)).map((x) => ({ k: x.k, nilai: mutasi.filter((m) => m.no === no && m.k === x.k).reduce((s, m) => s + m.nilai, 0) })));
       const tot = per.reduce((s, x) => s + x[1], 0);
-      if (t.cara === 'utang') { const asal = tx.find((x) => x.id === t.ref); J(t.tgl, no, utangAkun(asal && asal.pemasok), tot, 0, 'Retur pembelian'); }
+      if (t.cara === 'utang') { const asal = asalRetur(tx, t); J(t.tgl, no, utangAkun(asal && asal.pemasok), tot, 0, 'Retur pembelian'); }
       else J(t.tgl, no, kasAkun(t.cara), tot, 0, 'Retur pembelian', KOM.beli);
       per.forEach(([ak, v]) => J(t.tgl, no, ak, 0, v, 'Retur pembelian'));
     });
@@ -319,24 +368,103 @@ header{position:relative}
       });
       return s;
     };
-    const piutang = {}, utang = {};
-    S.pelanggan.forEach((p) => { piutang[p.id] = p.saldoAwal || 0; });
-    S.pemasok.forEach((p) => { utang[p.id] = p.saldoAwal || 0; });
-    tx.forEach((t) => {
-      if (t.jenis === 'JUAL' && t.pelanggan) piutang[t.pelanggan] = (piutang[t.pelanggan] || 0) + (t.kredit || 0);
-      if (t.jenis === 'PELUNASAN') piutang[t.pelanggan] = (piutang[t.pelanggan] || 0) - (t.tunai || 0) - (t.bank || 0);
-      if (t.jenis === 'BELI' && t.cara === 'kredit') utang[t.pemasok] = (utang[t.pemasok] || 0) + jumlahItem(t.item, (x) => bulat(x.q * x.h));
-      if (t.jenis === 'BAYAR') utang[t.pemasok] = (utang[t.pemasok] || 0) - t.jumlah;
-    });
+    // Saldo piutang/utang per pihak: saldo awal + transaksi sampai tanggal `sampai` (kosong = semua)
+    const pihakPada = (sampai) => {
+      const piutang = {}, utang = {};
+      S.pelanggan.forEach((p) => { piutang[p.id] = p.saldoAwal || 0; });
+      S.pemasok.forEach((p) => { utang[p.id] = p.saldoAwal || 0; });
+      const ubah = (peta, id, n) => { if (id) peta[id] = (peta[id] || 0) + n; };
+      tx.forEach((t) => {
+        if (sampai && t.tgl > sampai) return;
+        const asal = t.ref ? asalRetur(tx, t) : null;
+        if (t.jenis === 'JUAL') ubah(piutang, t.pelanggan, t.kredit || 0);
+        if (t.jenis === 'PELUNASAN') ubah(piutang, t.pelanggan, -((t.tunai || 0) + (t.bank || 0)));
+        if (t.jenis === 'RJUAL' && t.cara === 'piutang') ubah(piutang, asal && asal.pelanggan, -nilaiRjual(t, asal));
+        if (t.jenis === 'BELI' && t.cara === 'kredit') ubah(utang, t.pemasok, jumlahItem(t.item, (x) => bulat(x.q * x.h)));
+        if (t.jenis === 'BAYAR') ubah(utang, t.pemasok, -t.jumlah);
+        if (t.jenis === 'RBELI' && t.cara === 'utang') ubah(utang, asal && asal.pemasok, -jumlahItem(mutasi.filter((r) => r.no === nomorRbeli[t.id]), (r) => r.nilai));
+      });
+      return { piutang, utang };
+    };
+    const { piutang, utang } = pihakPada();
     // Stok yang masih bisa dijual pada tanggal tgl: terendah dari stok pada tgl dan pada tiap tanggal transaksi sesudahnya
     const tanggalMutasi = [...new Set(M.map((r) => r.d))];
     const stokTersedia = (k, tgl) => Math.min.apply(null, [tgl].concat(tanggalMutasi.filter((d) => d > tgl)).map((d) => (fifo(M, d).per[k] || { q: 0 }).q));
-    return { mutasi, jurnal, galat, stok: F.per, stokTersedia, nomorBeli, nomorRbeli, hppJual, saldoPada, piutang, utang, tx };
+    return { mutasi, jurnal, galat, stok: F.per, stokTersedia, nomorBeli, nomorRbeli, hppJual, saldoPada, pihakPada, piutang, utang, tx };
   }
 
   function namaAkun(S, kode) { const a = (S.tpl.coa || []).find((x) => x[0] === kode); return a ? a[1] : ''; }
 
-  POS.mesin = { hitung, fifo, KOM, bulat, totalJual };
+  const tglId = (d) => d.split('-').reverse().join('/');
+  const rp = (n) => (n < 0 ? '-' : '') + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  /** Alasan transaksi baru t tidak boleh dicatat karena tanggalnya; '' bila boleh. */
+  function cekTanggal(S, t) {
+    const posisi = S.tpl && S.tpl.posisiStok;
+    if (posisi && t.tgl <= posisi) return 'Tanggal ' + tglId(t.tgl) + ' sudah termasuk saldo template (posisi ' + tglId(posisi) + '), jadi transaksi baru tidak bisa dicatat. Hubungi bendahara.';
+    const asal = t.ref && S.tx.find((x) => x.id === t.ref);
+    if (asal && t.tgl < asal.tgl) return 'Tanggal retur tidak boleh sebelum tanggal transaksi asal (' + tglId(asal.tgl) + ').';
+    return '';
+  }
+
+  /** Selisih total piutang dan utang per pihak (hasil geser) terhadap saldo referensi template. */
+  function selisihPihak(S, t, saldo) {
+    const ref = t.saldoReferensi || {}, pem = t.pemetaan;
+    const total = (o) => Object.keys(o).reduce((s, k) => s + o[k], 0);
+    // Hanya akun utang yang dipakai pemasok POS; akun 2.1.3 lain (mis. dana bergulir) bukan urusan POS
+    const akunUtang = new Set([pem.utangUsaha].concat(S.pemasok.map((p) => p.akun).filter(Boolean)));
+    const pesan = [];
+    const banding = (nama, pos, akt) => { if (bulat(pos) !== bulat(akt)) pesan.push('Total ' + nama + ' di POS Rp' + rp(pos) + ', di akuntansiApp Rp' + rp(akt) + ' (posisi ' + tglId(t.posisiStok) + ').'); };
+    banding('piutang', total(saldo.piutang), ref[pem.piutang] || 0);
+    banding('utang pemasok', total(saldo.utang), [...akunUtang].reduce((s, k) => s + (ref[k] || 0), 0));
+    return pesan;
+  }
+
+  /**
+   * Rencana memuat template baru: transaksi sampai t.posisiStok dibuang (sudah masuk akuntansiApp), sehingga
+   * saldo awal tiap pelanggan dan pemasok harus digeser ke tanggal itu. Retur sesudah tanggal itu atas transaksi
+   * yang dibuang diberi salinan transaksi asalnya. Tidak mengubah S.
+   * @returns {{ok:true, dibuang:number, saldo:?{piutang:Object, utang:Object}, asal:Object, peringatan:string[]} | {ok:false, galat:string}}
+   */
+  function rencanaGantiTemplat(S, t) {
+    const tolak = (galat) => ({ ok: false, galat: 'Template tidak dimuat. ' + galat });
+    if (S.posisiSaldoAwal && t.posisiStok < S.posisiSaldoAwal) return tolak('Posisi stoknya (' + tglId(t.posisiStok) + ') lebih lama daripada saldo awal piutang dan utang di POS (' + tglId(S.posisiSaldoAwal) + '), dan transaksi sebelum itu sudah dibuang. Pakai template yang lebih baru, atau pulihkan backup lama dulu.');
+    const lewat = (x) => x.tgl <= t.posisiStok;
+    const cari = (id) => S.tx.find((a) => a.id === id);
+    // Hanya mungkin pada data lama: retur bertanggal sebelum transaksi asalnya
+    const terbalik = S.tx.filter((x) => { const a = x.ref && cari(x.ref); return a && lewat(x) && !lewat(a); });
+    if (terbalik.length) return tolak('Retur bertanggal ' + [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') + ' mendahului transaksi asalnya. Di Menu › Riwayat, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.');
+    const dibuang = S.tx.filter(lewat).length;
+    const H = S.tpl ? hitung(S) : null;
+    const saldo = H && H.pihakPada(t.posisiStok);
+    const asal = {}; // id retur -> salinan transaksi asal
+    S.tx.forEach((x) => {
+      const a = x.ref && cari(x.ref);
+      if (!H || !a || lewat(x) || !lewat(a)) return;
+      if (a.jenis === 'BELI') { asal[x.id] = { tgl: a.tgl, pemasok: a.pemasok, no: H.nomorBeli[a.id] }; return; }
+      const hpp = {};
+      a.item.forEach((y) => { hpp[y.k] = H.hppJual[a.tgl + '|' + y.k]; });
+      asal[x.id] = { tgl: a.tgl, pelanggan: a.pelanggan || null, item: a.item.map((y) => ({ k: y.k, harga: y.harga })), hpp };
+    });
+    return { ok: true, dibuang, saldo: dibuang ? saldo : null, asal, peringatan: saldo ? selisihPihak(S, t, saldo) : [] };
+  }
+
+  /** Memuat template baru ke S sesuai rencana. S tidak berubah bila ditolak. */
+  function gantiTemplat(S, t) {
+    const r = rencanaGantiTemplat(S, t);
+    if (!r.ok) return r;
+    if (r.saldo) {
+      S.pelanggan.forEach((p) => { p.saldoAwal = r.saldo.piutang[p.id] || 0; });
+      S.pemasok.forEach((p) => { p.saldoAwal = r.saldo.utang[p.id] || 0; });
+      S.posisiSaldoAwal = t.posisiStok;
+    }
+    S.tx.forEach((x) => { if (r.asal[x.id]) x.asal = r.asal[x.id]; });
+    S.tx = S.tx.filter((x) => x.tgl > t.posisiStok);
+    S.tpl = t;
+    return r;
+  }
+
+  POS.mesin = { hitung, fifo, KOM, bulat, totalJual, barisRetur, susunRetur, cekTanggal, rencanaGantiTemplat, gantiTemplat };
 })(globalThis.POS = globalThis.POS || {});
 
 </script>
@@ -526,6 +654,8 @@ header{position:relative}
 
   /** Menambahkan transaksi; ditolak (dikembalikan) bila menimbulkan galat pada mesin (stok minus, jurnal tak seimbang, dst). */
   U.simpanTx = (t) => {
+    const ditolak = POS.mesin.cekTanggal(S, t);
+    if (ditolak) { toast(ditolak, true); return false; }
     t.id = 't' + (++S.seq); t.urut = S.seq;
     S.tx.push(t);
     const h = U.hasil();
@@ -799,17 +929,17 @@ ${tabelItem(f.item, 'Harga beli', 'beli.hapus', (x) => x.h)}
   };
 
   // ---------- Retur
-  const dikembalikan = (jenis, ref, k) => U.s().tx.filter((t) => t.jenis === jenis && t.ref === ref).reduce((s, t) => s + t.item.filter((x) => x.k === k).reduce((a, x) => a + x.q, 0), 0);
   const labelTx = (t) => U.tglId(t.tgl) + ' · ' + (t.jenis === 'JUAL' ? U.namaPelanggan(t.pelanggan) + ' · ' + rp(POS.mesin.totalJual(t)) : U.namaPemasok(t.pemasok) + ' · faktur ' + (t.faktur || '-') + ' · ' + rp(total(t.item, (x) => x.h)));
   const blokRetur = (judul, jenis, tgl, ref, cara, q, caraOpsi, kunci) => {
     const S = U.s();
     const daftar = S.tx.filter((t) => t.jenis === jenis).slice().reverse();
     const asal = S.tx.find((t) => t.id === ref);
-    const baris = asal ? asal.item.map((x) => { const sisa = x.q - dikembalikan(jenis === 'JUAL' ? 'RJUAL' : 'RBELI', asal.id, x.k); return `<tr><td>${esc(x.k)} <span class=c>${esc((U.barang(x.k) || {}).n)}</span></td><td class=n>${qty(x.q)}</td><td class=n>${qty(sisa)}</td><td><input class="n s" value="${q[x.k] || ''}" data-f="retur.${kunci}.${x.k.replace(/\./g, '_')}" data-t=num></td></tr>`; }).join('') : '';
+    const J = jenis === 'JUAL';
+    const baris = POS.mesin.barisRetur(S, ref).map((x, i) => `<tr><td>${esc(x.k)} <span class=c>${esc((U.barang(x.k) || {}).n)}</span></td>${J ? `<td class=n>${rp(x.harga)}</td>` : ''}<td class=n>${qty(x.q)}</td><td class=n>${qty(x.sisa)}</td><td><input class="n s" value="${q[i] || ''}" data-f="retur.${kunci}.${i}" data-t=num></td></tr>`).join('');
     return `<div class=card><h3>${judul}</h3><div class=bar><label>Tanggal retur<input type=date value="${tgl}" data-f="retur.${jenis === 'JUAL' ? 'tglJ' : 'tglB'}"></label>
 <label>Transaksi asal<select data-f="retur.${jenis === 'JUAL' ? 'refJ' : 'refB'}" data-r="retur.segar" style="max-width:420px">${U.opt(daftar.map((t) => [t.id, labelTx(t)]), ref, '— pilih —')}</select></label>
 <label>Pengembalian dana<select data-f="retur.${jenis === 'JUAL' ? 'caraJ' : 'caraB'}">${U.opt(caraOpsi, cara)}</select></label></div>
-${asal ? `<table><tr><th>Barang</th><th class=n>Dibeli/dijual</th><th class=n>Masih bisa diretur</th><th>Jumlah retur</th></tr>${baris}</table>` : '<p class=c>Pilih transaksi asal.</p>'}
+${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th class=n>Dibeli/dijual</th><th class=n>Masih bisa diretur</th><th>Jumlah retur</th></tr>${baris}</table>` : '<p class=c>Pilih transaksi asal.</p>'}
 <div class=bar><button class=p data-a="retur.simpan${jenis}">Simpan retur</button></div></div>`;
   };
   R['Retur'] = () => {
@@ -824,15 +954,9 @@ ${asal ? `<table><tr><th>Barang</th><th class=n>Dibeli/dijual</th><th class=n>Ma
     const ref = J ? f.refJ : f.refB, qs = J ? f.qJ : f.qB, S = U.s();
     const asal = S.tx.find((t) => t.id === ref);
     if (!asal) return U.toast('Pilih transaksi asal.', true);
-    const item = [];
-    for (const x of asal.item) {
-      const q = qs[x.k.replace(/\./g, '_')] || qs[x.k] || 0;
-      if (!(q > 0)) continue;
-      const sisa = x.q - dikembalikan(J ? 'RJUAL' : 'RBELI', asal.id, x.k);
-      if (q > sisa + 1e-9) return U.toast('Retur ' + x.k + ' melebihi sisa yang bisa diretur (' + qty(sisa) + ').', true);
-      item.push({ k: x.k, q });
-    }
-    if (!item.length) return U.toast('Isi jumlah retur.', true);
+    const r = POS.mesin.susunRetur(S, ref, qs);
+    if (!r.ok) return U.toast(r.galat, true);
+    const item = r.item;
     const cara = J ? f.caraJ : f.caraB;
     if (J && cara === 'piutang' && !asal.pelanggan) return U.toast('Penjualan umum tidak punya piutang; pilih tunai atau bank.', true);
     if (!J && cara === 'utang' && asal.cara !== 'kredit') return U.toast('Pembelian ini tidak kredit; pilih tunai atau bank.', true);
@@ -1035,10 +1159,12 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (err) return U.toast(err, true);
     const S = U.s();
     if (S.tpl && S.tpl.unit !== t.unit) return U.toast('Template untuk unit ' + t.unit + ', POS ini untuk ' + S.tpl.unit + '.', true);
-    const buang = S.tx.filter((x) => x.tgl <= t.posisiStok).length;
-    if (S.tpl && !confirm('Pakai template baru periode ' + t.periode.tahun + '-' + String(t.periode.bulan).padStart(2, '0') + '?\n' + buang + ' transaksi bertanggal sampai ' + t.posisiStok + ' akan dibuang dari POS (sudah tercermin di stok awal template).')) return;
-    S.tx = S.tx.filter((x) => x.tgl > t.posisiStok);
-    S.tpl = t;
+    const r = POS.mesin.rencanaGantiTemplat(S, t);
+    if (!r.ok) return alert(r.galat);
+    const awas = r.peringatan.slice();
+    if (t.posisiStok >= U.hariIni()) awas.push('Posisi stok template ' + t.posisiStok + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
+    if ((S.tpl || awas.length) && !confirm('Pakai template baru periode ' + t.periode.tahun + '-' + String(t.periode.bulan).padStart(2, '0') + '?\n' + r.dibuang + ' transaksi bertanggal sampai ' + t.posisiStok + ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke akuntansiApp.' + (r.dibuang ? '\nSaldo awal piutang dan utang tiap pihak diperbarui ke posisi tanggal itu.' : '') + (awas.length ? '\n\nPERHATIAN:\n' + awas.join('\n') : ''))) return;
+    POS.mesin.gantiTemplat(S, t);
     t.barang.forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
     if (!S.pemasok.length) S.pemasok.push({ id: 's' + (++S.seq), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };

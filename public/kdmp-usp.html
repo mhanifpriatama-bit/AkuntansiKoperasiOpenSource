@@ -241,6 +241,8 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   function cekUmum(data, t, hariIni) {
     if (!TGL.test(t.tgl || '')) return 'Tanggal tidak valid.';
     if (hariIni && t.tgl > hariIni) return 'Tanggal depan tidak diizinkan.';
+    const posisi = posisiSaldo(data.template);
+    if (posisi && t.tgl <= posisi) return 'Tanggal ' + t.tgl + ' sudah termasuk saldo template (posisi ' + posisi + '), jadi transaksi baru tidak bisa dicatat. Bila transaksinya belum masuk akuntansiApp, muat dulu template bulan itu atau hubungi bendahara.';
     if (data.tutup[t.tgl]) return 'Kas tanggal ' + t.tgl + ' sudah ditutup. Koreksi lewat transaksi pembalik pada tanggal yang masih terbuka.';
     if (!t.kasir || !String(t.kasir).trim()) return 'Nama kasir wajib diisi.';
     return '';
@@ -367,16 +369,33 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   }
 
   // ---- Kas ----
+  /** Pengaruh satu transaksi pada kas tunai (positif = masuk). Setoran ke bank selalu mengurangi kas tunai. */
+  function dampakKas(t) {
+    const x = t.pembalik ? -1 : 1;
+    if (t.jenis === 'setorBank') return -x * t.jumlah;
+    if ((t.cara || 'tunai') !== 'tunai') return 0;
+    if (t.jenis === 'simpan' || t.jenis === 'adm') return x * t.jumlah;
+    if (t.jenis === 'tarik') return -x * t.jumlah;
+    if (t.jenis === 'cair') return -x * (t.pokok - t.provisi - t.crk);
+    if (t.jenis === 'angsur') return x * (t.pokok + t.jasa + (t.denda || 0));
+    return 0;
+  }
+  /** Tanggal posisi saldo referensi template: posisiSaldo, atau akhir bulan sebelum periode. Tanpa template: ''. */
+  function posisiSaldo(T) {
+    if (!T) return '';
+    if (TGL.test(T.posisiSaldo || '')) return T.posisiSaldo;
+    return new Date(Date.UTC(T.periode.tahun, T.periode.bulan - 1, 0)).toISOString().slice(0, 10);
+  }
+  /**
+   * Saldo kas tunai akhir hari `tgl`. Saldo referensi template sudah memuat semua transaksi sampai posisi saldo,
+   * jadi hanya transaksi sesudahnya yang ditambahkan; tanggal sebelum posisi saldo dihitung mundur.
+   */
   function kasTunaiSampai(data, tgl) {
-    const ref = (data.template && data.template.saldoReferensi && data.template.pemetaan && data.template.saldoReferensi[data.template.pemetaan.kasTunai]) || 0;
-    return ref + efektif(data).filter((t) => t.tgl <= tgl && (t.cara || 'tunai') === 'tunai').reduce((s, t) => {
-      const x = t.pembalik ? -1 : 1;
-      if (t.jenis === 'simpan' || t.jenis === 'adm') return s + x * t.jumlah;
-      if (t.jenis === 'tarik') return s - x * t.jumlah;
-      if (t.jenis === 'cair') return s - x * (t.pokok - t.provisi - t.crk);
-      if (t.jenis === 'angsur') return s + x * (t.pokok + t.jasa + (t.denda || 0));
-      return s;
-    }, 0) - efektif(data).filter((t) => t.tgl <= tgl && t.jenis === 'setorBank').reduce((s, t) => s + (t.pembalik ? -1 : 1) * t.jumlah, 0);
+    const T = data.template;
+    const ref = (T && T.saldoReferensi && T.pemetaan && T.saldoReferensi[T.pemetaan.kasTunai]) || 0;
+    const posisi = posisiSaldo(T);
+    const jumlah = (dari, sampai) => efektif(data).filter((t) => t.tgl > dari && t.tgl <= sampai).reduce((s, t) => s + dampakKas(t), 0);
+    return tgl >= posisi ? ref + jumlah(posisi, tgl) : ref - jumlah(tgl, posisi);
   }
   function setorBank(data, f, hariIni) {
     const g = cekUmum(data, f, hariIni); if (g) return gagal(g);
@@ -421,6 +440,20 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return { ok: true, trx: t };
   }
 
+  /**
+   * Peringatan sebelum template T dimuat. Tidak mengubah data dan tidak melarang: pemakai yang memutuskan.
+   * @returns {string[]}
+   */
+  function periksaTemplat(data, T, hariIni) {
+    const posisi = posisiSaldo(T), pesan = [];
+    if (hariIni && posisi >= hariIni) pesan.push('Posisi saldo template ' + posisi + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
+    // Terekspor = ada berkas data yang rentangnya memuat tanggal transaksi dan dibuat sesudah transaksi dicatat
+    const terekspor = (t) => data.batch.some((b) => b.dari <= t.tgl && t.tgl <= b.sampai && (!t.ts || t.ts <= b.dibuat));
+    const belum = efektif(data).filter((t) => t.tgl <= posisi && !terekspor(t));
+    if (belum.length) pesan.push(belum.length + ' transaksi bertanggal sampai ' + posisi + ' belum ada di berkas data mana pun (tanggal ' + [...new Set(belum.map((t) => t.tgl))].sort().join(', ') + '). Template menganggapnya sudah masuk akuntansiApp. Sebaiknya ekspor dan impor dulu, lalu minta template baru.');
+    return pesan;
+  }
+
   /** Daftar hari yang punya transaksi tetapi belum ditutup, dalam rentang. */
   function hariBelumTutup(data, dari, sampai) {
     return [...new Set(data.trx.filter((t) => !t.dibatalkan && t.tgl >= dari && t.tgl <= sampai).map((t) => t.tgl))].filter((d) => !data.tutup[d]).sort();
@@ -443,7 +476,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return { ok: true, data: o };
   }
 
-  return { dataBaru, tambahAnggota, ubahStatus, setor, tarik, ajukan, putuskan, cairkan, tagihan, angsur, adm, setorBank, tutupKas, balik, kasTunaiSampai, hariBelumTutup, ekspor };
+  return { dataBaru, tambahAnggota, ubahStatus, setor, tarik, ajukan, putuskan, cairkan, tagihan, angsur, adm, setorBank, tutupKas, balik, kasTunaiSampai, periksaTemplat, hariBelumTutup, ekspor };
 });
 
 ;
@@ -658,6 +691,8 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       const b = el.files[0]; el.value = ''; if (!b) return;
       let T; try { T = JSON.parse(await b.text()); } catch (e) { return pesan('Bukan JSON yang valid.', true); }
       if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) return pesan('Bukan berkas template USP v1.', true);
+      const awas = L.periksaTemplat(D(), T, hariIni());
+      if (awas.length && !confirm('Perhatian sebelum memuat template:\n\n' + awas.join('\n\n') + '\n\nTetap muat template?')) return;
       D().template = T; await simpan(); pesan('Template dimuat'); render();
     },
     async ekspor(el) {
