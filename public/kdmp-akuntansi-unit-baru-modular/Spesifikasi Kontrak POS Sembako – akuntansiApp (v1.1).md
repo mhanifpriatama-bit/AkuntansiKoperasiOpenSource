@@ -54,6 +54,8 @@ Aturan:
 - POS menolak berkas yang `app`-nya salah atau `versi`-nya belum dikenal.
 - Template yang lebih baru menggantikan yang lama. Bila COA atau Master Barang berubah di akuntansiApp, ekspor template baru; POS menyimpan `idTemplat` terbaru dan memakainya pada ekspor berikutnya.
 - Saldo awal piutang per pelanggan diisi di POS, dan totalnya harus sama dengan `saldoReferensi` akun piutang.
+- Saat template dengan `posisiStok` lebih baru dimuat, POS membuang transaksi sampai tanggal itu dan menggeser saldo awal piutang/utang tiap pihak ke posisi yang sama. Retur sesudah tanggal itu atas transaksi yang dibuang tetap dihitung dari salinan transaksi asalnya.
+- POS menolak transaksi baru bertanggal sampai `posisiStok`, menolak template yang `posisiStok`-nya lebih lama daripada saldo awal yang sudah digeser, dan memperingatkan bila total piutang/utang per pihak berbeda dari `saldoReferensi`.
 
 ## Berkas data POS (POS ke akuntansiApp)
 

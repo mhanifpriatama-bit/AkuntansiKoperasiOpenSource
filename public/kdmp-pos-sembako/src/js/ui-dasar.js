@@ -35,6 +35,8 @@
 
   /** Menambahkan transaksi; ditolak (dikembalikan) bila menimbulkan galat pada mesin (stok minus, jurnal tak seimbang, dst). */
   U.simpanTx = (t) => {
+    const ditolak = POS.mesin.cekTanggal(S, t);
+    if (ditolak) { toast(ditolak, true); return false; }
     t.id = 't' + (++S.seq); t.urut = S.seq;
     S.tx.push(t);
     const h = U.hasil();

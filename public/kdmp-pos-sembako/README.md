@@ -18,7 +18,11 @@ Terhubung ke akuntansiApp lewat dua berkas JSON (spesifikasi kontrak v1.1): **te
 - Stok dan HPP dihitung FIFO di POS (`src/js/mesin.js`), identik dengan hitungan akuntansiApp. Transaksi yang membuat stok minus atau jurnal tak seimbang ditolak saat disimpan.
 - Pelanggan menentukan komponen arus kas (anggota / non-anggota). Penjualan tanpa pelanggan = non-anggota. Kredit hanya untuk pelanggan terdaftar.
 - No Bukti `POS-yyyymmdd-<JENIS>`; `BELI` dan `RBELI` per dokumen dengan akhiran `-nnn`. Retur pembelian mengurangi lapisan pembelian asal (`lot`).
-- Template bulan berikutnya membuang transaksi sampai tanggal stok awal (sudah masuk akuntansiApp).
+- Template bulan berikutnya membuang transaksi sampai tanggal stok awal (sudah masuk akuntansiApp) dan menggeser saldo awal piutang/utang tiap pihak ke tanggal itu. Retur sesudah tanggal itu atas transaksi yang dibuang menyimpan salinan ringkas transaksi asalnya, sehingga tetap terhitung.
+- Transaksi baru bertanggal sampai posisi stok template ditolak; retur tidak boleh bertanggal sebelum transaksi asalnya.
+- Sebelum template dipakai, POS memperingatkan bila posisi stoknya belum lewat atau total piutang/utang per pihak berbeda dari saldo referensi. Template yang lebih lama daripada saldo awal yang sudah digeser ditolak.
+- Retur penjualan dipilih per barang dan harga jual, dinilai pada harga itu. Retur pembelian dipilih per barang.
+- Saldo per pelanggan dan pemasok ikut berkurang oleh retur yang memotong piutang atau utang.
 - Backup lokal (JSON) dan pemulihan ada di tab Ekspor/Impor. IndexedDB per perangkat: unduh backup secara rutin.
 
 ## Pengembangan
