@@ -152,6 +152,32 @@ const K = globalThis.KDMP, P = globalThis.POS;
   as.strictEqual(P.mesin.cekTanggal(S4, { tgl: '2027-02-03', jenis: 'RBELI', ref: 'y1' }), '');
   as.strictEqual(P.mesin.cekTanggal({ tpl: null, tx: [] }, { tgl: '2027-01-01' }), '');
 
+  // Retur: barang yang sama dengan dua harga dipisah per harga; mengisi satu baris tidak mencatat dua kali
+  const S6 = JSON.parse(JSON.stringify(S));
+  const T6 = (o) => S6.tx.push({ id: 'r' + ++n, urut: n, ...o });
+  T6({ tgl: '2027-01-12', jenis: 'JUAL', pelanggan: 'p1', item: [{ k: 'BRS-5KG', q: 2, harga: 70000 }, { k: 'BRS-5KG', q: 3, harga: 65000 }], tunai: 0, bank: 0, kredit: 335000 });
+  const idJual = S6.tx[S6.tx.length - 1].id;
+  as.deepStrictEqual(P.mesin.barisRetur(S6, idJual), [{ k: 'BRS-5KG', harga: 70000, q: 2, sisa: 2 }, { k: 'BRS-5KG', harga: 65000, q: 3, sisa: 3 }]);
+  as.deepStrictEqual(P.mesin.susunRetur(S6, idJual, { 1: 1 }), { ok: true, item: [{ k: 'BRS-5KG', q: 1, harga: 65000 }] });
+  as.ok(P.mesin.susunRetur(S6, idJual, { 0: 3 }).galat.includes('melebihi'));
+  as.ok(P.mesin.susunRetur(S6, idJual, {}).galat.includes('Isi jumlah'));
+  const piutangAwal = P.mesin.hitung(S6).piutang.p1;
+  T6({ tgl: '2027-01-12', jenis: 'RJUAL', ref: idJual, pelanggan: 'p1', item: P.mesin.susunRetur(S6, idJual, { 1: 1 }).item, cara: 'piutang' });
+  const H6 = P.mesin.hitung(S6);
+  as.deepStrictEqual(H6.galat, [], JSON.stringify(H6.galat));
+  as.strictEqual(H6.piutang.p1, piutangAwal - 65000, 'retur dinilai pada harga baris yang dipilih');
+  as.strictEqual(H6.piutang.p1, H6.saldoPada()['1.1.2.01']);
+  as.strictEqual(H6.mutasi.find((m) => m.no === 'POS-20270112-RJUAL').q, 1);
+  as.deepStrictEqual(P.mesin.barisRetur(S6, idJual).map((b) => b.sisa), [2, 2]);
+  // Retur lama tanpa harga dihitung pada baris pertama; sisa tidak pernah melebihi sisa barang itu
+  T6({ tgl: '2027-01-12', jenis: 'RJUAL', ref: idJual, pelanggan: 'p1', item: [{ k: 'BRS-5KG', q: 3 }], cara: 'piutang' });
+  as.deepStrictEqual(P.mesin.barisRetur(S6, idJual).map((b) => b.sisa), [0, 1]);
+  // Pembelian: satu baris per barang walaupun tercatat dua baris
+  T6({ tgl: '2027-01-13', jenis: 'BELI', pemasok: 's1', faktur: '77', item: [{ k: 'BRS-5KG', q: 2, h: 66000 }, { k: 'BRS-5KG', q: 3, h: 67000 }], cara: 'kredit' });
+  const idBeli = S6.tx[S6.tx.length - 1].id;
+  as.deepStrictEqual(P.mesin.barisRetur(S6, idBeli), [{ k: 'BRS-5KG', q: 5, sisa: 5 }]);
+  as.deepStrictEqual(P.mesin.susunRetur(S6, idBeli, { 0: 4 }), { ok: true, item: [{ k: 'BRS-5KG', q: 4 }] });
+
   // Penolakan: stok minus dan penjualan yang tidak seimbang pembayarannya
   T({ tgl: '2027-01-12', jenis: 'JUAL', pelanggan: null, item: [{ k: 'BRS-5KG', q: 999, harga: 70000 }], tunai: 69930000, bank: 0, kredit: 0 });
   as.ok(P.mesin.hitung(S).galat.some((g) => /Stok minus/.test(g)));

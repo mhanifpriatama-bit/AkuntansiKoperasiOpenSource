@@ -153,7 +153,7 @@ const K = globalThis.KDMP;
     // Retur penjualan 1 kg (tunai), pelunasan, setoran
     await ok(tab('Retur'));
     await ok(set('[data-f="retur.tglJ"]', '2027-01-06')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
-    await ok(set('[data-f="retur.qJ.BRS-5KG"]', '1')); await ok(klik('retur.simpanJUAL'));
+    await ok(set('[data-f="retur.qJ.0"]', '1')); await ok(klik('retur.simpanJUAL'));
     as.strictEqual(await js(`POS.S.tx.length`), 4, await toast());
     await ok(tab('Piutang & Utang'));
     await ok(set('[data-f="bayar.tgl"]', '2027-01-07')); await ok(set('[data-f="bayar.pelanggan"]', 'Bu Sri')); await ok(set('[data-f="bayar.tunai"]', '300000')); await ok(klik('bayar.terima'));
@@ -203,7 +203,7 @@ const K = globalThis.KDMP;
     // Retur Februari atas penjualan Januari tetap terhitung sesudah ganti template
     await ok(tab('Retur'));
     await ok(set('[data-f="retur.tglJ"]', '2027-02-01')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
-    await ok(set('[data-f="retur.qJ.BRS-5KG"]', '1')); await ok(klik('retur.simpanJUAL'));
+    await ok(set('[data-f="retur.qJ.0"]', '1')); await ok(klik('retur.simpanJUAL'));
     as.strictEqual(await js(`POS.S.tx.length`), 8, await toast());
     const sebelumRetur = await saldo();
     await ok(tab('Ekspor/Impor'));
@@ -213,6 +213,20 @@ const K = globalThis.KDMP;
     as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
     as.strictEqual(await saldo(), sebelumRetur);
     as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
+    // Dua harga untuk barang yang sama: satu baris retur per harga, dan hanya baris yang diisi yang tercatat
+    await ok(tab('Kasir')); await ok(set('[data-f="kasir.tgl"]', '2027-02-02')); await ok(set('[data-f="kasir.pelanggan"]', ''));
+    for (const h of ['70000', '65000']) { await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '2')); await ok(set('[data-f="kasir.harga"]', h)); await ok(klik('kasir.tambah')); }
+    await ok(klik('kasir.pas')); await ok(klik('kasir.simpan'));
+    as.strictEqual(await js(`POS.S.tx.length`), 2, await toast());
+    await ok(tab('Retur')); await ok(set('[data-f="retur.tglJ"]', '2027-02-03')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
+    as.strictEqual(await js(`document.querySelectorAll('[data-f^="retur.qJ."]').length`), 2);
+    await ok(set('[data-f="retur.qJ.1"]', '3')); await ok(klik('retur.simpanJUAL'));
+    as.ok((await toast()).includes('melebihi'), await toast());
+    await ok(set('[data-f="retur.qJ.1"]', '1')); await ok(klik('retur.simpanJUAL'));
+    as.strictEqual(await js(`JSON.stringify(POS.S.tx[2].item.map(function(x){return [x.k,x.q,x.harga]}))`), '[["BRS-5KG",1,65000]]', await toast());
+    as.strictEqual(await js(`POS.u.hasil().jurnal.filter(function(r){return r.d==='2027-02-03'&&r.ak.indexOf('1.1.1.01')===0}).reduce(function(s,r){return s+r.kr},0)`), 65000);
+    as.strictEqual(await js(`document.querySelectorAll('[data-f^="retur.qJ."]')[1].closest('tr').children[3].textContent`), '1');
+    await js(`POS.S.tx.splice(1); POS.u.render(); POS.simpan.jadwalkan(POS.S); 1`);
     // Transaksi bertanggal di dalam saldo template ditolak
     await ok(tab('Kas')); await ok(set('[data-f="kas.tgl"]', '2027-01-31')); await ok(set('[data-f="kas.jumlah"]', '1000')); await ok(klik('kas.setor'));
     as.ok((await toast()).includes('saldo template'), 'tanggal mundur harus ditolak: ' + await toast());

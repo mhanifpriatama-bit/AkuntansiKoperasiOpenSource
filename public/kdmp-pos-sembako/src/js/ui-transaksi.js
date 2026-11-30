@@ -143,17 +143,17 @@ ${tabelItem(f.item, 'Harga beli', 'beli.hapus', (x) => x.h)}
   };
 
   // ---------- Retur
-  const dikembalikan = (jenis, ref, k) => U.s().tx.filter((t) => t.jenis === jenis && t.ref === ref).reduce((s, t) => s + t.item.filter((x) => x.k === k).reduce((a, x) => a + x.q, 0), 0);
   const labelTx = (t) => U.tglId(t.tgl) + ' · ' + (t.jenis === 'JUAL' ? U.namaPelanggan(t.pelanggan) + ' · ' + rp(POS.mesin.totalJual(t)) : U.namaPemasok(t.pemasok) + ' · faktur ' + (t.faktur || '-') + ' · ' + rp(total(t.item, (x) => x.h)));
   const blokRetur = (judul, jenis, tgl, ref, cara, q, caraOpsi, kunci) => {
     const S = U.s();
     const daftar = S.tx.filter((t) => t.jenis === jenis).slice().reverse();
     const asal = S.tx.find((t) => t.id === ref);
-    const baris = asal ? asal.item.map((x) => { const sisa = x.q - dikembalikan(jenis === 'JUAL' ? 'RJUAL' : 'RBELI', asal.id, x.k); return `<tr><td>${esc(x.k)} <span class=c>${esc((U.barang(x.k) || {}).n)}</span></td><td class=n>${qty(x.q)}</td><td class=n>${qty(sisa)}</td><td><input class="n s" value="${q[x.k] || ''}" data-f="retur.${kunci}.${x.k.replace(/\./g, '_')}" data-t=num></td></tr>`; }).join('') : '';
+    const J = jenis === 'JUAL';
+    const baris = POS.mesin.barisRetur(S, ref).map((x, i) => `<tr><td>${esc(x.k)} <span class=c>${esc((U.barang(x.k) || {}).n)}</span></td>${J ? `<td class=n>${rp(x.harga)}</td>` : ''}<td class=n>${qty(x.q)}</td><td class=n>${qty(x.sisa)}</td><td><input class="n s" value="${q[i] || ''}" data-f="retur.${kunci}.${i}" data-t=num></td></tr>`).join('');
     return `<div class=card><h3>${judul}</h3><div class=bar><label>Tanggal retur<input type=date value="${tgl}" data-f="retur.${jenis === 'JUAL' ? 'tglJ' : 'tglB'}"></label>
 <label>Transaksi asal<select data-f="retur.${jenis === 'JUAL' ? 'refJ' : 'refB'}" data-r="retur.segar" style="max-width:420px">${U.opt(daftar.map((t) => [t.id, labelTx(t)]), ref, '— pilih —')}</select></label>
 <label>Pengembalian dana<select data-f="retur.${jenis === 'JUAL' ? 'caraJ' : 'caraB'}">${U.opt(caraOpsi, cara)}</select></label></div>
-${asal ? `<table><tr><th>Barang</th><th class=n>Dibeli/dijual</th><th class=n>Masih bisa diretur</th><th>Jumlah retur</th></tr>${baris}</table>` : '<p class=c>Pilih transaksi asal.</p>'}
+${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th class=n>Dibeli/dijual</th><th class=n>Masih bisa diretur</th><th>Jumlah retur</th></tr>${baris}</table>` : '<p class=c>Pilih transaksi asal.</p>'}
 <div class=bar><button class=p data-a="retur.simpan${jenis}">Simpan retur</button></div></div>`;
   };
   R['Retur'] = () => {
@@ -168,15 +168,9 @@ ${asal ? `<table><tr><th>Barang</th><th class=n>Dibeli/dijual</th><th class=n>Ma
     const ref = J ? f.refJ : f.refB, qs = J ? f.qJ : f.qB, S = U.s();
     const asal = S.tx.find((t) => t.id === ref);
     if (!asal) return U.toast('Pilih transaksi asal.', true);
-    const item = [];
-    for (const x of asal.item) {
-      const q = qs[x.k.replace(/\./g, '_')] || qs[x.k] || 0;
-      if (!(q > 0)) continue;
-      const sisa = x.q - dikembalikan(J ? 'RJUAL' : 'RBELI', asal.id, x.k);
-      if (q > sisa + 1e-9) return U.toast('Retur ' + x.k + ' melebihi sisa yang bisa diretur (' + qty(sisa) + ').', true);
-      item.push({ k: x.k, q });
-    }
-    if (!item.length) return U.toast('Isi jumlah retur.', true);
+    const r = POS.mesin.susunRetur(S, ref, qs);
+    if (!r.ok) return U.toast(r.galat, true);
+    const item = r.item;
     const cara = J ? f.caraJ : f.caraB;
     if (J && cara === 'piutang' && !asal.pelanggan) return U.toast('Penjualan umum tidak punya piutang; pilih tunai atau bank.', true);
     if (!J && cara === 'utang' && asal.cara !== 'kredit') return U.toast('Pembelian ini tidak kredit; pilih tunai atau bank.', true);

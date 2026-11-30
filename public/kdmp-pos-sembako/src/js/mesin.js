@@ -7,7 +7,7 @@
  *   PELUNASAN {pelanggan, tunai, bank}
  *   BELI      {pemasok, faktur, item:[{k,q,h}], cara:'tunai'|'bank'|'kredit'}
  *   BAYAR     {pemasok, jumlah, dari:'tunai'|'bank'}
- *   RJUAL     {ref (id JUAL), pelanggan?, item:[{k,q}], cara:'tunai'|'bank'|'piutang'}
+ *   RJUAL     {ref (id JUAL), pelanggan?, item:[{k,q,harga}], cara:'tunai'|'bank'|'piutang'} (data lama tanpa harga)
  *   RBELI     {ref (id BELI), item:[{k,q}], cara:'tunai'|'bank'|'utang'}
  *             (RJUAL/RBELI yang transaksi asalnya sudah dibuang saat ganti template membawa salinannya di `asal`)
  *   OPNAME    {item:[{k,fisik}]}
@@ -54,8 +54,47 @@
   const urutTx = (tx) => tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut));
   const jumlahItem = (items, f) => items.reduce((s, x) => s + f(x), 0);
   const totalJual = (t) => jumlahItem(t.item, (x) => bulat(x.q * x.harga));
+  /** Harga jual satu baris retur. Retur lama tidak menyimpan harga: dipakai harga baris pertama barang itu pada penjualan asal. */
+  const hargaRetur = (x, asal) => { const j = asal && asal.item.find((y) => y.k === x.k); return !j ? 0 : x.harga !== undefined ? x.harga : j.harga; };
   /** Nilai retur penjualan pada harga jual transaksi asal. */
-  const nilaiRjual = (t, asal) => jumlahItem(t.item, (x) => { const j = asal && asal.item.find((y) => y.k === x.k); return bulat(x.q * (j ? j.harga : 0)); });
+  const nilaiRjual = (t, asal) => jumlahItem(t.item, (x) => bulat(x.q * hargaRetur(x, asal)));
+
+  const bulatQty = (x) => Math.round(x * 1e6) / 1e6;
+  /**
+   * Baris yang bisa diretur dari penjualan atau pembelian `id`: [{k, harga? (JUAL), q, sisa}].
+   * Penjualan dipisah per barang dan harga jual; pembelian per barang (nilainya mengikuti FIFO lot).
+   */
+  function barisRetur(S, id) {
+    const asal = S.tx.find((t) => t.id === id);
+    if (!asal || (asal.jenis !== 'JUAL' && asal.jenis !== 'BELI')) return [];
+    const J = asal.jenis === 'JUAL';
+    const baris = [];
+    asal.item.forEach((x) => {
+      const b = baris.find((y) => y.k === x.k && (!J || y.harga === x.harga));
+      if (b) b.q = bulatQty(b.q + x.q); else baris.push(J ? { k: x.k, harga: x.harga, q: x.q } : { k: x.k, q: x.q });
+    });
+    const sudah = [].concat(...S.tx.filter((t) => t.ref === id && t.jenis === 'R' + asal.jenis).map((t) => t.item));
+    const jumlah = (daftar, cocok) => daftar.filter(cocok).reduce((s, x) => s + x.q, 0);
+    baris.forEach((b) => {
+      const sebaris = jumlah(sudah, (x) => x.k === b.k && (!J || hargaRetur(x, asal) === b.harga));
+      const sebarang = jumlah(asal.item, (x) => x.k === b.k) - jumlah(sudah, (x) => x.k === b.k);
+      b.sisa = Math.max(0, bulatQty(Math.min(b.q - sebaris, sebarang)));
+    });
+    return baris;
+  }
+
+  /** Item retur dari jumlah yang diisi, urut sesuai barisRetur. */
+  function susunRetur(S, id, jumlah) {
+    const item = [];
+    const baris = barisRetur(S, id);
+    for (let i = 0; i < baris.length; i++) {
+      const b = baris[i], q = jumlah[i] || 0;
+      if (!(q > 0)) continue;
+      if (q > b.sisa + EPS) return { ok: false, galat: 'Retur ' + b.k + ' melebihi sisa yang bisa diretur (' + String(b.sisa).replace('.', ',') + ').' };
+      item.push('harga' in b ? { k: b.k, q, harga: b.harga } : { k: b.k, q });
+    }
+    return item.length ? { ok: true, item } : { ok: false, galat: 'Isi jumlah retur.' };
+  }
 
   /**
    * Transaksi asal sebuah retur. Bila sudah dibuang saat ganti template, dipakai salinan ringkas di t.asal:
@@ -375,5 +414,5 @@
     return r;
   }
 
-  POS.mesin = { hitung, fifo, KOM, bulat, totalJual, cekTanggal, rencanaGantiTemplat, gantiTemplat };
+  POS.mesin = { hitung, fifo, KOM, bulat, totalJual, barisRetur, susunRetur, cekTanggal, rencanaGantiTemplat, gantiTemplat };
 })(globalThis.POS = globalThis.POS || {});
