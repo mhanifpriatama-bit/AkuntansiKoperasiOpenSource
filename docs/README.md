@@ -4,7 +4,7 @@ Dokumen panduan dan rancangan untuk tiga aplikasi KDMP. Untuk perintah, peta fol
 
 | Dokumen | Isi |
 | --- | --- |
-| [panduan-penggunaan.md](panduan-penggunaan.md) | Cara memakai ketiga aplikasi, untuk petugas lapangan; masalah yang diketahui |
+| [panduan-penggunaan.md](panduan-penggunaan.md) | Cara memakai ketiga aplikasi, untuk petugas lapangan; ganti template bulan baru |
 | [fungsi-aplikasi.md](fungsi-aplikasi.md) | Fungsi akuntansiApp, POS Sembako, dan USP; alur data antar-aplikasi |
 | [kontrak-usp.md](kontrak-usp.md) | Kontrak berkas JSON USP ↔ akuntansiApp (template, data, pemetaan jurnal, validasi, impor) |
 | [rancangan-usp.md](rancangan-usp.md) | Rancangan aplikasi USP: peran, aturan, model data, hitungan pinjaman, keamanan |

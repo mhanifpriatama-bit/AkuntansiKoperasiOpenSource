@@ -15,7 +15,7 @@ Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam
 - **Unduh cadangan setiap selesai bekerja** dan simpan di flashdisk atau tempat terpisah.
 - **Kata sandi yang hilang tidak bisa dipulihkan.**
 - Selama uji coba lapangan, pembukuan Excel tetap menjadi catatan resmi.
-- Baca [Masalah yang diketahui](#7-masalah-yang-diketahui) sebelum memakai aplikasi lebih dari satu bulan.
+- Baca [Ganti template bulan baru](#7-ganti-template-bulan-baru) sebelum memakai aplikasi lebih dari satu bulan.
 
 ### Gambaran alur
 
@@ -201,27 +201,31 @@ Pemulihan **mengganti** data yang ada di perangkat. akuntansiApp juga membuat ti
 2. Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.
 3. Unduh cadangan ketiga aplikasi.
 4. Pindahkan periode akuntansiApp ke bulan baru, ekspor template baru untuk POS dan USP.
-5. Ikuti bagian 7 sebelum memuat template baru.
+5. Baca bagian 7 sebelum memuat template baru.
 
-## 7. Masalah yang diketahui
+## 7. Ganti template bulan baru
 
-Kedua masalah ini ditemukan saat panduan disusun dan sudah ditiru dengan skrip pada kode logikanya. Belum diperbaiki.
+Dua kesalahan saldo ditemukan saat panduan disusun. Perbaikannya ada di [pull request #10](https://github.com/mhanifpriatama-bit/AkuntansiKoperasiOpenSource/pull/10). Perbaikan berlaku hanya pada berkas aplikasi yang dibuat **sesudah** perbaikan itu digabung.
 
-### POS: saldo piutang dan utang mundur setelah ganti template
+Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim dan impor semua data bulan lalu, baru ekspor template.
 
-Saat template bulan baru dimuat, transaksi lama dibuang tetapi **saldo awal tiap pelanggan dan pemasok tidak diperbarui**, sehingga saldo kembali ke angka sebelum transaksi bulan lalu.
+### Berkas aplikasi yang sudah diperbaiki
 
-Penanganan sementara, **sebelum ada transaksi bulan baru**:
+- POS menggeser saldo awal piutang dan utang tiap pihak secara otomatis. Konfirmasi saat memuat template menyebutkan hal ini.
+- USP menghitung kas tunai dari saldo template ditambah transaksi sesudahnya.
+- Transaksi baru bertanggal sampai posisi saldo template ditolak. Posisi itu adalah akhir bulan sebelum periode template, jadi muat template bulan baru sesudah bulan lama selesai dicatat.
+- Bila muncul peringatan saat memuat template, batalkan dan tanyakan bendahara sebelum melanjutkan.
+- Data yang sudah berganti template dengan berkas lama tidak diperbaiki otomatis. Cocokkan saldo awal tiap pihak di POS secara manual.
 
-1. Foto atau catat saldo tiap pihak di tab **Piutang & Utang**.
+### Berkas aplikasi lama
+
+**POS: saldo piutang dan utang mundur.** Saldo awal tiap pelanggan dan pemasok tidak diperbarui saat template dimuat. Sebelum ada transaksi bulan baru:
+
+1. Foto atau catat saldo tiap pihak di tab **Piutang & Utang**. Retur yang memotong piutang atau utang belum ikut mengurangi angka ini, jadi kurangi sendiri.
 2. Muat template baru.
 3. Ketik angka tadi ke **saldo awal** di **Menu → Master**.
 
-### USP: saldo kas tunai terhitung dua kali setelah ganti template
-
-Setelah template bulan baru dimuat, saldo kas menurut sistem menjumlahkan saldo kas dari template baru **ditambah** transaksi tunai bulan sebelumnya yang masih tersimpan. Contoh: saldo seharusnya Rp 1.500.000 tampil Rp 2.000.000. Akibatnya tutup kas menunjukkan selisih dan batas setoran bank salah.
-
-Belum ada cara aman mengatasinya dari tampilan. **Batasi uji coba USP pada satu bulan** sampai diperbaiki. Jika sudah terlanjur, tulis angka selisihnya pada alasan tutup kas dan jangan membuat transaksi tiruan.
+**USP: saldo kas tunai terhitung dua kali.** Saldo kas menjumlahkan saldo dari template baru ditambah transaksi tunai bulan sebelumnya. Belum ada cara aman mengatasinya dari tampilan. **Batasi uji coba USP pada satu bulan** sampai berkas diganti. Jika sudah terlanjur, tulis angka selisihnya pada alasan tutup kas dan jangan membuat transaksi tiruan.
 
 ### Batasan lain
 
