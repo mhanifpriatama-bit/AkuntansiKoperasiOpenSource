@@ -171,6 +171,8 @@
       const b = el.files[0]; el.value = ''; if (!b) return;
       let T; try { T = JSON.parse(await b.text()); } catch (e) { return pesan('Bukan JSON yang valid.', true); }
       if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) return pesan('Bukan berkas template USP v1.', true);
+      const awas = L.periksaTemplat(D(), T, hariIni());
+      if (awas.length && !confirm('Perhatian sebelum memuat template:\n\n' + awas.join('\n\n') + '\n\nTetap muat template?')) return;
       D().template = T; await simpan(); pesan('Template dimuat'); render();
     },
     async ekspor(el) {

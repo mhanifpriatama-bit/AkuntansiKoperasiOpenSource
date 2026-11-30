@@ -77,5 +77,54 @@ const H = '2027-01-31';
   as.strictEqual(o.kontrol.saldoAkhir['1.1.2.06'], 5000000); // pencairan, angsuran pertama belum ada di 31 Jan (dibalik di Feb)
   as.strictEqual(d.batch.length, 1);
   as.ok(d.audit.length > 10 && d.audit.every((a) => a.ts && a.aksi), 'log audit tercatat');
+  // Ganti template bulan baru: transaksi yang sudah masuk saldo referensi tidak boleh dihitung dua kali
+  const g = L.dataBaru(); g.template = T0;
+  const ag = ok(L.tambahAnggota(g, { no: 'G1', nama: 'Anggota Uji' })).anggota;
+  ok(L.setor(g, { tgl: '2027-01-10', anggotaId: ag.id, sub: 'wajib', jumlah: 500000, kasir: 'Rina' }, H));
+  ok(L.setor(g, { tgl: '2027-01-31', anggotaId: ag.id, sub: 'wajib', jumlah: 300000, kasir: 'Rina' }, H));
+  ok(L.setorBank(g, { tgl: '2027-01-31', jumlah: 1000000, kasir: 'Rina' }, H));
+  const akhirJan = L.kasTunaiSampai(g, '2027-01-31');
+  as.strictEqual(akhirJan, 20000000 + 500000 + 300000 - 1000000);
+  // Transaksi Februari yang sudah dicatat sebelum template Februari dimuat
+  ok(L.setor(g, { tgl: '2027-02-01', anggotaId: ag.id, sub: 'wajib', jumlah: 100000, kasir: 'Rina' }, '2027-02-28'));
+  // Saldo referensi = Buku Besar akhir Januari, termasuk jurnal manual bendahara (di sini kas keluar 50.000)
+  const refFeb = akhirJan - 50000;
+  g.template = Object.assign({}, T0, { idTemplat: 'T2', periode: { tahun: 2027, bulan: 2 }, posisiSaldo: '2027-01-31', saldoReferensi: Object.assign({}, T0.saldoReferensi, { '1.1.1.01': refFeb }) });
+  as.strictEqual(L.kasTunaiSampai(g, '2027-01-31'), refFeb);
+  as.strictEqual(L.kasTunaiSampai(g, '2027-02-01'), refFeb + 100000);
+  // Tanggal sebelum posisi saldo dihitung mundur dari saldo referensi
+  as.strictEqual(L.kasTunaiSampai(g, '2027-01-10'), refFeb - 300000 + 1000000);
+  tolak(L.setorBank(g, { tgl: '2027-02-01', jumlah: refFeb + 100001, kasir: 'Rina' }, '2027-02-28'), 'melebihi');
+  as.strictEqual(ok(L.tutupKas(g, { tgl: '2027-02-01', kasir: 'Rina', saldoFisik: refFeb + 100000 }, '2027-02-28')).tutup.selisih, 0);
+  // Pembalik di bulan baru atas transaksi bulan lalu tetap mengurangi saldo
+  ok(L.balik(g, { trxId: g.trx[0].id, tgl: '2027-02-02', kasir: 'Rina', alasan: 'salah catat' }, '2027-02-28'));
+  as.strictEqual(L.kasTunaiSampai(g, '2027-02-02'), refFeb + 100000 - 500000);
+  // posisiSaldo tidak valid: diturunkan dari periode template
+  g.template = Object.assign({}, g.template, { posisiSaldo: '' });
+  as.strictEqual(L.kasTunaiSampai(g, '2027-02-01'), refFeb + 100000);
+  // Transaksi baru tidak boleh bertanggal di dalam saldo template (tidak akan ikut terhitung)
+  const jml = g.trx.length;
+  tolak(L.setor(g, { tgl: '2027-01-31', anggotaId: ag.id, sub: 'wajib', jumlah: 1000, kasir: 'Rina' }, '2027-02-28'), 'saldo template');
+  tolak(L.setorBank(g, { tgl: '2027-01-30', jumlah: 1000, kasir: 'Rina' }, '2027-02-28'), 'saldo template');
+  tolak(L.balik(g, { trxId: g.trx[1].id, tgl: '2027-01-31', kasir: 'Rina', alasan: 'salah catat' }, '2027-02-28'), 'saldo template');
+  as.strictEqual(g.trx.length, jml);
+
+  // Peringatan sebelum memuat template
+  const h = L.dataBaru(); h.template = T0;
+  const ah = ok(L.tambahAnggota(h, { no: 'H1', nama: 'Anggota Uji' })).anggota;
+  const TFeb = Object.assign({}, T0, { idTemplat: 'T2', periode: { tahun: 2027, bulan: 2 }, posisiSaldo: '2027-01-31' });
+  as.deepStrictEqual(L.periksaTemplat(h, TFeb, '2027-02-01'), []);
+  const awal = L.periksaTemplat(h, TFeb, '2027-01-31'); // diminta sebelum hari terakhir bulan lewat
+  as.strictEqual(awal.length, 1); as.ok(awal[0].includes('belum lewat'), awal[0]);
+  ok(L.setor(h, { tgl: '2027-01-10', anggotaId: ah.id, sub: 'wajib', jumlah: 1000, kasir: 'Rina' }, H));
+  const belum = L.periksaTemplat(h, TFeb, '2027-02-01');
+  as.strictEqual(belum.length, 1); as.ok(belum[0].includes('1 transaksi') && belum[0].includes('2027-01-10'), belum[0]);
+  ok(L.tutupKas(h, { tgl: '2027-01-10', kasir: 'Rina', saldoFisik: 20001000 }, H));
+  ok(await L.ekspor(h, { dari: '2027-01-01', sampai: '2027-01-31', oleh: 'Rina' }));
+  as.deepStrictEqual(L.periksaTemplat(h, TFeb, '2027-02-01'), []);
+  // Dicatat sesudah ekspor, pada tanggal di dalam rentang yang belum ditutup: tetap diperingatkan
+  ok(L.setor(h, { tgl: '2027-01-20', anggotaId: ah.id, sub: 'wajib', jumlah: 2000, kasir: 'Rina' }, H));
+  h.trx[h.trx.length - 1].ts = '9999-01-01T00:00:00.000Z';
+  as.ok(L.periksaTemplat(h, TFeb, '2027-02-01')[0].includes('2027-01-20'));
   console.log('uji layanan USP lolos');
 })().catch((e) => { console.error('GAGAL', e.stack.split('\n').slice(0, 3).join('\n')); process.exit(1); });

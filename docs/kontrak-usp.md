@@ -20,6 +20,8 @@ Bidang: `app` (`kdmp-usp-template`), `versi` (1), `idTemplat` (UUID, dikirim bal
 
 - USP menolak berkas dengan `app`/`versi` tak dikenal. Template lebih baru menggantikan yang lama; bila COA berubah di akuntansiApp, ekspor template baru.
 - Saldo awal simpanan dan pinjaman per anggota diisi di USP; total tiap akun harus sama dengan `saldoReferensi` (simpanan pokok, wajib, sukarela, dan Kredit Anggota).
+- Saldo kas tunai di USP = `saldoReferensi` kas pada `posisiSaldo` ditambah transaksi tunai sesudah tanggal itu (tanggal sebelumnya dihitung mundur). Transaksi sampai `posisiSaldo` sudah dianggap masuk Buku Besar, jadi impor data bulan lalu dulu, baru ekspor template baru.
+- USP menolak transaksi baru (termasuk pembalik) bertanggal sampai `posisiSaldo`; tutup kas tetap boleh. Sebelum memuat template, USP memperingatkan bila `posisiSaldo` belum lewat atau ada transaksi sampai tanggal itu yang belum ada di berkas data mana pun.
 
 ## Berkas data (USP → akuntansiApp)
 

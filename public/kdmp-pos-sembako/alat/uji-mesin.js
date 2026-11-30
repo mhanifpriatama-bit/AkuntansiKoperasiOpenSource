@@ -44,7 +44,7 @@ const K = globalThis.KDMP, P = globalThis.POS;
   const rb = H.mutasi.find((m) => m.no === 'POS-20270108-RBELI-001'); as.strictEqual(rb.lot, 'POS-20270105-BELI-001'); as.strictEqual(rb.nilai, 2 * 66000);
   // Opname: stok sistem sebelum opname = 60+30-30+1-2 = 59, fisik 27 -> keluar 32
   const op = H.mutasi.find((m) => m.no === 'POS-20270111-OPNAME'); as.strictEqual(op.j, 'Keluar'); as.strictEqual(op.q, 32);
-  as.strictEqual(H.piutang.p1, 400000 + 200000 - 300000); as.strictEqual(H.utang.s1, 800000 + 1980000 - 500000);
+  as.strictEqual(H.piutang.p1, 400000 + 200000 - 300000); as.strictEqual(H.utang.s1, 800000 + 1980000 - 2 * 66000 - 500000); // retur pembelian mengurangi utang pemasok
 
   // Lintas-uji: berkas data POS harus lolos validasi akuntansiApp tanpa galat, dan impor idempoten
   const pos = await P.kontrak.bangunData(S, H, { dari: '2027-01-05', sampai: '2027-01-11', idBatch: 'B1', now: '2027-01-12T07:00:00+07:00' });
@@ -61,6 +61,96 @@ const K = globalThis.KDMP, P = globalThis.POS;
   // Arus kas: seluruh kas masuk punya komponen
   const masukTanpaKom = berkas.jurnal.filter((r) => r.ak.startsWith('1.1.1.') && r.db > 0 && !r.kom);
   as.deepStrictEqual(masukTanpaKom.filter((r) => !/Setoran/.test(r.ket)), []);
+
+  // Ganti template bulan baru: saldo per pihak tidak boleh berubah dan harus sama dengan saldo referensi template
+  const S2 = JSON.parse(JSON.stringify(S));
+  const T2 = (o) => S2.tx.push({ id: 't' + ++n, urut: n, ...o });
+  // retur yang mengurangi piutang (penjualan kredit t2); asal dan retur sama-sama di Januari
+  T2({ tgl: '2027-01-12', jenis: 'RJUAL', ref: 't2', pelanggan: 'p1', item: [{ k: 'BRS-5KG', q: 1 }], cara: 'piutang' });
+  const H2 = P.mesin.hitung(S2);
+  as.deepStrictEqual(H2.galat, [], JSON.stringify(H2.galat));
+  as.strictEqual(H2.piutang.p1, 400000 + 200000 - 300000 - 70000);
+  as.strictEqual(H2.piutang.p1, H2.saldoPada()['1.1.2.01'], 'saldo per pelanggan = saldo akun piutang');
+  as.strictEqual(H2.utang.s1, H2.saldoPada()['2.1.3.01'], 'saldo per pemasok = saldo akun utang');
+  const data2 = JSON.parse(JSON.stringify(await P.kontrak.bangunData(S2, H2, { dari: '2027-01-05', sampai: '2027-01-31', idBatch: 'B2', now: '2027-02-01T07:00:00+07:00' })));
+  const r3 = K.core.posKontrak.rencanaImpor(data2, ctx);
+  const tplFeb = JSON.parse(JSON.stringify(K.core.posKontrak.bangunTemplat({ unit: 'Sembako', tahun: 2027, bulan: 2, rows: r3.jurnal, barang: r3.barang, mutasi: r3.mutasi, coaDaftar: K.core.coa.daftar, komponen, koperasi: 'KDMP', now: '2027-02-01T08:00:00+07:00', idTemplat: 'T2' })));
+  // transaksi Februari yang sudah dicatat sebelum template dimuat harus tetap ada dan terhitung sekali
+  T2({ tgl: '2027-02-01', jenis: 'PELUNASAN', pelanggan: 'p1', tunai: 50000, bank: 0 });
+  const sebelum = P.mesin.hitung(S2);
+  const rencana = P.mesin.rencanaGantiTemplat(S2, tplFeb);
+  as.strictEqual(rencana.ok, true, rencana.galat);
+  as.strictEqual(rencana.dibuang, S2.tx.length - 1);
+  as.strictEqual(S2.tpl.idTemplat, 'T1', 'rencana tidak boleh mengubah data');
+  as.strictEqual(S2.pelanggan[0].saldoAwal, 400000, 'rencana tidak boleh mengubah data');
+  as.strictEqual(P.mesin.gantiTemplat(S2, tplFeb).ok, true);
+  const sesudah = P.mesin.hitung(S2);
+  as.deepStrictEqual(sesudah.galat, [], JSON.stringify(sesudah.galat));
+  as.strictEqual(S2.tx.length, 1);
+  as.deepStrictEqual(sesudah.piutang, sebelum.piutang);
+  as.deepStrictEqual(sesudah.utang, sebelum.utang);
+  as.strictEqual(S2.pelanggan[0].saldoAwal, tplFeb.saldoReferensi['1.1.2.01']);
+  as.strictEqual(S2.pemasok[0].saldoAwal, tplFeb.saldoReferensi['2.1.3.01']);
+  // Memuat template yang sama lagi tidak menggeser saldo
+  const salinan = JSON.stringify(S2);
+  as.strictEqual(P.mesin.gantiTemplat(S2, tplFeb).dibuang, 0);
+  as.strictEqual(JSON.stringify(S2), salinan);
+  as.deepStrictEqual(rencana.peringatan, [], JSON.stringify(rencana.peringatan));
+
+  // Retur sesudah posisi stok atas transaksi sebelum posisi stok: tetap dihitung lewat salinan transaksi asal
+  const S3 = JSON.parse(JSON.stringify(S));
+  const T3 = (o) => S3.tx.push({ id: 'x' + ++n, urut: n, ...o });
+  T3({ tgl: '2027-01-12', jenis: 'RJUAL', ref: 't2', pelanggan: 'p1', item: [{ k: 'BRS-5KG', q: 1 }], cara: 'piutang' });
+  T3({ tgl: '2027-02-02', jenis: 'RJUAL', ref: 't2', pelanggan: 'p1', item: [{ k: 'BRS-5KG', q: 2 }], cara: 'piutang' });
+  T3({ tgl: '2027-02-02', jenis: 'RBELI', ref: 't1', item: [{ k: 'BRS-5KG', q: 3 }], cara: 'utang' });
+  const lama3 = P.mesin.hitung(S3);
+  as.deepStrictEqual(lama3.galat, [], JSON.stringify(lama3.galat));
+  as.strictEqual(P.mesin.gantiTemplat(S3, tplFeb).ok, true);
+  as.strictEqual(S3.tx.length, 2);
+  const baru3 = P.mesin.hitung(S3);
+  as.deepStrictEqual(baru3.galat, [], JSON.stringify(baru3.galat));
+  as.deepStrictEqual(baru3.piutang, lama3.piutang);
+  as.deepStrictEqual(baru3.utang, lama3.utang);
+  as.strictEqual(baru3.stok['BRS-5KG'].q, lama3.stok['BRS-5KG'].q);
+  const feb = (h) => ({ jurnal: h.jurnal.filter((r) => r.d >= '2027-02-01'), mutasi: h.mutasi.filter((r) => r.d >= '2027-02-01') });
+  as.deepStrictEqual(feb(baru3), feb(lama3), 'jurnal dan mutasi retur tidak boleh berubah karena ganti template');
+  as.strictEqual(baru3.mutasi.find((m) => m.no === 'POS-20270202-RBELI-001').lot, 'POS-20270105-BELI-001');
+  // Berkas data Februari berisi retur itu diterima akuntansiApp
+  const data3 = JSON.parse(JSON.stringify(await P.kontrak.bangunData(S3, baru3, { dari: '2027-02-02', sampai: '2027-02-02', idBatch: 'B3', now: '2027-02-03T07:00:00+07:00' })));
+  const v3 = await K.core.posKontrak.validasiData(data3, { ...ctx, rows: r3.jurnal, barang: r3.barang, mutasi: r3.mutasi, templatDikenal: ['T2'] });
+  as.deepStrictEqual(v3.galat, [], JSON.stringify(v3.galat));
+  as.deepStrictEqual(v3.peringatan, [], JSON.stringify(v3.peringatan));
+
+  // Retur lintas bulan yang bertanggal sebelum transaksi asalnya (data lama): ditolak tanpa mengubah data
+  const S4 = JSON.parse(JSON.stringify(S));
+  S4.tx.push({ id: 'y1', urut: 998, tgl: '2027-02-03', jenis: 'BELI', pemasok: 's1', faktur: '9', item: [{ k: 'BRS-5KG', q: 1, h: 66000 }], cara: 'tunai' });
+  S4.tx.push({ id: 'y2', urut: 999, tgl: '2027-01-30', jenis: 'RBELI', ref: 'y1', item: [{ k: 'BRS-5KG', q: 1 }], cara: 'tunai' });
+  const asli = JSON.stringify(S4);
+  const tolakan = P.mesin.gantiTemplat(S4, tplFeb);
+  as.strictEqual(tolakan.ok, false);
+  as.ok(tolakan.galat.includes('30/01/2027'), tolakan.galat);
+  as.strictEqual(JSON.stringify(S4), asli);
+
+  // Template lebih lama daripada saldo awal yang sudah digeser: ditolak
+  const mundur = P.mesin.gantiTemplat(S3, tplJson);
+  as.strictEqual(mundur.ok, false);
+  as.ok(mundur.galat.includes('lebih lama'), mundur.galat);
+  as.strictEqual(S3.tpl.idTemplat, 'T2');
+
+  // Total per pihak berbeda dari akuntansiApp (mis. saldo awal basi dari versi lama): diperingatkan
+  const S5 = JSON.parse(JSON.stringify(S2));
+  S5.pelanggan[0].saldoAwal += 1000;
+  S5.pemasok[0].saldoAwal -= 1000;
+  const awas = P.mesin.rencanaGantiTemplat(S5, tplFeb).peringatan;
+  as.strictEqual(awas.length, 2, JSON.stringify(awas));
+  as.ok(/piutang/.test(awas[0]) && /utang/.test(awas[1]), JSON.stringify(awas));
+
+  // Tanggal transaksi baru: tidak boleh di dalam saldo template, retur tidak boleh sebelum asalnya
+  as.ok(P.mesin.cekTanggal(S3, { tgl: '2027-01-31', jenis: 'SETOR' }).includes('31/01/2027'));
+  as.strictEqual(P.mesin.cekTanggal(S3, { tgl: '2027-02-01', jenis: 'SETOR' }), '');
+  as.ok(P.mesin.cekTanggal(S4, { tgl: '2027-02-02', jenis: 'RBELI', ref: 'y1' }).includes('sebelum tanggal transaksi asal'));
+  as.strictEqual(P.mesin.cekTanggal(S4, { tgl: '2027-02-03', jenis: 'RBELI', ref: 'y1' }), '');
+  as.strictEqual(P.mesin.cekTanggal({ tpl: null, tx: [] }, { tgl: '2027-01-01' }), '');
 
   // Penolakan: stok minus dan penjualan yang tidak seimbang pembayarannya
   T({ tgl: '2027-01-12', jenis: 'JUAL', pelanggan: null, item: [{ k: 'BRS-5KG', q: 999, harga: 70000 }], tunai: 69930000, bank: 0, kredit: 0 });

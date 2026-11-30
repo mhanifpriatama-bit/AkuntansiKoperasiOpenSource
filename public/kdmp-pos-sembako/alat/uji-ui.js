@@ -56,7 +56,8 @@ const K = globalThis.KDMP;
     as.ok((await js(teks('#menupanel'))).includes('Ekspor/Impor') && (await js(teks('#menupanel'))).includes('Master'));
     await ok(klik('tab', '[data-t="Ekspor/Impor"]')); as.strictEqual(await js(`document.getElementById('menupanel').hidden`), true, 'menu menutup setelah memilih');
     as.strictEqual(await js(`POS.u.pos()`), 'Ekspor/Impor');
-    await js(`window.__tpl=${JSON.stringify(tpl)}; 1`);
+    // Dialog bawaan diganti agar Chrome headless tidak macet (mis. peringatan posisi stok yang belum lewat)
+    await js(`window.__tpl=${JSON.stringify(tpl)}; window.confirm=function(){return true}; 1`);
     const pilihBerkas = (b, objek, nama) => js(`(function(){var i=document.querySelector('[data-b="${b}"]');var dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${objek})],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'})()`);
     await ok(pilihBerkas('x.templat', 'window.__tpl', 'template.json')); await tidur(400);
     as.ok((await js(teks('#isi'))).includes('Template aktif'), 'template tidak terimpor');
@@ -186,6 +187,40 @@ const K = globalThis.KDMP;
     await kirim('Page.navigate', { url }); await tidur(1500);
     as.strictEqual(await js(`POS.S.tx.length`), 7);
     as.ok((await js(teks('#isi'))).length > 0);
+
+    // Template bulan baru: transaksi lama dibuang, saldo awal tiap pihak digeser sehingga saldo tidak berubah
+    const imp = K.core.posKontrak.rencanaImpor(berkas, ctx);
+    const tplFeb = K.core.posKontrak.bangunTemplat({ unit: 'Sembako', tahun: 2027, bulan: 2, rows: imp.jurnal, barang: imp.barang, mutasi: imp.mutasi, coaDaftar: K.core.coa.daftar, komponen, koperasi: 'KDMP', now: '2027-02-01T08:00:00+07:00', idTemplat: 'T-FEB' });
+    const saldo = () => js(`(function(){var h=POS.u.hasil();return JSON.stringify([h.piutang,h.utang])})()`);
+    await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(t){window.__tanya=t;return true}; window.alert=function(t){window.__peringatan=t}; 1`);
+    await ok(tab('Ekspor/Impor'));
+    // Retur lama yang mendahului transaksi asalnya: template ditolak dengan peringatan, data tetap
+    await js(`POS.S.tx.push({id:'asalfeb',urut:998,tgl:'2027-02-02',jenis:'BELI',pemasok:POS.S.pemasok[0].id,faktur:'9',item:[{k:'BRS-5KG',q:1,h:66000}],cara:'tunai'},{id:'terbalik',urut:999,tgl:'2027-01-30',jenis:'RBELI',ref:'asalfeb',item:[{k:'BRS-5KG',q:1}],cara:'tunai'}); 1`);
+    await ok(pilihBerkas('x.templat', 'window.__tpl', 'template-feb.json')); await tidur(400);
+    as.ok((await js(`window.__peringatan||''`)).includes('Template tidak dimuat'), 'retur terbalik harus ditolak');
+    as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-UI|9');
+    await js(`POS.S.tx.splice(-2); 1`);
+    // Retur Februari atas penjualan Januari tetap terhitung sesudah ganti template
+    await ok(tab('Retur'));
+    await ok(set('[data-f="retur.tglJ"]', '2027-02-01')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
+    await ok(set('[data-f="retur.qJ.BRS-5KG"]', '1')); await ok(klik('retur.simpanJUAL'));
+    as.strictEqual(await js(`POS.S.tx.length`), 8, await toast());
+    const sebelumRetur = await saldo();
+    await ok(tab('Ekspor/Impor'));
+    await ok(pilihBerkas('x.templat', 'window.__tpl', 'template-feb.json')); await tidur(600);
+    as.ok((await js(`window.__tanya||''`)).includes('Saldo awal piutang dan utang'), 'konfirmasi harus menyebut saldo awal');
+    as.ok(!(await js(`window.__tanya||''`)).includes('di akuntansiApp Rp'), 'total per pihak harus cocok: ' + await js(`window.__tanya`));
+    as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
+    as.strictEqual(await saldo(), sebelumRetur);
+    as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
+    // Transaksi bertanggal di dalam saldo template ditolak
+    await ok(tab('Kas')); await ok(set('[data-f="kas.tgl"]', '2027-01-31')); await ok(set('[data-f="kas.jumlah"]', '1000')); await ok(klik('kas.setor'));
+    as.ok((await toast()).includes('saldo template'), 'tanggal mundur harus ditolak: ' + await toast());
+    as.strictEqual(await js(`POS.S.tx.length`), 1);
+    await kirim('Page.navigate', { url }); await tidur(1500);
+    as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
+    as.strictEqual(await saldo(), sebelumRetur, 'saldo harus tersimpan');
+    as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
     as.deepStrictEqual(galat, []);
     console.log('uji UI POS lolos');
     ws.close();
