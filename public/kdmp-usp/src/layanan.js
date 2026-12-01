@@ -15,7 +15,7 @@
   function dataBaru() {
     return {
       versi: 1, anggota: [], pinjaman: [], trx: [], tutup: {}, batch: [], audit: [], seq: { anggota: 0, pinjaman: 0 }, template: null,
-      param: { provisiPersen: 1, crkPersen: 1, sukuBawaan: 0.015, denda: null, izinkanTidakAktif: false }
+      param: { provisiPersen: 1, crkPersen: 1, sukuBawaan: 0.015, denda: null, izinkanTidakAktif: false, bagiAngsuran: 'otomatis' }
     };
   }
   const catat = (data, oleh, aksi, detail) => data.audit.push({ ts: new Date().toISOString(), oleh: oleh || '', aksi, detail: detail || '' });
@@ -26,6 +26,7 @@
     if (hariIni && t.tgl > hariIni) return 'Tanggal depan tidak diizinkan.';
     const posisi = posisiSaldo(data.template);
     if (posisi && t.tgl <= posisi) return 'Tanggal ' + t.tgl + ' sudah termasuk saldo template (posisi ' + posisi + '), jadi transaksi baru tidak bisa dicatat. Bila transaksinya belum masuk akuntansiApp, muat dulu template bulan itu atau hubungi bendahara.';
+    if (data.saldoAwal && t.tgl <= data.saldoAwal.tgl) return 'Tanggal ' + t.tgl + ' sudah termasuk saldo awal hasil impor (posisi ' + data.saldoAwal.tgl + ').';
     if (data.tutup[t.tgl]) return 'Kas tanggal ' + t.tgl + ' sudah ditutup. Koreksi lewat transaksi pembalik pada tanggal yang masih terbuka.';
     if (!t.kasir || !String(t.kasir).trim()) return 'Nama kasir wajib diisi.';
     return '';
@@ -38,6 +39,20 @@
     return { a };
   }
   const bilangan = (x) => Number.isInteger(x) && x > 0;
+  const NAMA_SUB = { sukarela: 'sukarela', simapan: 'SIMAPAN' };
+  /** Nomor bukti berurutan per jenis slip per bulan: SS-202612-0001 (setoran), SP-... (penarikan). */
+  function noBukti(data, jenis, tgl) {
+    const awalan = (jenis === 'setoran' ? 'SS' : 'SP') + '-' + tgl.slice(0, 4) + tgl.slice(5, 7);
+    data.seq[awalan] = (data.seq[awalan] || 0) + 1;
+    return awalan + '-' + String(data.seq[awalan]).padStart(4, '0');
+  }
+  /** Menjalankan beberapa perubahan sekaligus pada salinan; data asli hanya berubah bila semuanya sah. */
+  function sekaligus(data, kerja) {
+    const salin = structuredClone(data);
+    const r = kerja(salin);
+    if (r.ok) Object.assign(data, salin);
+    return r;
+  }
 
   function tambahAnggota(data, f, oleh) {
     const nama = String(f.nama || '').trim();
@@ -68,18 +83,18 @@
   function setor(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);
-    if (!['pokok', 'wajib', 'sukarela'].includes(f.sub)) return gagal('Jenis simpanan tidak dikenal.');
+    if (!['pokok', 'wajib', 'sukarela', 'simapan'].includes(f.sub)) return gagal('Jenis simpanan tidak dikenal.');
     if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
     return { ok: true, trx: dorong(data, { jenis: 'simpan', tgl: f.tgl, anggotaId: f.anggotaId, sub: f.sub, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
   }
   function tarik(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);
-    if (f.sub !== 'sukarela') return gagal('Hanya simpanan sukarela yang bisa ditarik. Simpanan pokok dan wajib dikembalikan saat anggota keluar, di luar v1.');
+    if (!['sukarela', 'simapan'].includes(f.sub)) return gagal('Hanya simpanan sukarela dan SIMAPAN yang bisa ditarik. Simpanan pokok dan wajib dikembalikan saat anggota keluar, di luar v1.');
     if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
-    const saldo = U.saldoSimpanan(efektif(data), f.anggotaId, 'sukarela');
-    if (f.jumlah > saldo) return gagal('Penarikan melebihi saldo simpanan sukarela (' + saldo + ').');
-    return { ok: true, trx: dorong(data, { jenis: 'tarik', tgl: f.tgl, anggotaId: f.anggotaId, sub: 'sukarela', jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
+    const saldo = U.saldoSimpanan(efektif(data), f.anggotaId, f.sub);
+    if (f.jumlah > saldo) return gagal('Penarikan melebihi saldo simpanan ' + NAMA_SUB[f.sub] + ' (' + saldo + ').');
+    return { ok: true, trx: dorong(data, { jenis: 'tarik', tgl: f.tgl, anggotaId: f.anggotaId, sub: f.sub, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
   }
 
   // ---- Pinjaman: pengajuan -> persetujuan (orang lain) -> pencairan (kasir lain) ----
@@ -114,35 +129,46 @@
     const provisi = bulat((p.pokok * data.param.provisiPersen) / 100), crk = bulat((p.pokok * data.param.crkPersen) / 100);
     p.jadwal = U.jadwal({ pokok: p.pokok, tenor: p.tenor, metode: p.metode, suku: p.suku, tglCair: f.tgl });
     p.status = 'aktif'; p.tglCair = f.tgl;
-    return { ok: true, trx: dorong(data, { jenis: 'cair', tgl: f.tgl, anggotaId: p.anggotaId, pinjamanId: p.id, pokok: p.pokok, provisi, crk, cara: f.cara, kasir: f.kasir }) };
+    return { ok: true, trx: dorong(data, { jenis: 'cair', tgl: f.tgl, anggotaId: p.anggotaId, pinjamanId: p.id, pokok: p.pokok, provisi, crk, cara: f.cara, kasir: f.kasir, slipId: uuid(), noBukti: noBukti(data, 'penarikan', f.tgl) }) };
   }
   function tagihan(data, pinjamanId, tgl) {
     const p = data.pinjaman.find((x) => x.id === pinjamanId);
     if (!p || !p.jadwal) return null;
     return U.ringkasPinjaman(p, efektif(data), tgl, data.param.denda);
   }
-  /** f: {pinjamanId, tgl, jumlah, denda, kasir, cara, lunas?, jasaLunas?} -> alokasi; lunas = pelunasan dipercepat (jasa diisi petugas). */
+  /**
+   * f: {pinjamanId, tgl, jumlah, denda, kasir, cara, lunas?, jasaLunas?, pokok?, jasa?}; lunas = pelunasan dipercepat (jasa diisi petugas).
+   * Bila param.bagiAngsuran = 'isian', pokok dan jasa diambil dari isian kasir; selain itu jumlah dibagi otomatis.
+   * Pemeriksaan selalu memakai SEMUA pembayaran, sehingga input bertanggal mundur tidak bisa membayar dua kali.
+   */
   function angsur(data, f, hariIni) {
     const p = data.pinjaman.find((x) => x.id === f.pinjamanId);
     if (!p || p.status !== 'aktif') return gagal('Pinjaman tidak aktif.');
     const g = dasarTrx(data, f, hariIni) || cekAnggota(data, p.anggotaId).galat; if (g) return gagal(g);
     const denda = f.denda || 0;
     if (!Number.isInteger(denda) || denda < 0) return gagal('Denda tidak valid.');
-    const r = tagihan(data, p.id, f.tgl);
+    if (f.tgl < p.tglCair) return gagal('Tanggal angsuran tidak boleh sebelum tanggal pencairan (' + p.tglCair + ').');
+    const bayar = U.totalBayar(p.id, data.trx);
+    const sisaPokok = p.pokok - bayar.pokok, sisaJasa = p.jadwal.reduce((s, x) => s + x.jasa, 0) - bayar.jasa;
     let pokok, jasa;
     if (f.lunas) {
       if (!Number.isInteger(f.jasaLunas) || f.jasaLunas < 0) return gagal('Jasa pelunasan harus diisi (0 atau lebih).');
-      pokok = r.sisaPokok; jasa = f.jasaLunas;
+      pokok = sisaPokok; jasa = f.jasaLunas;
       if (pokok <= 0) return gagal('Pinjaman sudah lunas.');
+    } else if (data.param.bagiAngsuran === 'isian' || p.saldoAwal) {
+      pokok = f.pokok || 0; jasa = f.jasa || 0;
+      if (![pokok, jasa].every((x) => Number.isInteger(x) && x >= 0) || pokok + jasa + denda <= 0) return gagal('Isi angsuran pokok atau jasa dengan bilangan bulat.');
+      if (pokok > sisaPokok) return gagal('Pokok melebihi sisa pokok (' + sisaPokok + ').');
+      if (!p.saldoAwal && jasa > sisaJasa) return gagal('Jasa melebihi sisa jasa menurut jadwal (' + sisaJasa + ').');
     } else {
       if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
-      const a = U.alokasi(p.jadwal, r.bayar, f.jumlah, denda);
+      const a = U.alokasi(p.jadwal, bayar, f.jumlah, denda);
       if (a.lebih > 0) return gagal('Pembayaran melebihi total tagihan sebesar ' + a.lebih + '. Gunakan pelunasan dipercepat bila ingin melunasi.');
       pokok = a.pokok; jasa = a.jasa;
       if (a.denda !== denda) return gagal('Jumlah kurang dari denda yang diisi.');
     }
     const t = dorong(data, { jenis: 'angsur', tgl: f.tgl, anggotaId: p.anggotaId, pinjamanId: p.id, pokok, jasa, denda, cara: f.cara, kasir: f.kasir, lunas: !!f.lunas });
-    if (tagihan(data, p.id, f.tgl).lunas) p.status = 'lunas';
+    if (p.pokok - U.totalBayar(p.id, data.trx).pokok <= 0) p.status = 'lunas';
     return { ok: true, trx: t };
   }
   function adm(data, f, hariIni) {
@@ -205,10 +231,11 @@
     const asal = data.trx.find((t) => t.id === f.trxId);
     if (!asal || asal.pembalik) return gagal('Transaksi asal tidak ditemukan atau sudah berupa pembalik.');
     if (data.trx.some((t) => t.pembalikDari === asal.id)) return gagal('Transaksi ini sudah dibalik.');
+    if (asal.jenis === 'awal') return gagal('Saldo awal hasil impor tidak dibalik satu per satu. Gunakan pembatalan impor di menu Impor.');
     if (!String(f.alasan || '').trim()) return gagal('Alasan pembalikan wajib diisi.');
     const g = cekUmum(data, f, hariIni); if (g) return gagal(g);
     if (f.tgl < asal.tgl) return gagal('Tanggal pembalik tidak boleh sebelum transaksi asal.');
-    if (asal.jenis === 'simpan' && asal.sub === 'sukarela' && U.saldoSimpanan(efektif(data), asal.anggotaId, 'sukarela') < asal.jumlah) return gagal('Pembalikan membuat saldo sukarela negatif.');
+    if (asal.jenis === 'simpan' && NAMA_SUB[asal.sub] && U.saldoSimpanan(efektif(data), asal.anggotaId, asal.sub) < asal.jumlah) return gagal('Pembalikan membuat saldo ' + NAMA_SUB[asal.sub] + ' negatif.');
     if (asal.jenis === 'cair') {
       if (data.trx.some((t) => t.pinjamanId === asal.pinjamanId && t.jenis === 'angsur' && !t.pembalik && !data.trx.some((b) => b.pembalikDari === t.id))) return gagal('Pencairan tidak bisa dibalik selama masih ada angsuran yang belum dibalik.');
     }
@@ -224,6 +251,51 @@
   }
 
   /**
+   * Satu slip = satu nomor bukti untuk beberapa pos. Semua pos tersimpan, atau tidak satu pun.
+   * f: {jenis:'setoran'|'penarikan', anggotaId, tgl, kasir, cara,
+   *     pos:{pokok, wajib, sukarela, simapan, adm}, angsuran?:{pinjamanId, jumlah, pokok, jasa, denda, lunas, jasaLunas}}
+   */
+  function simpanSlip(data, f, hariIni) {
+    if (!['setoran', 'penarikan'].includes(f.jenis)) return gagal('Jenis slip tidak dikenal.');
+    const setoran = f.jenis === 'setoran', pos = f.pos || {};
+    const boleh = setoran ? ['pokok', 'wajib', 'sukarela', 'simapan', 'adm'] : ['sukarela', 'simapan'];
+    for (const [k, v] of Object.entries(pos)) {
+      if (!v) { if (Number.isNaN(v)) return gagal('Jumlah tidak valid.'); continue; }
+      if (!boleh.includes(k)) return gagal('Pos ' + k + ' tidak berlaku pada slip ' + f.jenis + '.');
+      if (!bilangan(v)) return gagal('Setiap jumlah harus bilangan bulat lebih dari 0.');
+    }
+    const g = setoran && f.angsuran;
+    if (!g && !boleh.some((k) => pos[k])) return gagal('Isi minimal satu pos pada slip.');
+    return sekaligus(data, (d) => {
+      const umum = { anggotaId: f.anggotaId, tgl: f.tgl, kasir: f.kasir, cara: f.cara };
+      const hasil = [];
+      if (g) {
+        const p = d.pinjaman.find((x) => x.id === g.pinjamanId);
+        if (!p || p.anggotaId !== f.anggotaId) return gagal('Pinjaman itu bukan milik anggota ini.');
+        const r = angsur(d, Object.assign({}, g, umum), hariIni); if (!r.ok) return r; hasil.push(r.trx);
+      }
+      for (const k of boleh) {
+        if (!pos[k]) continue;
+        const r = k === 'adm' ? adm(d, Object.assign({ jumlah: pos[k] }, umum), hariIni) : (setoran ? setor : tarik)(d, Object.assign({ sub: k, jumlah: pos[k] }, umum), hariIni);
+        if (!r.ok) return r;
+        hasil.push(r.trx);
+      }
+      const slipId = uuid(), no = noBukti(d, f.jenis, f.tgl);
+      hasil.forEach((t) => { t.slipId = slipId; t.noBukti = no; });
+      return { ok: true, slipId, noBukti: no, trx: hasil };
+    });
+  }
+  /** Membalik semua pos satu slip yang belum dibalik. f: {slipId, tgl, kasir, alasan} */
+  function balikSlip(data, f, hariIni) {
+    const sisa = data.trx.filter((t) => t.slipId === f.slipId && !t.pembalik && !data.trx.some((b) => b.pembalikDari === t.id));
+    if (!sisa.length) return gagal('Slip tidak ditemukan atau sudah dibalik.');
+    return sekaligus(data, (d) => {
+      for (const t of sisa) { const r = balik(d, { trxId: t.id, tgl: f.tgl, kasir: f.kasir, alasan: f.alasan }, hariIni); if (!r.ok) return r; }
+      return { ok: true };
+    });
+  }
+
+  /**
    * Peringatan sebelum template T dimuat. Tidak mengubah data dan tidak melarang: pemakai yang memutuskan.
    * @returns {string[]}
    */
@@ -232,14 +304,14 @@
     if (hariIni && posisi >= hariIni) pesan.push('Posisi saldo template ' + posisi + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
     // Terekspor = ada berkas data yang rentangnya memuat tanggal transaksi dan dibuat sesudah transaksi dicatat
     const terekspor = (t) => data.batch.some((b) => b.dari <= t.tgl && t.tgl <= b.sampai && (!t.ts || t.ts <= b.dibuat));
-    const belum = efektif(data).filter((t) => t.tgl <= posisi && !terekspor(t));
+    const belum = efektif(data).filter((t) => t.jenis !== 'awal' && t.tgl <= posisi && !terekspor(t));
     if (belum.length) pesan.push(belum.length + ' transaksi bertanggal sampai ' + posisi + ' belum ada di berkas data mana pun (tanggal ' + [...new Set(belum.map((t) => t.tgl))].sort().join(', ') + '). Template menganggapnya sudah masuk akuntansiApp. Sebaiknya ekspor dan impor dulu, lalu minta template baru.');
     return pesan;
   }
 
   /** Daftar hari yang punya transaksi tetapi belum ditutup, dalam rentang. */
   function hariBelumTutup(data, dari, sampai) {
-    return [...new Set(data.trx.filter((t) => !t.dibatalkan && t.tgl >= dari && t.tgl <= sampai).map((t) => t.tgl))].filter((d) => !data.tutup[d]).sort();
+    return [...new Set(data.trx.filter((t) => !t.dibatalkan && t.jenis !== 'awal' && t.tgl >= dari && t.tgl <= sampai).map((t) => t.tgl))].filter((d) => !data.tutup[d]).sort();
   }
 
   /** Periksa dan buat berkas data USP untuk akuntansiApp. */
@@ -251,7 +323,9 @@
     if (f.dari.slice(0, 7) !== awal || f.sampai.slice(0, 7) !== awal) return gagal('Rentang harus berada dalam bulan template (' + awal + ').');
     const buka = hariBelumTutup(data, f.dari, f.sampai);
     if (buka.length) return gagal('Kas belum ditutup pada: ' + buka.join(', '));
-    const o = await U.bangunDataUsp({ template: T, trx: data.trx, dari: f.dari, sampai: f.sampai, idBatch: f.idBatch || uuid(), dibuat: f.dibuat || new Date().toISOString(), crkPersen: data.param.crkPersen });
+    if (!T.pemetaan.simapan && efektif(data).some((t) => t.sub === 'simapan' && t.tgl >= f.dari && t.tgl <= f.sampai)) return gagal('Ada transaksi SIMAPAN, tetapi template belum memetakan rekeningnya (pemetaan.simapan). Minta template yang memuat akun SIMAPAN.');
+    let o;
+    try { o = await U.bangunDataUsp({ template: T, trx: data.trx, dari: f.dari, sampai: f.sampai, idBatch: f.idBatch || uuid(), dibuat: f.dibuat || new Date().toISOString(), crkPersen: data.param.crkPersen }); } catch (e) { return gagal(e.message); }
     if (o.kontrol.totalDebit !== o.kontrol.totalKredit) return gagal('Total debit dan kredit tidak sama.');
     if (!o.jurnal.length) return gagal('Tidak ada transaksi pada rentang itu.');
     data.batch.push({ idBatch: o.idBatch, idTemplat: T.idTemplat, dari: f.dari, sampai: f.sampai, dibuat: o.dibuat, checksum: o.kontrol.checksum });
@@ -259,5 +333,5 @@
     return { ok: true, data: o };
   }
 
-  return { dataBaru, tambahAnggota, ubahStatus, setor, tarik, ajukan, putuskan, cairkan, tagihan, angsur, adm, setorBank, tutupKas, balik, kasTunaiSampai, periksaTemplat, hariBelumTutup, ekspor };
+  return { dataBaru, simpanSlip, balikSlip, tambahAnggota, ubahStatus, setor, tarik, ajukan, putuskan, cairkan, tagihan, angsur, adm, setorBank, tutupKas, balik, kasTunaiSampai, periksaTemplat, hariBelumTutup, ekspor };
 });

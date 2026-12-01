@@ -17,9 +17,9 @@ with sync_playwright() as p:
     import datetime
     hi = datetime.date.today()
     T = {'app':'kdmp-usp-template','versi':1,'idTemplat':'T-UJI','unit':'USP','koperasi':'Uji','periode':{'tahun':hi.year,'bulan':hi.month},'dasarJasa':'KAS','posisiSaldo':'x',
-      'coa':[['1.1.1.01','Kas Tunai','Debit'],['1.1.1.02','Kas di Bank BRI','Debit'],['1.1.2.06','Kredit Anggota','Debit'],['1.1.3.05','Dana CRK','Kredit'],['2.1.1.03','Utang Simpanan Sukarela','Kredit'],['3.1.1.01','Simpanan Pokok','Kredit'],['3.1.2.01','Simpanan Wajib','Kredit'],['4.1.3.02','Pendapatan Jasa Pinjaman','Kredit'],['4.1.3.05','Pendapatan Administrasi','Kredit'],['9.1.3.01','Pendapatan Denda','Kredit']],
-      'komponenArusKas':[],'saldoReferensi':{'1.1.1.01':20000000,'1.1.1.02':0,'1.1.2.06':0,'1.1.3.05':0,'2.1.1.03':0,'3.1.1.01':0,'3.1.2.01':0},
-      'pemetaan':{'kasTunai':'1.1.1.01','bank':'1.1.1.02','kredit':'1.1.2.06','crk':'1.1.3.05','simpananPokok':'3.1.1.01','simpananWajib':'3.1.2.01','simpananSukarela':'2.1.1.03','jasaPinjaman':'4.1.3.02','provisi':'4.1.3.05','denda':'9.1.3.01'}}
+      'coa':[['1.1.1.01','Kas Tunai','Debit'],['1.1.1.02','Kas di Bank BRI','Debit'],['1.1.2.06','Kredit Anggota','Debit'],['1.1.3.05','Dana CRK','Kredit'],['2.1.1.03','Utang Simpanan Sukarela','Kredit'],['3.1.1.01','Simpanan Pokok','Kredit'],['3.1.2.01','Simpanan Wajib','Kredit'],['2.1.1.05','Simapan','Kredit'],['4.1.3.02','Pendapatan Jasa Pinjaman','Kredit'],['4.1.3.05','Pendapatan Administrasi','Kredit'],['9.1.3.01','Pendapatan Denda','Kredit']],
+      'komponenArusKas':[],'saldoReferensi':{'1.1.1.01':20000000,'1.1.1.02':0,'1.1.2.06':0,'1.1.3.05':0,'2.1.1.03':0,'3.1.1.01':0,'3.1.2.01':0,'2.1.1.05':0},
+      'pemetaan':{'kasTunai':'1.1.1.01','bank':'1.1.1.02','kredit':'1.1.2.06','crk':'1.1.3.05','simpananPokok':'3.1.1.01','simpananWajib':'3.1.2.01','simpananSukarela':'2.1.1.03','jasaPinjaman':'4.1.3.02','provisi':'4.1.3.05','denda':'9.1.3.01','simapan':'2.1.1.05'}}
     open('/tmp/tpl-uji.json','w').write(json.dumps(T))
     tab('Ekspor'); pg.set_input_files('input[type=file]', '/tmp/tpl-uji.json'); pg.wait_for_selector('text=T-UJI')
     # anggota
@@ -27,18 +27,16 @@ with sync_playwright() as p:
     pg.wait_for_selector('text=KMP-0123')
     # loket: setoran
     tab('Loket'); pg.fill('#cari', 'siti'); pg.click('[data-a=pilih]')
-    pg.wait_for_selector('text=Setoran simpanan')
-    f = pg.locator('[data-f]', has_text='Setoran simpanan').first
-    f.locator('input[name=kasir]').fill('Rina'); f.locator('input[name=jumlah]').fill('500000'); f.locator('select[name=sub]').select_option('sukarela'); f.locator('[data-a=setor]').click()
-    pg.wait_for_selector('text=Rp 500.000')
-    # tarik melebihi saldo harus ditolak
-    t = pg.locator('[data-f]', has_text='Penarikan simpanan').first
-    t.locator('input[name=kasir]').fill('Rina'); t.locator('input[name=jumlah]').fill('900000'); t.locator('[data-a=tarik]').click()
+    f = pg.locator('[data-slip=setoran]')
+    f.locator('input[name=kasir]').fill('Rina'); f.locator('input[name=sukarela]').fill('500000'); f.locator('input[name=simapan]').fill('200000'); f.locator('[data-a=slipSetoran]').click()
+    pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]')
+    t = pg.locator('[data-slip=penarikan]')
+    t.locator('input[name=kasir]').fill('Rina'); t.locator('input[name=sukarela]').fill('900000'); t.locator('[data-a=slipPenarikan]').click()
     pg.wait_for_selector('#pesan:has-text("melebihi saldo")')
     # pinjaman: ajukan, setujui, cairkan
     tab('Pinjaman'); a = pg.locator('[data-f]').first
     a.locator('input[name=pokok]').fill('5000000'); pg.wait_for_selector('#sim table'); a.locator('input[name=pengaju]').fill('Budi'); a.locator('[data-a=ajukan]').click()
-    pg.wait_for_selector('text=Diajukan'); pg.click('[data-a=setuju]'); pg.wait_for_selector('text=Disetujui'); pg.click('[data-a=cairkan]'); pg.wait_for_selector('td:has-text("Aktif")')
+    pg.wait_for_selector('text=Diajukan'); pg.click('[data-a=setuju]'); pg.wait_for_selector('text=Disetujui'); pg.click('[data-a=cairkan]'); pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]'); pg.wait_for_selector('td:has-text("Aktif")')
     # kas harian: tutup
     tab('Kas Harian')
     sist = pg.locator('p b').first.inner_text()
