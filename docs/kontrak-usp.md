@@ -55,8 +55,8 @@ Satu No Bukti = satu jurnal seimbang: `USP-yyyymmdd-<JENIS>` (akhiran `-nnn` bil
 
 | Kode | Arti | Debit | Kredit | `kom` pada baris kas |
 | --- | --- | --- | --- | --- |
-| `SIMPAN` | Setoran simpanan | Kas/bank | Simpanan pokok/wajib/sukarela per jenis | Masuk: Simpanan Anggota |
-| `TARIK` | Penarikan simpanan | Simpanan sukarela | Kas/bank | Keluar: Simpanan Anggota |
+| `SIMPAN` | Setoran simpanan | Kas/bank | Simpanan pokok/wajib/sukarela/Simapan per jenis | Masuk: Simpanan Anggota |
+| `TARIK` | Penarikan simpanan | Simpanan sukarela, Simapan | Kas/bank | Keluar: Simpanan Anggota |
 | `CAIR` | Pencairan pinjaman | Kredit Anggota (jumlah bruto) | Kas/bank (neto setelah provisi dan CRK); Pendapatan Administrasi; Dana CRK (1% pokok) | Keluar: Penerimaan Kas dari Pelayanan kepada Anggota (mengurangi) |
 | `ANGSUR` | Angsuran pokok, jasa, denda | Kas/bank | Kredit Anggota (pokok); Pendapatan Jasa Pinjaman; Pendapatan Denda | Masuk: Penerimaan Kas dari Pelayanan kepada Anggota (pokok+jasa); Penerimaan Pendapatan Lain-lain (denda) |
 | `ADMIN` | Biaya administrasi dari anggota | Kas/bank | Pendapatan Administrasi | Masuk: Penerimaan Pendapatan Lain-lain |
@@ -89,6 +89,10 @@ USP menolak ekspor bila: ada kasir pada rentang itu belum tutup kas; ada No Bukt
 ## Perubahan di akuntansiApp (sudah dikerjakan)
 
 `core/usp-kontrak.js` (bangunTemplat, validasiData, rencanaImpor, hitungChecksum), `app/impor-usp.js`, tombol Ekspor template USP dan Impor data USP di tab Data hanya untuk unit USP (`config/laporan-usp.js`), penanda baris `USP-` di tab Jurnal, `data.imporUsp` dan `data.templatUsp` ikut tersimpan terenkripsi dan masuk backup, modul didaftarkan di `src/kerangka.html`.
+
+## Saldo awal dari Excel (ASUMSI, perlu putusan pengurus)
+
+Tab Impor di USP memuat kartu anggota. Saldo awal tidak masuk jurnal dan tidak memengaruhi kas. ASUMSI: jadwal pinjaman saldo awal hanya sisa pokok yang dibagi rata sampai jatuh tempo; jasanya diketik kasir; rupiah pecahan bawaannya dibulatkan ke terdekat; anggota baru berstatus aktif. Selama belum ada transaksi atas anggota hasil impor, impor boleh dibatalkan; pembatalan menghapus saldo awal (pengecualian dari aturan tanpa penghapusan) dan tercatat di log audit. Ekspor belum memeriksa kecocokan jumlah saldo anggota dengan saldo template.
 
 ## Keputusan terbuka (ASUMSI)
 

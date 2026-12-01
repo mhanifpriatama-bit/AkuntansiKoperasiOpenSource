@@ -5,6 +5,7 @@ Data di IndexedDB terenkripsi (AES-GCM, kunci dari kata sandi). Kontrak: Spesifi
 
 - `src/inti.js` perhitungan (jadwal, alokasi, tunggakan, ekspor jurnal); `src/layanan.js` aturan transaksi; `src/simpan.js`, `src/app.js` penyimpanan dan tampilan
 - `python3 build.py` (atau `node build.js`, hasilnya identik) -> `dist/kdmp-usp.html`
-- Uji: `node alat/uji-inti.js`, `node alat/uji-layanan.js`; `python3 alat/asap.py` (Chrome) lalu `node alat/uji-silang.js`
+- `src/impor.js` impor saldo awal dari Excel (kartu anggota) dan register simpanan berjangka, lewat tab Impor
+- Uji: `node alat/uji-inti.js`, `node alat/uji-layanan.js`, `node alat/uji-impor.js`; `python3 alat/asap.py` (Chrome) lalu `node alat/uji-silang.js`
 
-Belum ada di v1: peran dengan kata sandi terpisah, banyak kasir (paket kerja/kasir), Simapan, penyisihan piutang (CKP), SHU.
+Belum ada di v1: peran dengan kata sandi terpisah, banyak kasir (paket kerja/kasir), bagi hasil SIMAPAN, transaksi simpanan berjangka, penyisihan piutang (CKP), SHU.

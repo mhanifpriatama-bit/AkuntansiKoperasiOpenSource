@@ -126,5 +126,23 @@ const H = '2027-01-31';
   ok(L.setor(h, { tgl: '2027-01-20', anggotaId: ah.id, sub: 'wajib', jumlah: 2000, kasir: 'Rina' }, H));
   h.trx[h.trx.length - 1].ts = '9999-01-01T00:00:00.000Z';
   as.ok(L.periksaTemplat(h, TFeb, '2027-02-01')[0].includes('2027-01-20'));
+
+  // Slip multi pos, SIMAPAN, dan angsuran bertanggal mundur
+  const s = L.dataBaru();
+  const as1 = ok(L.tambahAnggota(s, { no: 'S1', nama: 'Anggota Slip' })).anggota;
+  const dasar = { anggotaId: as1.id, tgl: '2027-01-10', kasir: 'Rina', cara: 'tunai' };
+  const slip = ok(L.simpanSlip(s, Object.assign({ jenis: 'setoran', pos: { wajib: 10000, simapan: 200000 } }, dasar), H));
+  as.strictEqual(slip.noBukti, 'SS-202701-0001'); as.strictEqual(s.trx.length, 2);
+  tolak(L.simpanSlip(s, Object.assign({ jenis: 'penarikan', pos: { simapan: 200001 } }, dasar), H), 'melebihi saldo');
+  tolak(L.simpanSlip(s, Object.assign({ jenis: 'penarikan', pos: { wajib: 1000 } }, dasar), H), 'tidak berlaku');
+  as.strictEqual(s.trx.length, 2, 'slip yang ditolak tidak menyimpan apa pun');
+  ok(L.balikSlip(s, { slipId: slip.slipId, tgl: '2027-01-10', kasir: 'Rina', alasan: 'salah' }, H));
+  tolak(L.balikSlip(s, { slipId: slip.slipId, tgl: '2027-01-10', kasir: 'Rina', alasan: 'salah' }, H), 'sudah dibalik');
+  const ps = ok(L.ajukan(s, { anggotaId: as1.id, pokok: 1000000, tenor: 2, metode: 'flat', suku: 0.015, tgl: '2027-01-02', pengaju: 'Budi' })).pinjaman;
+  ok(L.putuskan(s, ps.id, 'Hartono', true));
+  ok(L.cairkan(s, { pinjamanId: ps.id, tgl: '2027-01-02', kasir: 'Rina' }, H));
+  ok(L.angsur(s, { pinjamanId: ps.id, tgl: '2027-01-25', jumlah: 515000, kasir: 'Rina' }, H));
+  tolak(L.angsur(s, { pinjamanId: ps.id, tgl: '2027-01-05', jumlah: 1030000, kasir: 'Rina' }, H), 'melebihi');
+  tolak(L.angsur(s, { pinjamanId: ps.id, tgl: '2027-01-01', jumlah: 1000, kasir: 'Rina' }, H), 'pencairan');
   console.log('uji layanan USP lolos');
 })().catch((e) => { console.error('GAGAL', e.stack.split('\n').slice(0, 3).join('\n')); process.exit(1); });

@@ -232,7 +232,7 @@ Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim 
 ### Batasan lain
 
 - Belum ada impor Excel/CSV; saldo awal diketik manual.
-- USP belum memuat saldo lama per anggota, Simapan, penyisihan piutang, dan SHU.
+- Saldo lama per anggota dimuat lewat tab Impor. USP belum memuat bagi hasil SIMAPAN, transaksi simpanan berjangka, penyisihan piutang, dan SHU.
 
 ## 8. Daftar periksa uji coba lapangan
 

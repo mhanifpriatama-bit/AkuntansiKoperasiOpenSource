@@ -79,24 +79,29 @@
     return 0;
   }
 
+  /** Pokok dan jasa yang sudah dibayar (pembalik mengurangi). Tanpa `sampai`: seluruh pembayaran, apa pun tanggalnya. */
+  function totalBayar(pinjamanId, trx, sampai) {
+    return efektif(trx).filter((t) => t.pinjamanId === pinjamanId && t.jenis === 'angsur' && (!sampai || t.tgl <= sampai))
+      .reduce((s, t) => ({ pokok: s.pokok + tanda(t) * t.pokok, jasa: s.jasa + tanda(t) * t.jasa }), { pokok: 0, jasa: 0 });
+  }
+
   function ringkasPinjaman(pinj, trx, tgl, dendaParam) {
     const jd = pinj.jadwal;
-    const mine = efektif(trx).filter((t) => t.pinjamanId === pinj.id && t.jenis === 'angsur' && t.tgl <= tgl);
-    const bayar = mine.reduce((s, t) => ({ pokok: s.pokok + tanda(t) * t.pokok, jasa: s.jasa + tanda(t) * t.jasa }), { pokok: 0, jasa: 0 });
+    const bayar = totalBayar(pinj.id, trx, tgl);
     const sisa = sisaPerAngsuran(jd, bayar.jasa, bayar.pokok);
     const jatuh = sisa.filter((a) => a.jatuhTempo <= tgl && (a.jasaSisa > 0 || a.pokokSisa > 0));
     const tunggakan = jatuh.reduce((s, a) => s + a.jasaSisa + a.pokokSisa, 0);
     const umur = jatuh.length ? selisihHari(jatuh[0].jatuhTempo, tgl) : 0;
     return {
-      sisaPokok: pinj.pokok - bayar.pokok, sisaJasa: jd.reduce((s, a) => s + a.jasa, 0) - bayar.jasa,
+      sisaPokok: pinj.pokok - bayar.pokok, sisaJasa: pinj.saldoAwal ? 0 : jd.reduce((s, a) => s + a.jasa, 0) - bayar.jasa,
       tunggakan, umur, angsuranTunggak: jatuh.length, bayar,
       lunas: pinj.pokok - bayar.pokok <= 0, dendaDisarankan: hitungDenda(tunggakan, umur, dendaParam)
     };
   }
 
   function saldoSimpanan(trx, anggotaId, sub) {
-    return efektif(trx).filter((t) => t.anggotaId === anggotaId && t.sub === sub && (t.jenis === 'simpan' || t.jenis === 'tarik'))
-      .reduce((s, t) => s + tanda(t) * (t.jenis === 'simpan' ? t.jumlah : -t.jumlah), 0);
+    return efektif(trx).filter((t) => t.anggotaId === anggotaId && t.sub === sub && (t.jenis === 'awal' || t.jenis === 'simpan' || t.jenis === 'tarik'))
+      .reduce((s, t) => s + tanda(t) * (t.jenis === 'tarik' ? -t.jumlah : t.jumlah), 0);
   }
 
   // ---------- Ekspor jurnal ke akuntansiApp ----------
@@ -142,13 +147,15 @@
         if (J === 'SIMPAN') {
           baris(P.kasTunai, perCara((t) => t.jumlah, 'tunai'), 'Setoran simpanan tunai', KOM.SIM);
           baris(P.bank, perCara((t) => t.jumlah, 'bank'), 'Setoran simpanan transfer', KOM.SIM);
-          for (const [sub, peran] of [['pokok', 'simpananPokok'], ['wajib', 'simpananWajib'], ['sukarela', 'simpananSukarela']]) {
+          for (const [sub, peran] of [['pokok', 'simpananPokok'], ['wajib', 'simpananWajib'], ['sukarela', 'simpananSukarela'], ['simapan', 'simapan']]) {
             baris(P[peran], -jml((t) => t.jumlah, (t) => t.sub === sub), 'Setoran simpanan ' + sub);
           }
         } else if (J === 'TARIK') {
-          baris(P.simpananSukarela, jml((t) => t.jumlah), 'Penarikan simpanan sukarela');
-          baris(P.kasTunai, -perCara((t) => t.jumlah, 'tunai'), 'Penarikan simpanan sukarela', KOM.SIM);
-          baris(P.bank, -perCara((t) => t.jumlah, 'bank'), 'Penarikan simpanan sukarela', KOM.SIM);
+          const ket = grup.some((t) => t.sub === 'simapan') ? 'Penarikan simpanan' : 'Penarikan simpanan sukarela';
+          baris(P.simpananSukarela, jml((t) => t.jumlah, (t) => t.sub === 'sukarela'), 'Penarikan simpanan sukarela');
+          baris(P.simapan, jml((t) => t.jumlah, (t) => t.sub === 'simapan'), 'Penarikan SIMAPAN');
+          baris(P.kasTunai, -perCara((t) => t.jumlah, 'tunai'), ket, KOM.SIM);
+          baris(P.bank, -perCara((t) => t.jumlah, 'bank'), ket, KOM.SIM);
         } else if (J === 'CAIR') {
           const neto = (t) => t.pokok - (t.provisi || 0) - (t.crk || 0);
           baris(P.kredit, jml((t) => t.pokok), 'Pencairan pinjaman');
@@ -191,5 +198,5 @@
     };
   }
 
-  return { KOM, tambahBulan, selisihHari, jadwal, alokasi, hitungDenda, ringkasPinjaman, saldoSimpanan, bangunDataUsp, checksum, sisaPerAngsuran };
+  return { KOM, tambahBulan, selisihHari, jadwal, alokasi, hitungDenda, totalBayar, ringkasPinjaman, saldoSimpanan, bangunDataUsp, checksum, sisaPerAngsuran };
 });

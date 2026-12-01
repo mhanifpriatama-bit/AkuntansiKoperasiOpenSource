@@ -8,6 +8,7 @@ Baca `/CLAUDE.md` (akar) dan `/docs/rancangan-usp.md`, `/docs/kontrak-usp.md` le
 | --- | --- | --- |
 | `inti.js` | Hitungan murni: `jadwal`, `alokasi`, `ringkasPinjaman`, `hitungDenda`, `saldoSimpanan`, `bangunDataUsp` (jurnal, kontrol, checksum), `checksum`, konstanta `KOM` | Tidak |
 | `layanan.js` | Aturan transaksi di atas data: `tambahAnggota`, `setor`, `tarik`, `ajukan`, `putuskan`, `cairkan`, `angsur`, `adm`, `setorBank`, `tutupKas`, `balik`, `ekspor`, dst. Parameter: provisiPersen, crkPersen, sukuBawaan, denda | Tidak |
+| `impor.js` | Pembaca .xlsx dan impor saldo awal: `uraiKartu`, `rencanaKartu`, `terapkanKartu`, `batalkanKartu`, `terapkanBerjangka`. Jadwal pinjaman saldo awal hanya perkiraan sisa pokok | Tidak |
 | `simpan.js` | IndexedDB + enkripsi AES-GCM | Ya |
 | `app.js`, `app.html` | Tampilan dan alur layar | Ya |
 
@@ -17,7 +18,7 @@ Urutan kerja: ubah `inti.js`/`layanan.js` + uji dulu, baru tampilan.
 
 ```bash
 python3 build.py            # atau: node build.js (hasil identik) -> dist/kdmp-usp.html
-node alat/uji-inti.js && node alat/uji-layanan.js     # wajib lolos
+node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-impor.js     # wajib lolos
 python3 alat/asap.py && node alat/uji-silang.js       # uji browser + validasi silang (Chrome, playwright)
 ```
 
