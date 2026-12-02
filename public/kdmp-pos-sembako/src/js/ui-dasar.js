@@ -96,11 +96,60 @@
   };
   const ikon = (g) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[g]}</svg>`;
 
+  // ---------- Panel lipat: tiap kartu formulir bisa dikecilkan menjadi baris judulnya (nota dan faktur dikecualikan)
+  const KUNCI_LIPAT = 'kdmp_pos_lipat';
+  let lipat = {};
+  try { lipat = JSON.parse(localStorage.getItem(KUNCI_LIPAT)) || {}; } catch (e) { /* pilihan hanya diingat selama halaman terbuka */ }
+  const ingat = () => { try { localStorage.setItem(KUNCI_LIPAT, JSON.stringify(lipat)); } catch (e) { /* opsional */ } };
+  const ringkasan = (judul) => {
+    if (!S.tpl && judul !== 'Riwayat transaksi' && !/^(Barang|Pelanggan|Pemasok)$/.test(judul)) return '';
+    const jml = (o) => U.rp(Object.values(o).reduce((s, v) => s + v, 0));
+    if (judul === 'Piutang pelanggan') return jml(U.hasil().piutang);
+    if (judul === 'Utang pemasok') return jml(U.hasil().utang);
+    if (judul === 'Kas & Setoran') { const s = U.hasil().saldoPada(), p = S.tpl.pemetaan; return 'Tunai ' + U.rp(s[p.kasTunai] || 0) + ' · Bank ' + U.rp(s[p.bank] || 0); }
+    if (judul === 'Riwayat transaksi') return S.tx.length + ' transaksi';
+    const daftar = { Barang: S.barang, Pelanggan: S.pelanggan, Pemasok: S.pemasok }[judul];
+    return daftar ? daftar.length + ' data' : '';
+  };
+  const buka = (kartu, terbuka) => {
+    kartu.classList.toggle('tutup', !terbuka);
+    const t = kartu.querySelector('.judulpanel');
+    t.setAttribute('aria-expanded', String(terbuka));
+    t.querySelector('.tanda').textContent = terbuka ? '–' : '+';
+  };
+  const pasangLipat = () => {
+    if (tab === 'Kasir' || tab === 'Pembelian') return;
+    const isi = document.getElementById('isi');
+    const kartu = [...isi.querySelectorAll('.card')];
+    kartu.forEach((c, i) => {
+      const bagian = c.closest('section') || isi;
+      const h3 = c.querySelector('h3'), h2 = bagian.querySelector('h2');
+      const sendiri = bagian.querySelectorAll('.card').length === 1;
+      const asal = (sendiri && h2) || h3 || h2;
+      const judul = asal ? asal.textContent.replace(/^\d+\.\s*/, '') : 'Formulir';
+      if (asal && (asal === h3 || sendiri)) asal.hidden = true;
+      const kunci = tab + '|' + judul;
+      const badan = document.createElement('div');
+      badan.className = 'badan';
+      badan.append(...c.childNodes);
+      const kepala = document.createElement('button');
+      kepala.type = 'button'; kepala.className = 'judulpanel'; kepala.dataset.a = 'panel'; kepala.dataset.kunci = kunci;
+      kepala.innerHTML = `<b>${U.esc(judul)}</b><span class=c>${U.esc(ringkasan(judul))}</span><span class=tanda aria-hidden=true></span>`;
+      c.classList.add('lipat');
+      c.append(kepala, badan);
+      buka(c, kunci in lipat ? lipat[kunci] : i === 0);
+    });
+    if (kartu.length > 1) isi.insertAdjacentHTML('afterbegin', '<div class=bar><button class=x data-a="panel.semua" data-v="1">Buka semua</button><button class=x data-a="panel.semua" data-v="">Tutup semua</button></div>');
+  };
+  A.panel = (el) => { const c = el.parentElement, t = c.classList.contains('tutup'); buka(c, t); lipat[el.dataset.kunci] = t; ingat(); };
+  A['panel.semua'] = (el) => document.querySelectorAll('#isi .card.lipat').forEach((c) => { const t = !!el.dataset.v; buka(c, t); lipat[c.querySelector('.judulpanel').dataset.kunci] = t; ingat(); });
+
   function render() {
     document.getElementById('menubar').innerHTML = GRUP.map((g) => `<button class="grup${grupDari(tab) === g ? ' on' : ''}" data-a="tab" data-t="${U.esc(g.utama)}" data-nama="${U.esc(g.nama)}" aria-label="${U.esc(g.nama)}">${ikon(g.nama)}</button>`).join('');
     const info = S.tpl ? `${U.esc(S.tpl.unit)} · periode ${S.tpl.periode.tahun}-${String(S.tpl.periode.bulan).padStart(2, '0')}` : 'Belum ada template';
     document.getElementById('info').textContent = info;
     document.getElementById('isi').innerHTML = isiHalaman();
+    pasangLipat();
     if (U.fokus) { const e = document.getElementById(U.fokus); U.fokus = null; if (e) e.focus(); }
   }
   U.render = render;
@@ -109,7 +158,11 @@
     tab = g.gabung ? g.utama : t;
     render(); window.scrollTo(0, 0);
     const bagian = g.gabung && t !== g.utama && document.getElementById(idBagian(t));
-    if (bagian) bagian.scrollIntoView();
+    if (bagian) {
+      const c = bagian.querySelector('.card.lipat.tutup');
+      if (c) buka(c, true);
+      bagian.scrollIntoView();
+    }
   };
   U.pos = () => tab;
 

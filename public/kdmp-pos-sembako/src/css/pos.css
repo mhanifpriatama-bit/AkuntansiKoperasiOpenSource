@@ -47,3 +47,6 @@ header{position:relative}
 .kaki{margin-top:16px}
 .pilihcara{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:4px;border-radius:8px}.pilihcara:focus{outline:2px solid var(--g)}.pilihcara button.on{background:var(--m);color:#fff}
 .nota table input{max-width:100%}.nota #bscan{width:100%}
+.card.lipat{padding:0}.lipat .badan{padding:0 12px 12px;overflow-x:auto}.lipat.tutup .badan{display:none}
+.judulpanel{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:10px 12px;text-align:left;cursor:pointer;color:#1c1f26}
+.judulpanel .tanda{margin-left:auto;font-size:18px;font-weight:600}

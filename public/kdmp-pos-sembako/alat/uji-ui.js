@@ -57,6 +57,15 @@ const K = globalThis.KDMP;
     await ok(ikon('Kasir')); as.strictEqual(await js(`POS.u.pos()`), 'Kasir'); as.strictEqual(await kaki(), 'Retur Penjualan');
     await ok(ikon('Keuangan')); as.strictEqual(await js(`document.querySelectorAll('#isi section').length`), 2, 'tanpa template: satu peringatan + riwayat');
     await ok(ikon('Pengaturan')); as.strictEqual(await judul(), 'Data Master,Sinkron & Backup');
+    // Panel lipat: kartu pertama terbuka, sisanya tertutup; pilihan diingat
+    const tertutup = () => js(`[].map.call(document.querySelectorAll('#isi .card.lipat'),function(c){return c.classList.contains('tutup')?1:0}).join('')`);
+    await js(`localStorage.clear(); 1`);
+    as.strictEqual(await tertutup(), '01111');
+    await ok(klik('panel', '[data-kunci="Pengaturan|Pelanggan"]')); as.strictEqual(await tertutup(), '00111');
+    await ok(ikon('Kasir')); await ok(ikon('Pengaturan')); as.strictEqual(await tertutup(), '00111', 'pilihan diingat');
+    await ok(klik('panel.semua', '[data-v=""]')); as.strictEqual(await tertutup(), '11111');
+    await ok(klik('panel.semua', '[data-v="1"]')); as.strictEqual(await tertutup(), '00000');
+
     // Dialog bawaan diganti agar Chrome headless tidak macet (mis. peringatan posisi stok yang belum lewat)
     await js(`window.__tpl=${JSON.stringify(tpl)}; window.confirm=function(){return true}; 1`);
     const pilihBerkas = (b, objek, nama) => js(`(function(){var i=document.querySelector('[data-b="${b}"]');var dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${objek})],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'})()`);
@@ -101,6 +110,16 @@ const K = globalThis.KDMP;
     await ketik(''); await tekan('Enter'); as.strictEqual(await aktif(), 'fcara'); await tekan('Enter');
     as.strictEqual(await js(`POS.S.tx.length+'|'+POS.S.tx[0].cara+'|'+POS.S.tx[0].faktur+'|'+POS.S.tx[0].tgl`), '1|kredit|0123|2027-01-05', await toast());
     as.strictEqual(await aktif(), 'fselesai'); await ok(klik('faktur.selesai')); as.strictEqual(await aktif(), 'fpemasok');
+    // Tambah cepat: pemasok dan barang yang belum terdaftar
+    await isi('CV Baru'); as.strictEqual(await aktif(), 'fb-nama'); await tekan('Enter');
+    as.strictEqual(await js(`POS.S.pemasok.length+'|'+POS.F.beli.teksPemasok`), '2|CV Baru'); await isi('9');
+    await isi('3*8997777000001'); as.strictEqual(await aktif(), 'fb-n');
+    await tekan('Escape'); as.strictEqual(await aktif(), 'bscan');
+    await isi('3*8997777000001'); await ketik('Minyak 1 L'); await set('#fb-akun', '1.1.4.02'); await tekan('Enter');
+    as.strictEqual(await js(`POS.S.barang[1].barcode+'|'+POS.F.beli.item[0].q`), '8997777000001|3', await toast());
+    as.strictEqual(await aktif(), 'fh-0');
+    await js(`POS.S.barang.pop(); POS.S.pemasok.pop(); POS.F.beli=POS.fakturBaru(); POS.u.render(); 1`); await tidur(100);
+
     // Barcode yang masuk ke kolom harga diperlakukan sebagai scan, bukan harga
     await isi('umum'); await isi('x'); await isi('BRS-5KG'); await isi('8999999000011');
     as.strictEqual(await js(`POS.F.beli.item[0].h+'|'+POS.F.beli.item[0].q`), '66000|2');

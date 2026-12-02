@@ -7,7 +7,7 @@
   const { A, F, R, u: U } = POS;
   const { esc, rp, qty } = U;
   const CARA = [['kredit', 'Kredit'], ['tunai', 'Tunai'], ['bank', 'Bank']];
-  const baru = () => ({ tgl: U.hariIni(), pemasok: '', teksPemasok: '', faktur: '', item: [], sel: -1, langkah: 'pemasok', cara: 'kredit', saran: [], pilih: 0, ringkas: null });
+  const baru = () => ({ tgl: U.hariIni(), pemasok: '', teksPemasok: '', faktur: '', item: [], sel: -1, langkah: 'pemasok', cara: 'kredit', saran: [], pilih: 0, ringkas: null, baru: null });
   const f = () => F.beli;
   const el = (id) => document.getElementById(id);
   const jumlah = (x) => POS.mesin.bulat(x.q * x.h);
@@ -17,7 +17,7 @@
 
   const fokus = () => {
     const k = f();
-    const e = el({ pemasok: 'fpemasok', faktur: 'ffaktur', barang: 'bscan', harga: 'fh-' + k.sel, cara: 'fcara', ringkas: 'fselesai' }[k.langkah]);
+    const e = el({ pemasok: 'fpemasok', faktur: 'ffaktur', barang: 'bscan', harga: 'fh-' + k.sel, cara: 'fcara', baru: f().baru && (f().baru.jenis === 'barang' ? 'fb-n' : 'fb-nama'), ringkas: 'fselesai' }[k.langkah]);
     if (e) { e.focus(); if (e.select) e.select(); }
   };
   const gambar = () => { U.render(); fokus(); };
@@ -33,6 +33,7 @@
 ${r.item.map((x) => `<div><span>${esc(nama(x.k))}</span></div><div><span>  ${qty(x.q)} x ${rp(x.h)}</span><span>${rp(jumlah(x))}</span></div>`).join('')}<hr><div><span>TOTAL</span><span>${rp(r.total)}</span></div><div><span>Pembayaran</span><span>${esc(r.cara)}</span></div></div>
 <div class=bar><button class=p id=fselesai data-a="faktur.selesai">Selesai (Enter)</button></div>`;
     }
+    if (k.langkah === 'baru') return formBaru(k.baru);
     const isi = k.langkah === 'barang' || k.langkah === 'harga';
     const mati = isi ? '' : ' disabled';
     const baris = k.item.map((x, i) => `<tr class="${isi && i === k.sel ? 'pilih' : ''}"><td><input class="n s" value="${desimal(x.q)}" data-fq="${i}" aria-label="Qty"${mati}></td><td>${esc(nama(x.k))}</td><td class=n><input class=n id=fh-${i} data-fh="${i}" value="${x.h ? desimal(x.h) : ''}" aria-label="Harga beli"${mati}></td><td class=n><input class=n data-fj="${i}" value="${x.h ? jumlah(x) : ''}" aria-label="Jumlah"${mati}></td></tr>`).join('');
@@ -47,6 +48,47 @@ ${r.item.map((x) => `<div><span>${esc(nama(x.k))}</span></div><div><span>  ${qty
 ${k.langkah === 'cara' ? `<div id=fcara class=pilihcara tabindex=0 role=radiogroup aria-label="Pembayaran">${CARA.map(([v, l]) => `<button class="x${v === k.cara ? ' on' : ''}" role=radio aria-checked="${v === k.cara}" tabindex=-1 data-a="faktur.cara" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
 <p class=c>Enter: lanjut / selesai (kolom barang kosong) · PgUp/PgDn: Qty · ↑↓: pilih · 25*: jumlah · Esc: mundur</p>
 ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="faktur.kamera">Kamera</button> ' : ''}<button class=x data-a="faktur.lanjut">Lanjut (Enter)</button></div>`;
+  };
+
+  // ---------- Tambah cepat (barang atau pemasok yang belum terdaftar)
+  const akunBarang = () => U.akunCoa('1.1.4.');
+  const formBaru = (d) => {
+    const barang = d.jenis === 'barang';
+    const kolom = barang
+      ? `<label>Nama barang<input id=fb-n value="${esc(d.n)}"></label><label>Barcode (boleh kosong)<input id=fb-barcode value="${esc(d.barcode)}"></label>
+<label>Akun persediaan<select id=fb-akun>${U.opt(akunBarang(), d.akun, '— pilih —')}</select></label><label>Harga jual (boleh diisi nanti)<input class=n id=fb-harga></label>`
+      : `<label>Nama pemasok<input id=fb-nama value="${esc(d.n)}"></label>`;
+    return `<h2>PEMBELIAN</h2><div class="card" id=fbaru><h3>${barang ? 'Barang baru' : 'Pemasok baru'}</h3><div class=bar>${kolom}</div>
+<div class=bar><button class=p data-a="faktur.simpanBaru">Simpan ke Data Master (Enter)</button><button class=x data-a="faktur.batalBaru">Batal (Esc)</button></div></div>`;
+  };
+  const bukaBaru = (jenis, teks, q) => {
+    const kode = jenis === 'barang' && /^\d{6,}$/.test(teks);
+    const akun = akunBarang();
+    f().baru = { jenis, q, n: kode ? '' : teks, barcode: kode ? teks : '', akun: akun.length === 1 ? akun[0][0] : '', asal: jenis === 'barang' ? 'barang' : 'pemasok' };
+    ke('baru');
+  };
+  A['faktur.batalBaru'] = () => { const asal = f().baru.asal; f().baru = null; ke(asal); };
+  A['faktur.simpanBaru'] = () => {
+    const k = f(), d = k.baru, S = U.s(), sama = (a, b) => String(a || '').toLowerCase() === b.toLowerCase();
+    const n = el(d.jenis === 'barang' ? 'fb-n' : 'fb-nama').value.trim();
+    if (!n) return U.toast('Isi nama.', true);
+    if (d.jenis === 'pemasok') {
+      if (S.pemasok.some((p) => sama(p.nama.trim(), n))) return U.toast('Nama pemasok sudah ada.', true);
+      const p = { id: 's' + (++S.seq), nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
+      S.pemasok.push(p); POS.simpan.jadwalkan(S);
+      k.pemasok = p.id; k.teksPemasok = n; k.baru = null;
+      return ke('faktur');
+    }
+    const barcode = el('fb-barcode').value.trim(), akun = el('fb-akun').value;
+    if (S.barang.some((b) => sama(b.n, n))) return U.toast('Nama barang sudah ada.', true);
+    if (barcode && S.barang.some((b) => sama(b.barcode, barcode))) return U.toast('Barcode itu sudah dipakai barang lain.', true);
+    if (!akun) return U.toast('Pilih akun persediaan.', true);
+    let i = S.barang.length + 1;
+    while (S.barang.some((b) => sama(b.k, 'BRG-' + i))) i++;
+    const b = { k: 'BRG-' + i, n, barcode, akun, harga: U.ubahBilangan(el('fb-harga').value), hargaBeli: 0 };
+    S.barang.push(b); POS.simpan.jadwalkan(S);
+    k.baru = null;
+    tambah(b, d.q);
   };
 
   // ---------- Barang
@@ -77,7 +119,7 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
     }
     if (!t || !(q > 0)) return;
     const b = cariPersis(t) || (k.saran[k.pilih] && U.barang(k.saran[k.pilih].v));
-    if (!b) { U.toast('"' + t + '" tidak dikenal. Daftarkan di Pengaturan › Data Master.', true); return e.select(); }
+    if (!b) return bukaBaru('barang', t, q);
     tambah(b, q);
   };
   const enterHarga = (input) => {
@@ -94,7 +136,7 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
   const enterPemasok = () => {
     const k = f(), t = el('fpemasok').value.trim().toLowerCase();
     const p = (t && U.s().pemasok.find((x) => x.nama.toLowerCase() === t)) || (k.saran[k.pilih] && U.s().pemasok.find((x) => x.id === k.saran[k.pilih].v));
-    if (!p) return U.toast(t ? 'Pemasok tidak ada di daftar. Tambahkan di Pengaturan › Data Master.' : 'Pemasok wajib diisi.', true);
+    if (!p) return t ? bukaBaru('pemasok', el('fpemasok').value.trim(), 1) : U.toast('Pemasok wajib diisi.', true);
     k.pemasok = p.id; k.teksPemasok = p.nama;
     ke('faktur');
   };
@@ -108,6 +150,11 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
   };
   A['faktur.saran'] = (btn) => {
     const k = f(), s = k.saran[(k.pilih = +btn.dataset.i)];
+    if (s.v === '+') {
+      if (k.langkah === 'pemasok') return bukaBaru('pemasok', el('fpemasok').value.trim(), 1);
+      const { q, t } = pecah(el('bscan').value);
+      return bukaBaru('barang', t, q);
+    }
     if (k.langkah === 'pemasok') { el('fpemasok').value = s.l; enterPemasok(); } else tambah(U.barang(s.v), pecah(el('bscan').value).q);
   };
 
@@ -148,12 +195,14 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
       if (t.tagName === 'BUTTON') return;
       e.preventDefault();
       if (e.repeat) return;
+      if (l === 'baru') return A['faktur.simpanBaru']();
       if (t.dataset.fh !== undefined) return enterHarga(t);
       if (t.dataset.fq !== undefined || t.dataset.fj !== undefined) { t.blur(); return fokus(); }
       return lanjut();
     }
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (l === 'baru') return A['faktur.batalBaru']();
       if (k.saran.length) { k.saran = []; return tampilSaran(); }
       if (l === 'pemasok') { if (k.item.length && confirm('Batalkan faktur ini?')) { F.beli = baru(); gambar(); } return; }
       if (l !== 'ringkas') ke({ faktur: 'pemasok', barang: 'faktur', harga: 'barang', cara: 'barang' }[l]);
@@ -189,6 +238,7 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
     if (barang && q && !/^\d{6,}$/.test(q)) hasil = U.s().barang.filter((b) => b.n && (b.n.toLowerCase().includes(q) || b.k.toLowerCase().startsWith(q))).map((b) => ({ v: b.k, l: b.n }));
     if (!barang) { k.teksPemasok = t.value; k.pemasok = ''; k.langkah = 'pemasok'; hasil = U.s().pemasok.filter((p) => p.nama.toLowerCase().includes(q)).map((p) => ({ v: p.id, l: p.nama })); }
     k.saran = hasil.slice(0, 8); k.pilih = 0;
+    if (q) k.saran.push({ v: '+', l: '+ Tambah ' + (barang ? 'barang' : 'pemasok') + ' baru' });
     tampilSaran();
   });
   // Qty, harga, dan jumlah di baris bisa diubah langsung; mengisi jumlah menghitung harga satuan

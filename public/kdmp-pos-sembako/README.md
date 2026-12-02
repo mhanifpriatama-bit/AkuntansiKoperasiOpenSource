@@ -11,7 +11,7 @@ Terhubung ke akuntansiApp lewat dua berkas JSON (spesifikasi kontrak v1.1): **te
 
 ## Tampilan dan barcode
 - Halaman utama adalah **Kasir**. Ikon di samping judul langsung membuka halaman: **Penjualan** (Kasir; tombol Retur Penjualan di bawah), **Barang** (Pembelian; Retur Pembelian dan Stok & Opname di bawah), **Keuangan** dan **Pengaturan** (semua formulirnya dalam satu halaman).
-- **Pembelian** berbentuk faktur dengan alur keyboard serupa (`src/js/ui-faktur.js`); tanggal bisa diubah, dan mengisi Jumlah menghitung harga satuan.
+- **Pembelian** berbentuk faktur dengan alur keyboard serupa (`src/js/ui-faktur.js`); tanggal bisa diubah, dan mengisi Jumlah menghitung harga satuan. Di luar nota dan faktur, tiap kartu formulir bisa dilipat menjadi baris judulnya. Barang atau pemasok yang belum terdaftar bisa ditambahkan langsung dari faktur.
 - **Kasir** berbentuk nota dan dipakai dengan keyboard (`src/js/ui-kasir.js`): Enter lanjut, Esc mundur, PgUp/PgDn Qty, `25*` pengali. Tanggal nota mengikuti sistem. Transaksi tersimpan saat struk muncul.
 - **Barcode** disimpan per barang (kolom Barcode di Data Master; hanya ada di POS, tidak dikirim ke akuntansiApp). Di Kasir, scan memasukkan 1 barang per scan; di Pembelian, scan memilih barang.
 - Pemindai fisik (USB/Bluetooth, mode keyboard) cukup diarahkan ke kolom Scan lalu Enter. Tombol **Kamera** muncul bila peramban mendukung `BarcodeDetector` (umumnya Chrome, dan butuh https atau localhost).
