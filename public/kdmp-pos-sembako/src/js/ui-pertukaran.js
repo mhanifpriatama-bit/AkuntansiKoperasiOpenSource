@@ -1,5 +1,5 @@
 /*
- * Tab Master (barang, pelanggan, pemasok), Riwayat, dan Ekspor/Impor (template, data POS, backup).
+ * Tab Master (barang, pelanggan, pemasok), Riwayat, dan Sinkron & Backup (template, data POS, backup).
  */
 (function (POS) {
   'use strict';
@@ -15,11 +15,11 @@
   const pakai = (S, jenis, f) => S.tx.some((t) => f(t));
 
   // ---------- Master
-  R['Master'] = () => {
+  R['Data Master'] = () => {
     const S = U.s();
     const akunP = U.akunCoa('1.1.4.'), akunU = U.akunCoa('2.1.3.');
     const dariTpl = (k) => ((S.tpl && S.tpl.barang) || []).some((b) => b.k === k);
-    return `<h2>Master data</h2>
+    return `<h2>Data Master</h2>
 <div class=card><h3>Barang</h3><table><tr><th>Kode</th><th>Nama</th><th>Barcode</th><th>Akun persediaan</th><th class=n>Harga jual</th><th class=n>Harga beli terakhir</th><th></th></tr>
 ${S.barang.map((b, i) => `<tr><td>${dariTpl(b.k) ? esc(b.k) : `<input class=s style="width:110px" value="${esc(b.k)}" data-f="m.b.${i}.k" data-r="m.ubah">`}</td>
 <td><input value="${esc(b.n)}" data-f="m.b.${i}.n" data-r="m.ubah"></td>
@@ -30,8 +30,8 @@ ${S.barang.map((b, i) => `<tr><td>${dariTpl(b.k) ? esc(b.k) : `<input class=s st
 <td>${dariTpl(b.k) ? '' : `<button class=k data-a="m.hapusB" data-i="${i}">hapus</button>`}</td></tr>`).join('')}</table>
 <div class=bar><button class=x data-a="m.tambahB">+ Barang baru</button></div>
 <p class=c>Barcode hanya ada di POS (tidak dikirim ke akuntansiApp). Pemindai fisik cukup diarahkan ke kolom Barcode lalu scan. Barang dari template tidak bisa dihapus atau diganti kodenya. Barang baru dikirim ke akuntansiApp sebagai barangBaru — pastikan akun persediaannya terisi.</p></div>
-<div class=card><h3>Pelanggan</h3><table><tr><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
-${S.pelanggan.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td><input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah"></td>
+<div class=card><h3>Pelanggan</h3><table><tr><th>No. anggota</th><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
+${S.pelanggan.map((p, i) => `<tr><td><input class=s value="${esc(p.noAnggota || '')}" data-f="m.p.${i}.noAnggota" data-r="m.ubah"></td><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td><input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah"></td>
 <td class=n><input class=n value="${p.saldoAwal || ''}" data-t=num data-f="m.p.${i}.saldoAwal" data-r="m.ubah"></td><td><button class=k data-a="m.hapusP" data-i="${i}">hapus</button></td></tr>`).join('')}</table>
 <div class=bar><button class=x data-a="m.tambahP">+ Pelanggan</button></div>
 <p class=c>Status anggota menentukan komponen arus kas penerimaan (anggota atau non-anggota). Penjualan tanpa pelanggan dianggap non-anggota.</p></div>
@@ -50,12 +50,13 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
     if (kolom === 'k' && baris.k && pakai(S, 'x', (t) => (t.item || []).some((x) => x.k === baris.k))) { U.toast('Kode tidak bisa diganti: barang sudah dipakai di transaksi.', true); return U.render(); }
     if (kolom === 'nama' && j !== 'b' && daftar.some((x, n) => n !== +i && x.nama.trim().toLowerCase() === v.toLowerCase())) { U.toast('Nama sudah dipakai; beri nama yang berbeda agar mudah dicari.', true); return U.render(); }
     if (kolom === 'barcode' && v && S.barang.some((b, x) => x !== +i && b.barcode === v)) { U.toast('Barcode itu sudah dipakai barang lain.', true); return U.render(); }
+    if (kolom === 'noAnggota' && v && daftar.some((x, n) => n !== +i && String(x.noAnggota || '').toLowerCase() === v.toLowerCase())) { U.toast('Nomor anggota sudah dipakai.', true); return U.render(); }
     baris[kolom] = v; simpan();
   };
   A['m.pindai'] = (el) => POS.kamera.pindai((kode) => {
     const S = U.s(), i = +el.dataset.i;
     if (S.barang.some((b, x) => x !== i && b.barcode === kode)) return U.toast('Barcode ' + kode + ' sudah dipakai barang lain.', true);
-    S.barang[i].barcode = kode; simpan(); if (U.pos() === 'Master') U.render();
+    S.barang[i].barcode = kode; simpan(); if (U.pos() === 'Pengaturan') U.render();
   });
   const idBaru = (a) => { const S = U.s(); S.seq++; return a + S.seq; };
   A['m.tambahB'] = () => { U.s().barang.push({ k: 'BRG-' + (U.s().barang.length + 1), n: '', akun: '', harga: 0, hargaBeli: 0 }); simpan(); U.render(); };
@@ -69,7 +70,7 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
   const ringkas = (t) => {
     const m = POS.mesin;
     switch (t.jenis) {
-      case 'JUAL': return U.namaPelanggan(t.pelanggan) + ' · ' + t.item.length + ' barang · ' + rp(m.totalJual(t)) + (t.kredit ? ' (kredit ' + rp(t.kredit) + ')' : '');
+      case 'JUAL': return (t.nota ? t.nota + ' · ' : '') + U.namaPelanggan(t.pelanggan) + ' · ' + t.item.length + ' barang · ' + rp(m.totalJual(t)) + (t.kredit ? ' (kredit ' + rp(t.kredit) + ')' : '');
       case 'PELUNASAN': return U.namaPelanggan(t.pelanggan) + ' · ' + rp((t.tunai || 0) + (t.bank || 0));
       case 'BELI': return U.namaPemasok(t.pemasok) + ' · faktur ' + (t.faktur || '-') + ' · ' + rp(t.item.reduce((s, x) => s + m.bulat(x.q * x.h), 0)) + ' · ' + t.cara;
       case 'BAYAR': return U.namaPemasok(t.pemasok) + ' · ' + rp(t.jumlah) + ' dari ' + t.dari;
@@ -79,7 +80,7 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
       default: return '';
     }
   };
-  R['Riwayat'] = () => {
+  R['Riwayat Transaksi'] = () => {
     const S = U.s();
     const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut));
     return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${esc(ringkas(t))}</td><td><button class=k data-a="r.hapus" data-id="${esc(t.id)}">hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
@@ -88,9 +89,9 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
 
   // ---------- Ekspor / Impor
   const bulanTpl = () => { const p = U.s().tpl.periode; const d = String(p.bulan).padStart(2, '0'); return [p.tahun + '-' + d + '-01', new Date(Date.UTC(p.tahun, p.bulan, 0)).toISOString().slice(0, 10)]; };
-  R['Ekspor/Impor'] = () => {
+  R['Sinkron & Backup'] = () => {
     const S = U.s(), t = S.tpl;
-    let h = '<h2>Ekspor / Impor</h2>';
+    let h = '<h2>Sinkron &amp; Backup</h2>';
     h += `<div class=card><h3>1. Template dari akuntansiApp</h3>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
 <label>Impor template (.json)<input type=file accept=.json data-b="x.templat"></label>
 <p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk akuntansiApp dan dibuang dari POS.</p></div>`;
@@ -125,7 +126,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (t.posisiStok >= U.hariIni()) awas.push('Posisi stok template ' + t.posisiStok + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
     if ((S.tpl || awas.length) && !confirm('Pakai template baru periode ' + t.periode.tahun + '-' + String(t.periode.bulan).padStart(2, '0') + '?\n' + r.dibuang + ' transaksi bertanggal sampai ' + t.posisiStok + ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke akuntansiApp.' + (r.dibuang ? '\nSaldo awal piutang dan utang tiap pihak diperbarui ke posisi tanggal itu.' : '') + (awas.length ? '\n\nPERHATIAN:\n' + awas.join('\n') : ''))) return;
     POS.mesin.gantiTemplat(S, t);
-    t.barang.forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
+    (t.barang || []).forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
     if (!S.pemasok.length) S.pemasok.push({ id: 's' + (++S.seq), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };
     simpan(); U.toast('Template diimpor'); U.render();
@@ -152,6 +153,6 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
   A['x.reset'] = async () => {
     if (!confirm('Hapus SEMUA data POS (transaksi, master, template) di perangkat ini?\nUnduh backup dulu bila perlu.')) return;
     if (!confirm('Yakin? Tindakan ini tidak bisa dibatalkan.')) return;
-    POS.ganti(POS.simpan.kosong()); await POS.simpan.simpanSekarang(U.s()); F.ekspor = { dari: '', sampai: '' }; U.pergi('Ekspor/Impor');
+    POS.ganti(POS.simpan.kosong()); await POS.simpan.simpanSekarang(U.s()); F.ekspor = { dari: '', sampai: '' }; U.pergi('Sinkron & Backup');
   };
 })(globalThis.POS = globalThis.POS || {});

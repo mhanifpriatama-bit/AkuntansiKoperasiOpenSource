@@ -383,7 +383,7 @@
     const cari = (id) => S.tx.find((a) => a.id === id);
     // Hanya mungkin pada data lama: retur bertanggal sebelum transaksi asalnya
     const terbalik = S.tx.filter((x) => { const a = x.ref && cari(x.ref); return a && lewat(x) && !lewat(a); });
-    if (terbalik.length) return tolak('Retur bertanggal ' + [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') + ' mendahului transaksi asalnya. Di Menu › Riwayat, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.');
+    if (terbalik.length) return tolak('Retur bertanggal ' + [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') + ' mendahului transaksi asalnya. Di Keuangan › Riwayat Transaksi, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.');
     const dibuang = S.tx.filter(lewat).length;
     const H = S.tpl ? hitung(S) : null;
     const saldo = H && H.pihakPada(t.posisiStok);

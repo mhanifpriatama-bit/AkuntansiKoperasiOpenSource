@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="src/css/pos.css">
 </head>
 <body>
-<header><h1>KDMP POS Sembako</h1><div class="mn"><button id="menu" data-a="menu" aria-haspopup="true" aria-expanded="false">&#9776; Menu</button><div id="menupanel" hidden></div></div><span id="info"></span><span class="st" id="st"></span></header>
+<header><h1>P.O.S KDMP</h1><div id="menubar"></div><span id="info" hidden></span><span id="st" hidden></span></header>
 <main id="isi"></main>
 <script src="src/js/mesin.js"></script>
 <script src="src/js/kontrak.js"></script>
@@ -15,6 +15,8 @@
 <script src="src/js/kamera.js"></script>
 <script src="src/js/ui-dasar.js"></script>
 <script src="src/js/ui-transaksi.js"></script>
+<script src="src/js/ui-kasir.js"></script>
+<script src="src/js/ui-faktur.js"></script>
 <script src="src/js/ui-pertukaran.js"></script>
 <script>
 window.addEventListener('error', function (e) { var m = document.getElementById('isi'); if (m) m.insertAdjacentHTML('afterbegin', '<div class="galat">Galat: ' + String(e.message).replace(/</g, '&lt;') + '</div>'); });

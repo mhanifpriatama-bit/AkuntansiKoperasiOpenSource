@@ -1,6 +1,6 @@
 /*
  * Penyimpanan lokal: satu rekaman state di IndexedDB (database kdmp_pos_sembako), tertunda 300 ms setelah perubahan.
- * Tanpa enkripsi: POS dipakai di perangkat kasir; backup JSON bisa diunduh dari tab Ekspor/Impor.
+ * Tanpa enkripsi: POS dipakai di perangkat kasir; backup JSON bisa diunduh dari tab Sinkron & Backup.
  */
 (function (POS) {
   'use strict';
@@ -24,13 +24,26 @@
   }
   async function simpanSekarang(S) {
     clearTimeout(timer);
-    if (db) await req(tx('readwrite').put(JSON.parse(JSON.stringify(S)), 'state'));
+    timer = null;
+    try {
+      if (db) await req(tx('readwrite').put(JSON.parse(JSON.stringify(S)), 'state'));
+    } catch (e) {
+      POS.status && POS.status('GAGAL menyimpan');
+      POS.u && POS.u.toast('Data gagal disimpan. Unduh backup sekarang.', true);
+      return;
+    }
     POS.status && POS.status('Tersimpan ' + new Date().toLocaleTimeString('id-ID'));
   }
   function jadwalkan(S) {
     POS.status && POS.status('Menyimpan…');
     clearTimeout(timer);
     timer = setTimeout(() => simpanSekarang(S), 300);
+  }
+  // Tab ditutup atau aplikasi pindah ke latar sebelum jeda 300 ms: simpan segera
+  const tuntaskan = () => { if (timer && POS.S) simpanSekarang(POS.S); };
+  if (globalThis.addEventListener) {
+    globalThis.addEventListener('pagehide', tuntaskan);
+    globalThis.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tuntaskan(); });
   }
   async function hapusSemua() { if (db) await req(tx('readwrite').delete('state')); }
 
