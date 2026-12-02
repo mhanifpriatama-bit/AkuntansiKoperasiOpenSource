@@ -35,7 +35,7 @@ const K = globalThis.KDMP;
     const klik = (a, extra) => js(`(function(){var e=document.querySelector('[data-a="${a}"]${extra || ''}');if(!e)return 'TIDAK ADA ${a}';e.click();return 'ok'})()`);
     const ok = async (p) => as.strictEqual(await p, 'ok');
     const toast = () => js(`(document.getElementById('toast')||{}).textContent||''`);
-    const tab = (n) => klik('tab', `[data-t="${n}"]`);
+    const tab = (n) => js(`POS.u.pergi(${JSON.stringify(n)}); 'ok'`);
 
     // Data awal akuntansiApp + template
     const R = (d, no, ak, db, kr) => ({ d, no, ak, db, kr, ket: 'Saldo awal', kom: '' });
@@ -49,13 +49,14 @@ const K = globalThis.KDMP;
     as.ok((await js(teks('#isi'))).includes('Belum ada template'), 'awal: harus minta template');
     // Kasir adalah halaman utama; navigasi lewat tombol Menu di samping judul
     as.strictEqual(await js(`POS.u.pos()`), 'Kasir');
-    as.strictEqual(await js(`!!document.querySelector('nav')`), false, 'bilah tab lama harus hilang');
-    as.strictEqual(await js(`document.querySelector('header h1').nextElementSibling.contains(document.getElementById('menu'))`), true, 'tombol Menu harus di samping judul');
-    as.strictEqual(await js(`document.getElementById('menupanel').hidden`), true);
-    await ok(klik('menu')); as.strictEqual(await js(`document.getElementById('menupanel').hidden`), false);
-    as.ok((await js(teks('#menupanel'))).includes('Ekspor/Impor') && (await js(teks('#menupanel'))).includes('Master'));
-    await ok(klik('tab', '[data-t="Ekspor/Impor"]')); as.strictEqual(await js(`document.getElementById('menupanel').hidden`), true, 'menu menutup setelah memilih');
-    as.strictEqual(await js(`POS.u.pos()`), 'Ekspor/Impor');
+    as.strictEqual(await js(`[].map.call(document.querySelectorAll('#menubar .grup'),function(b){return b.getAttribute('aria-label')}).join()`), 'Penjualan,Barang,Keuangan,Pengaturan');
+    const kaki = () => js(`[].map.call(document.querySelectorAll('.kaki button'),function(b){return b.textContent}).join()`);
+    const ikon = (t) => klik('tab', `[data-t="${t}"][data-nama]`);
+    const judul = () => js(`[].map.call(document.querySelectorAll('#isi h2'),function(h){return h.textContent}).join()`);
+    await ok(ikon('Pembelian')); as.strictEqual(await js(`POS.u.pos()`), 'Pembelian'); as.strictEqual(await kaki(), 'Retur Pembelian,Stok & Opname');
+    await ok(ikon('Kasir')); as.strictEqual(await js(`POS.u.pos()`), 'Kasir'); as.strictEqual(await kaki(), 'Retur Penjualan');
+    await ok(ikon('Keuangan')); as.strictEqual(await js(`document.querySelectorAll('#isi section').length`), 2, 'tanpa template: satu peringatan + riwayat');
+    await ok(ikon('Pengaturan')); as.strictEqual(await judul(), 'Data Master,Sinkron & Backup');
     // Dialog bawaan diganti agar Chrome headless tidak macet (mis. peringatan posisi stok yang belum lewat)
     await js(`window.__tpl=${JSON.stringify(tpl)}; window.confirm=function(){return true}; 1`);
     const pilihBerkas = (b, objek, nama) => js(`(function(){var i=document.querySelector('[data-b="${b}"]');var dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${objek})],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'})()`);
@@ -66,7 +67,7 @@ const K = globalThis.KDMP;
     as.ok((await toast()).includes('template POS'), 'template rusak harus ditolak: ' + await toast());
 
     // Master
-    await ok(tab('Master'));
+    await ok(tab('Data Master'));
     await ok(klik('m.tambahP'));
     await ok(set('[data-f="m.p.0.nama"]', 'Bu Sri')); await ok(set('[data-f="m.p.0.anggota"]', true)); await ok(set('[data-f="m.p.0.saldoAwal"]', '400.000'));
     await ok(klik('m.tambahP')); await ok(set('[data-f="m.p.1.nama"]', 'Pak Budi'));
@@ -80,91 +81,92 @@ const K = globalThis.KDMP;
     as.strictEqual(await js(`POS.S.pelanggan[0].saldoAwal`), 400000);
     as.strictEqual(await js(`POS.u.ubahBilangan('2,5')+POS.u.ubahBilangan('2.5')+POS.u.ubahBilangan('1.500')`), 2.5 + 2.5 + 1500);
 
-    // Pembelian kredit 30 @ 66.000
-    await ok(tab('Pembelian'));
-    await js(`(function(){var e=document.getElementById('bscan');e.value='8999999000011';e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))})()`);
-    as.strictEqual(await js(`POS.F.beli.k`), 'BRS-5KG', 'scan barcode di Pembelian');
-    await ok(set('[data-f="beli.tgl"]', '2027-01-05')); await ok(set('[data-f="beli.pemasok"]', 'umum'));
-    as.strictEqual(await js(`POS.F.beli.pemasok`), await js(`POS.S.pemasok[0].id`), 'ketik sebagian nama pemasok');
-    await ok(set('[data-f="beli.faktur"]', '0123')); await ok(set('[data-f="beli.k"]', 'BRS-5KG')); await ok(set('[data-f="beli.q"]', '30')); await ok(set('[data-f="beli.h"]', '66000'));
-    await ok(klik('beli.tambah')); await ok(klik('beli.simpan'));
-    as.strictEqual(await js(`POS.S.tx.length`), 1, await toast());
+    const tekan = (key) => js(`(function(){var e=document.activeElement||document.body;var ev=new KeyboardEvent('keydown',{key:'${key}',bubbles:true,cancelable:true});e.dispatchEvent(ev);return 'ok'})()`);
+    const ketik = (v) => js(`(function(){var e=document.activeElement;e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()`);
+    const aktif = () => js(`document.activeElement.id`);
+    const isi = async (v) => { await ketik(v); await tekan('Enter'); };
+    const kasir = (e) => js('POS.F.kasir.' + e);
+    // Faktur pembelian kredit 30 @ 66.000
+    await ok(tab('Pembelian')); await tidur(100);
+    as.strictEqual(await aktif(), 'fpemasok');
+    await tekan('Enter'); as.strictEqual(await aktif(), 'fpemasok', 'pemasok wajib');
+    await isi('umum'); as.strictEqual(await aktif(), 'ffaktur'); await isi('0123'); as.strictEqual(await aktif(), 'bscan');
+    await set('#ftgl', '2027-01-05');
+    await isi('30*8999999000011'); as.strictEqual(await aktif(), 'fh-0');
+    await tekan('Enter'); as.strictEqual(await aktif(), 'fh-0', 'harga wajib');
+    await isi('66000'); as.strictEqual(await aktif(), 'bscan');
+    await isi('8999999000011'); as.strictEqual(await js(`POS.F.beli.item[0].q`), 31); await tekan('PageDown');
+    await js(`(function(){var e=document.querySelector('[data-fj="0"]');e.value='1980000';e.dispatchEvent(new Event('change',{bubbles:true}))})()`); await tidur(100);
+    as.strictEqual(await js(`POS.F.beli.item[0].h`), 66000, 'jumlah menghitung harga');
+    await ketik(''); await tekan('Enter'); as.strictEqual(await aktif(), 'fcara'); await tekan('Enter');
+    as.strictEqual(await js(`POS.S.tx.length+'|'+POS.S.tx[0].cara+'|'+POS.S.tx[0].faktur+'|'+POS.S.tx[0].tgl`), '1|kredit|0123|2027-01-05', await toast());
+    as.strictEqual(await aktif(), 'fselesai'); await ok(klik('faktur.selesai')); as.strictEqual(await aktif(), 'fpemasok');
+    // Barcode yang masuk ke kolom harga diperlakukan sebagai scan, bukan harga
+    await isi('umum'); await isi('x'); await isi('BRS-5KG'); await isi('8999999000011');
+    as.strictEqual(await js(`POS.F.beli.item[0].h+'|'+POS.F.beli.item[0].q`), '66000|2');
+    await js(`POS.F.beli=POS.fakturBaru(); 1`);
 
-    // Penjualan 1: anggota, campuran tunai+bank+kredit
-    await ok(tab('Kasir'));
-    await ok(set('[data-f="kasir.tgl"]', '2027-01-05')); 
-    as.ok((await js(`document.querySelectorAll('#dlpelanggan option').length`)) === 2, 'saran pelanggan di datalist');
-    as.strictEqual(await js(`[].map.call(document.querySelectorAll('#dlpelanggan option'),function(o){return o.value+'|'+o.hasAttribute('label')}).join(',')`), 'Bu Sri|false,Pak Budi|false', 'saran hanya berisi nama, tanpa label');
-    await ok(set('[data-f="kasir.pelanggan"]', 'sri'));
-    as.strictEqual(await js(`document.querySelector('[data-f="kasir.pelanggan"]').value`), 'Bu Sri', 'ketik huruf -> nama lengkap');
-    as.strictEqual(await js(`POS.F.kasir.pelanggan`), await js(`POS.S.pelanggan[0].id`));
-    as.strictEqual(await js(`document.getElementById('kinfo').textContent`), 'Anggota');
-    await ok(set('[data-f="kasir.pelanggan"]', 'zzz')); as.ok((await toast()).includes('tidak ada di daftar'), await toast());
-    as.strictEqual(await js(`POS.F.kasir.pelanggan`), '');
-    await ok(set('[data-f="kasir.pelanggan"]', 'Bu Sri'));
-    await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '10')); await ok(klik('kasir.tambah'));
-    as.ok((await js(teks('#ktot'))).includes('700.000'), 'total kasir: ' + await js(teks('#ktot')));
-    await ok(set('[data-f="kasir.tunai"]', '400000')); await ok(set('[data-f="kasir.bank"]', '100000')); await ok(set('[data-f="kasir.kredit"]', '200000'));
-    as.ok((await js(teks('#ksisa'))).includes('pas'), 'sisa: ' + await js(teks('#ksisa')));
-    await ok(klik('kasir.simpan'));
+    // Nota memakai tanggal sistem: disetel agar berada di dalam periode template uji
+    await js(`POS.u.hariIni=function(){return '2027-01-05'}; POS.S.pelanggan[0].noAnggota='A-001'; 1`);
+    await ok(tab('Kasir')); await tidur(100);
+    as.strictEqual(await aktif(), 'scan', 'buka kasir langsung ke kolom barang');
+    as.ok((await js(teks('#isi'))).includes('PENJUALAN'));
+    as.ok(/^\d{6}-001$/.test(await js(`document.getElementById('knota').textContent`)));
+    await tekan('Enter'); as.strictEqual(await kasir('langkah'), 'barang', 'nota kosong tidak lanjut');
+    await isi('8999999000011'); await isi('8999999000011');
+    as.strictEqual(await kasir('item.length'), 1); as.strictEqual(await kasir('item[0].q'), 2);
+    await tekan('PageUp'); as.strictEqual(await kasir('item[0].q'), 3);
+    await tekan('PageDown'); await tekan('PageDown'); await tekan('PageDown'); as.strictEqual(await kasir('item.length'), 0, 'qty 0 menghapus baris');
+    await isi('999*BRS-5KG'); as.strictEqual(await kasir('item.length'), 0); as.ok((await toast()).includes('tinggal'), await toast());
+    await isi('0000000000000'); as.ok((await toast()).includes('tidak dikenal'));
+    await ketik('10*beras'); await tekan('Enter'); as.strictEqual(await kasir('item[0].q'), 10, 'autocomplete + pengali');
+    await ketik(''); await tekan('Enter'); as.strictEqual(await aktif(), 'kanggota');
+    await isi('a-001'); as.strictEqual(await kasir('pelanggan'), await js(`POS.S.pelanggan[0].id`)); as.strictEqual(await aktif(), 'kcara');
+    await tekan('ArrowLeft'); as.strictEqual(await kasir('cara'), 'campuran'); await tekan('Enter');
+    await js(`(function(){[['tunai','400000'],['bank','100000'],['kredit','200000']].forEach(function(a){var e=document.getElementById('kc-'+a[0]);e.value=a[1];e.dispatchEvent(new Event('input',{bubbles:true}))})})()`);
+    await tekan('Enter');
     as.strictEqual(await js(`POS.S.tx.length`), 2, await toast());
-    // Penjualan 2: umum, tunai pas
-    await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '20')); await ok(klik('kasir.tambah')); await ok(klik('kasir.pas')); await ok(klik('kasir.simpan'));
-    as.strictEqual(await js(`POS.S.tx.length`), 3, await toast());
-    // Saran barang berisi nama (tanpa label); nama, kode, dan barcode sama-sama dikenali
-    as.strictEqual(await js(`[].map.call(document.querySelectorAll('#dlb option'),function(o){return o.value+'|'+o.hasAttribute('label')}).join(',')`), 'Beras Premium 5 kg|false');
-    await ok(set('[data-f="kasir.k"]', 'Beras Premium 5 kg')); await ok(klik('kasir.tambah')); as.strictEqual(await js(`POS.F.kasir.item.length`), 1);
-    await ok(klik('kasir.batal'));
-    await ok(set('[data-f="kasir.k"]', 'brs')); await ok(klik('kasir.tambah')); as.strictEqual(await js(`POS.F.kasir.item.length`), 1, 'awalan kode dikenali');
-    await ok(klik('kasir.batal'));
-    // Barcode di Kasir: tiap scan menambah 1; barcode tak dikenal ditolak; fokus kembali ke kolom scan
-    const scan = (c) => js(`(function(){var e=document.getElementById('scan');e.value=${JSON.stringify(c)};e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 'ok'})()`);
-    await ok(scan('8999999000011')); await ok(scan('8999999000011'));
-    as.strictEqual(await js(`POS.F.kasir.item.length`), 1); as.strictEqual(await js(`POS.F.kasir.item[0].q`), 2);
-    as.ok((await js(teks('#ktot'))).includes('140.000'), 'total setelah 2 scan: ' + await js(teks('#ktot')));
-    as.strictEqual(await js(`document.activeElement.id`), 'scan', 'fokus harus kembali ke kolom scan');
-    await ok(scan('0000000000000')); as.ok((await toast()).includes('tidak dikenal'), await toast());
-    as.strictEqual(await js(`POS.F.kasir.item.length`), 1);
-    await ok(klik('kasir.batal'));
-    // Penolakan: kredit tanpa pelanggan; melebihi stok
-    await ok(set('[data-f="kasir.pelanggan"]', ''));
-    await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '1')); await ok(klik('kasir.tambah'));
-    await ok(set('[data-f="kasir.kredit"]', '70000')); await ok(klik('kasir.simpan'));
-    as.ok((await toast()).includes('pelanggan'), 'kredit tanpa pelanggan: ' + await toast());
-    await ok(klik('kasir.batal')); await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '999')); await ok(klik('kasir.tambah'));
-    as.ok((await toast()).includes('tinggal'), 'melebihi stok harus ditolak masuk keranjang: ' + await toast());
-    as.strictEqual(await js(`POS.F.kasir.item.length`), 0, 'tidak boleh masuk keranjang');
-    as.ok((await js(teks('#kpw'))).includes('tinggal'), 'peringatan tampil di halaman Kasir');
-    // Stok 0: ditolak lewat tombol dan lewat scan
-    await js(`POS.S.barang.push({k:'NOL',n:'Barang Kosong',akun:'1.1.4.02',harga:1000,barcode:'111'}); POS.u.render(); 1`);
-    await ok(set('[data-f="kasir.k"]', 'NOL')); await ok(set('[data-f="kasir.q"]', '1')); await ok(klik('kasir.tambah'));
-    as.ok((await toast()).includes('habis'), 'stok 0: ' + await toast());
-    as.ok((await js(teks('#kpw'))).includes('habis (0)'), 'peringatan stok 0 tampil: ' + await js(teks('#kpw')));
-    as.strictEqual(await js(`POS.F.kasir.item.length`), 0);
-    await ok(scan('111')); as.strictEqual(await js(`POS.F.kasir.item.length`), 0); as.ok((await js(teks('#kpw'))).includes('habis'));
-    await js(`POS.S.barang.pop(); POS.u.render(); 1`);
-    // Barang bernstok tetap bisa masuk keranjang dan peringatan hilang
-    await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '1')); await ok(klik('kasir.tambah'));
-    as.strictEqual(await js(`POS.F.kasir.item.length`), 1); as.strictEqual(await js(`!!document.getElementById('kpw')`), false);
-    await ok(klik('kasir.batal'));
-    as.strictEqual(await js(`POS.S.tx.length`), 3);
-    await ok(klik('kasir.batal'));
+    as.strictEqual(await aktif(), 'kselesai');
+    // Penjualan 2: umum, tunai dengan kembalian
+    await ok(klik('kasir.selesai'));
+    as.strictEqual(await toast(), 'TERSIMPAN, sisa kredit Rp 200.000'); as.strictEqual(await aktif(), 'scan');
+    await isi('20*BRS-5KG'); await tekan('Enter'); await tekan('Enter');
+    as.strictEqual(await kasir('cara'), 'tunai'); await tekan('Enter');
+    as.strictEqual(await js(`document.getElementById('kterima').value`), '1400000');
+    await isi('1000'); as.strictEqual(await js(`POS.S.tx.length`), 2, 'uang kurang ditolak');
+    await ketik('1500000'); as.ok((await js(teks('#kkembali'))).includes('100.000'));
+    await tekan('Enter');
+    as.strictEqual(await js(`POS.S.tx.length+'|'+POS.S.tx[2].tunai+'|'+POS.S.tx[2].nota.slice(-3)`), '3|1400000|002', await toast());
+    as.ok((await js(teks('#kstruk'))).includes('Kembali'));
+    await js(`window.__unduh=[]; HTMLAnchorElement.prototype.__k=HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click=function(){window.__unduh.push(this.download+'|'+this.href.slice(0,15))}; 1`);
+    await ok(klik('kasir.unduh', '[data-v="png"]')); await ok(klik('kasir.unduh', '[data-v="jpg"]'));
+    as.ok(/png\|data:image\/png.*jpg\|data:image\/jpe/.test(await js(`window.__unduh.join()`)));
+    await js(`HTMLAnchorElement.prototype.click=HTMLAnchorElement.prototype.__k; 1`);
+    await ok(klik('kasir.selesai')); as.strictEqual(await toast(), 'LUNAS');
+    // Kredit tanpa anggota dikembalikan ke kolom anggota; stok habis ditolak
+    await js(`POS.S.barang.push({k:'NOL',n:'Barang Kosong',akun:'1.1.4.02',harga:1000}); 1`);
+    await isi('NOL'); as.ok((await toast()).includes('habis'));
+    await js(`POS.S.barang.pop(); 1`);
+    await isi('BRS-5KG'); await ketik(''); await tekan('Enter'); await tekan('Enter'); await tekan('ArrowRight'); await tekan('ArrowRight'); await tekan('Enter');
+    as.strictEqual(await aktif(), 'kanggota'); as.strictEqual(await js(`POS.S.tx.length`), 3);
+    await tekan('Escape'); as.strictEqual(await aktif(), 'scan');
+    await js(`POS.F.kasir=POS.kasirBaru(); POS.u.render(); 1`);
 
     // Retur penjualan 1 kg (tunai), pelunasan, setoran
-    await ok(tab('Retur'));
+    await ok(tab('Retur Penjualan'));
     await ok(set('[data-f="retur.tglJ"]', '2027-01-06')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
     await ok(set('[data-f="retur.qJ.0"]', '1')); await ok(klik('retur.simpanJUAL'));
     as.strictEqual(await js(`POS.S.tx.length`), 4, await toast());
     await ok(tab('Piutang & Utang'));
     await ok(set('[data-f="bayar.tgl"]', '2027-01-07')); await ok(set('[data-f="bayar.pelanggan"]', 'Bu Sri')); await ok(set('[data-f="bayar.tunai"]', '300000')); await ok(klik('bayar.terima'));
-    await ok(tab('Kas')); await ok(set('[data-f="kas.tgl"]', '2027-01-10')); await ok(set('[data-f="kas.jumlah"]', '1000000')); await ok(klik('kas.setor'));
+    await ok(tab('Kas & Setoran')); await ok(set('[data-f="kas.tgl"]', '2027-01-10')); await ok(set('[data-f="kas.jumlah"]', '1000000')); await ok(klik('kas.setor'));
     as.strictEqual(await js(`POS.S.tx.length`), 6, await toast());
     // Opname
     await ok(tab('Stok & Opname')); await ok(set('[data-f="opname.tgl"]', '2027-01-11')); await ok(set('[data-f="opname.fisik.BRS-5KG"]', '55')); await ok(klik('opname.simpan'));
     as.strictEqual(await js(`POS.S.tx.length`), 7, await toast());
 
     // Ekspor: tangkap berkas lewat createObjectURL
-    await ok(tab('Ekspor/Impor'));
+    await ok(tab('Sinkron & Backup'));
     as.ok(!(await js(teks('#isi'))).includes('Tidak bisa diekspor'), 'ada galat ekspor: ' + (await js(teks('#isi'))).slice(0, 400));
     await js(`window.__blob=null; var o=URL.createObjectURL; URL.createObjectURL=function(b){window.__blob=b;return o.call(URL,b)}; 1`);
     await ok(klik('x.ekspor')); await tidur(600);
@@ -177,7 +179,7 @@ const K = globalThis.KDMP;
     as.ok(berkas.jurnal.length > 10 && berkas.mutasiStok.length >= 4);
 
     // Hapus transaksi yang dirujuk retur ditolak; hapus setoran boleh
-    await ok(tab('Riwayat'));
+    await ok(tab('Riwayat Transaksi'));
     as.strictEqual(await js(`POS.u.hapusTx(POS.S.tx[1].id)`), false);
     as.ok((await toast()).includes('dirujuk'), await toast());
     as.strictEqual(await js(`POS.S.tx.length`), 7);
@@ -193,7 +195,7 @@ const K = globalThis.KDMP;
     const tplFeb = K.core.posKontrak.bangunTemplat({ unit: 'Sembako', tahun: 2027, bulan: 2, rows: imp.jurnal, barang: imp.barang, mutasi: imp.mutasi, coaDaftar: K.core.coa.daftar, komponen, koperasi: 'KDMP', now: '2027-02-01T08:00:00+07:00', idTemplat: 'T-FEB' });
     const saldo = () => js(`(function(){var h=POS.u.hasil();return JSON.stringify([h.piutang,h.utang])})()`);
     await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(t){window.__tanya=t;return true}; window.alert=function(t){window.__peringatan=t}; 1`);
-    await ok(tab('Ekspor/Impor'));
+    await ok(tab('Sinkron & Backup'));
     // Retur lama yang mendahului transaksi asalnya: template ditolak dengan peringatan, data tetap
     await js(`POS.S.tx.push({id:'asalfeb',urut:998,tgl:'2027-02-02',jenis:'BELI',pemasok:POS.S.pemasok[0].id,faktur:'9',item:[{k:'BRS-5KG',q:1,h:66000}],cara:'tunai'},{id:'terbalik',urut:999,tgl:'2027-01-30',jenis:'RBELI',ref:'asalfeb',item:[{k:'BRS-5KG',q:1}],cara:'tunai'}); 1`);
     await ok(pilihBerkas('x.templat', 'window.__tpl', 'template-feb.json')); await tidur(400);
@@ -201,24 +203,21 @@ const K = globalThis.KDMP;
     as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-UI|9');
     await js(`POS.S.tx.splice(-2); 1`);
     // Retur Februari atas penjualan Januari tetap terhitung sesudah ganti template
-    await ok(tab('Retur'));
+    await ok(tab('Retur Penjualan'));
     await ok(set('[data-f="retur.tglJ"]', '2027-02-01')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
     await ok(set('[data-f="retur.qJ.0"]', '1')); await ok(klik('retur.simpanJUAL'));
     as.strictEqual(await js(`POS.S.tx.length`), 8, await toast());
     const sebelumRetur = await saldo();
-    await ok(tab('Ekspor/Impor'));
+    await ok(tab('Sinkron & Backup'));
     await ok(pilihBerkas('x.templat', 'window.__tpl', 'template-feb.json')); await tidur(600);
     as.ok((await js(`window.__tanya||''`)).includes('Saldo awal piutang dan utang'), 'konfirmasi harus menyebut saldo awal');
     as.ok(!(await js(`window.__tanya||''`)).includes('di akuntansiApp Rp'), 'total per pihak harus cocok: ' + await js(`window.__tanya`));
     as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
     as.strictEqual(await saldo(), sebelumRetur);
     as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
-    // Dua harga untuk barang yang sama: satu baris retur per harga, dan hanya baris yang diisi yang tercatat
-    await ok(tab('Kasir')); await ok(set('[data-f="kasir.tgl"]', '2027-02-02')); await ok(set('[data-f="kasir.pelanggan"]', ''));
-    for (const h of ['70000', '65000']) { await ok(set('[data-f="kasir.k"]', 'BRS-5KG')); await ok(set('[data-f="kasir.q"]', '2')); await ok(set('[data-f="kasir.harga"]', h)); await ok(klik('kasir.tambah')); }
-    await ok(klik('kasir.pas')); await ok(klik('kasir.simpan'));
-    as.strictEqual(await js(`POS.S.tx.length`), 2, await toast());
-    await ok(tab('Retur')); await ok(set('[data-f="retur.tglJ"]', '2027-02-03')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
+    // Dua harga untuk barang yang sama (data transaksi dibuat langsung): satu baris retur per harga
+    as.strictEqual(await js(`POS.u.simpanTx({tgl:'2027-02-02',jenis:'JUAL',pelanggan:null,item:[{k:'BRS-5KG',q:2,harga:70000},{k:'BRS-5KG',q:2,harga:65000}],tunai:270000,bank:0,kredit:0})`), true);
+    await ok(tab('Retur Penjualan')); await ok(set('[data-f="retur.tglJ"]', '2027-02-03')); await ok(set('[data-f="retur.refJ"]', await js(`POS.S.tx[1].id`)));
     as.strictEqual(await js(`document.querySelectorAll('[data-f^="retur.qJ."]').length`), 2);
     await ok(set('[data-f="retur.qJ.1"]', '3')); await ok(klik('retur.simpanJUAL'));
     as.ok((await toast()).includes('melebihi'), await toast());
@@ -228,13 +227,20 @@ const K = globalThis.KDMP;
     as.strictEqual(await js(`document.querySelectorAll('[data-f^="retur.qJ."]')[1].closest('tr').children[3].textContent`), '1');
     await js(`POS.S.tx.splice(1); POS.u.render(); POS.simpan.jadwalkan(POS.S); 1`);
     // Transaksi bertanggal di dalam saldo template ditolak
-    await ok(tab('Kas')); await ok(set('[data-f="kas.tgl"]', '2027-01-31')); await ok(set('[data-f="kas.jumlah"]', '1000')); await ok(klik('kas.setor'));
+    await ok(tab('Kas & Setoran')); await ok(set('[data-f="kas.tgl"]', '2027-01-31')); await ok(set('[data-f="kas.jumlah"]', '1000')); await ok(klik('kas.setor'));
     as.ok((await toast()).includes('saldo template'), 'tanggal mundur harus ditolak: ' + await toast());
     as.strictEqual(await js(`POS.S.tx.length`), 1);
     await kirim('Page.navigate', { url }); await tidur(1500);
     as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
     as.strictEqual(await saldo(), sebelumRetur, 'saldo harus tersimpan');
     as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
+    // Regresi: harga tidak terbawa ke barang lain, scan harus persis, opname kosong, kelebihan bayar, pelanggan direset
+    await js(`POS.S.barang.push({k:'GULA',n:'Gula 1 kg',akun:'1.1.4.02',harga:18000,hargaBeli:15000}); POS.u.pergi('Kasir'); 1`);
+    await ok(tab('Pembelian')); await js(`POS.F.beli.langkah='barang'; POS.u.render(); document.getElementById('bscan').focus(); 1`); await isi('GULA'); as.strictEqual(await js(`POS.F.beli.item[0].h`), 15000);
+    await ok(tab('Stok & Opname')); await ok(set('[data-f="opname.fisik.GULA"]', '5')); await ok(set('[data-f="opname.fisik.GULA"]', ''));
+    await ok(klik('opname.simpan')); as.ok((await toast()).includes('minimal satu'), 'kolom dikosongkan bukan stok 0: ' + await toast());
+    await ok(tab('Piutang & Utang')); await ok(set('[data-f="bayar.pelanggan"]', 'Pak Budi')); await ok(set('[data-f="bayar.tunai"]', '999999999')); await ok(klik('bayar.terima'));
+    as.ok((await toast()).includes('melebihi piutang'), await toast());
     as.deepStrictEqual(galat, []);
     console.log('uji UI POS lolos');
     ws.close();

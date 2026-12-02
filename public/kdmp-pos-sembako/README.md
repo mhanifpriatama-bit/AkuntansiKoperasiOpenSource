@@ -5,13 +5,15 @@ Terhubung ke akuntansiApp lewat dua berkas JSON (spesifikasi kontrak v1.1): **te
 
 ## Alur
 1. akuntansiApp › Data › *Ekspor template POS* (pastikan metode biaya FIFO).
-2. POS › Ekspor/Impor › impor template. Isi harga jual dan saldo awal piutang/utang per pihak di tab Master.
+2. POS › Sinkron & Backup › impor template. Isi harga jual dan saldo awal piutang/utang per pihak di menu Data Master.
 3. Catat transaksi: Kasir, Pembelian, Retur, Piutang & Utang, Opname, Kas.
-4. POS › Ekspor/Impor › *Unduh data POS*, lalu akuntansiApp › Data › *Impor data POS* (pratinjau, titik pulih otomatis, idempoten).
+4. POS › Sinkron & Backup › *Unduh data POS*, lalu akuntansiApp › Data › *Impor data POS* (pratinjau, titik pulih otomatis, idempoten).
 
 ## Tampilan dan barcode
-- Halaman utama adalah **Kasir**. Tab lain dibuka lewat tombol **Menu** di samping judul.
-- **Barcode** disimpan per barang (kolom Barcode di Master; hanya ada di POS, tidak dikirim ke akuntansiApp). Di Kasir, scan memasukkan 1 barang per scan; di Pembelian, scan memilih barang.
+- Halaman utama adalah **Kasir**. Ikon di samping judul langsung membuka halaman: **Penjualan** (Kasir; tombol Retur Penjualan di bawah), **Barang** (Pembelian; Retur Pembelian dan Stok & Opname di bawah), **Keuangan** dan **Pengaturan** (semua formulirnya dalam satu halaman).
+- **Pembelian** berbentuk faktur dengan alur keyboard serupa (`src/js/ui-faktur.js`); tanggal bisa diubah, dan mengisi Jumlah menghitung harga satuan.
+- **Kasir** berbentuk nota dan dipakai dengan keyboard (`src/js/ui-kasir.js`): Enter lanjut, Esc mundur, PgUp/PgDn Qty, `25*` pengali. Tanggal nota mengikuti sistem. Transaksi tersimpan saat struk muncul.
+- **Barcode** disimpan per barang (kolom Barcode di Data Master; hanya ada di POS, tidak dikirim ke akuntansiApp). Di Kasir, scan memasukkan 1 barang per scan; di Pembelian, scan memilih barang.
 - Pemindai fisik (USB/Bluetooth, mode keyboard) cukup diarahkan ke kolom Scan lalu Enter. Tombol **Kamera** muncul bila peramban mendukung `BarcodeDetector` (umumnya Chrome, dan butuh https atau localhost).
 
 ## Perilaku penting
@@ -23,7 +25,7 @@ Terhubung ke akuntansiApp lewat dua berkas JSON (spesifikasi kontrak v1.1): **te
 - Sebelum template dipakai, POS memperingatkan bila posisi stoknya belum lewat atau total piutang/utang per pihak berbeda dari saldo referensi. Template yang lebih lama daripada saldo awal yang sudah digeser ditolak.
 - Retur penjualan dipilih per barang dan harga jual, dinilai pada harga itu. Retur pembelian dipilih per barang.
 - Saldo per pelanggan dan pemasok ikut berkurang oleh retur yang memotong piutang atau utang.
-- Backup lokal (JSON) dan pemulihan ada di tab Ekspor/Impor. IndexedDB per perangkat: unduh backup secara rutin.
+- Backup lokal (JSON) dan pemulihan ada di tab Sinkron & Backup. IndexedDB per perangkat: unduh backup secara rutin.
 
 ## Pengembangan
 ```

@@ -54,7 +54,7 @@
     POS.simpan.jadwalkan(S);
     return true;
   };
-  U.perlu = () => { if (S.tpl) return ''; return '<div class=info>Belum ada template. Buka <b>Menu › Ekspor/Impor</b> dan impor template dari akuntansiApp dulu. <button class=x data-a="tab" data-t="Ekspor/Impor">Buka Ekspor/Impor</button></div>'; };
+  U.perlu = () => { if (S.tpl) return ''; return '<div class=info>Belum ada template. Buka <b>Pengaturan › Sinkron & Backup</b> dan impor template dari akuntansiApp dulu. <button class=x data-a="tab" data-t="Sinkron & Backup">Buka Sinkron & Backup</button></div>'; };
   // Angka gaya Indonesia: "1.500" = 1500 (titik ribuan), "2,5" = 2,5, "2.5" = 2,5 (titik diikuti bukan tiga angka)
   U.ubahBilangan = (v) => {
     let t = String(v).trim();
@@ -63,21 +63,54 @@
     const n = Number(t); return isNaN(n) ? 0 : n;
   };
 
-  const TAB = ['Kasir', 'Pembelian', 'Retur', 'Piutang & Utang', 'Stok & Opname', 'Kas', 'Master', 'Riwayat', 'Ekspor/Impor'];
+  // Kolom formulir yang dikosongkan atau bukan angka tetap kosong, bukan 0 (penting untuk stok fisik opname)
+  const angkaForm = (v) => (/^\s*-?[\d.,]*\d[\d.,]*\s*$/.test(v) ? U.ubahBilangan(v) : '');
+
+  // Satu ikon per kelompok, langsung membuka halamannya (utama). bawah = tombol di kaki halaman utama.
+  // gabung = semua formulir kelompok ditampilkan berurutan dalam satu halaman.
+  const GRUP = [
+    { nama: 'Penjualan', utama: 'Kasir', bawah: ['Retur Penjualan'] },
+    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname'] },
+    { nama: 'Keuangan', utama: 'Keuangan', gabung: ['Piutang & Utang', 'Kas & Setoran', 'Riwayat Transaksi'] },
+    { nama: 'Pengaturan', utama: 'Pengaturan', gabung: ['Data Master', 'Sinkron & Backup'] }
+  ];
+  const grupDari = (t) => GRUP.find((g) => g.utama === t || (g.bawah || g.gabung).includes(t));
+  const idBagian = (t) => 'bag-' + t.replace(/\W+/g, '-');
+  const isiHalaman = () => {
+    const g = grupDari(tab);
+    if (g.gabung) {
+      // Peringatan "belum ada template" cukup sekali per halaman
+      const bagian = g.gabung.map((t) => [t, R[t]()]);
+      return bagian.filter(([, h], i) => h !== U.perlu() || !h || bagian.findIndex((x) => x[1] === h) === i).map(([t, h]) => `<section id="${idBagian(t)}">${h}</section>`).join('');
+    }
+    const bawah = tab === g.utama ? `<div class="bar kaki">${g.bawah.map((t) => `<button class=x data-a="tab" data-t="${U.esc(t)}">${U.esc(t)}</button>`).join('')}</div>` : '';
+    return (R[tab] ? R[tab]() : '') + bawah;
+  };
   let tab = null;
+  // Ikon garis sederhana: keranjang, kardus, dompet, roda gigi
+  const IKON = {
+    Penjualan: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+    Barang: '<path d="M12 3l9 4.5v9L12 21l-9-4.5v-9zM3 7.5l9 4.5 9-4.5M12 12v9"/>',
+    Keuangan: '<path d="M3 7h18v13H3zM3 7l13-4v4M16 13.5h2"/>',
+    Pengaturan: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'
+  };
+  const ikon = (g) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[g]}</svg>`;
 
   function render() {
-    const panel = document.getElementById('menupanel');
-    panel.innerHTML = TAB.map((t) => `<button data-a="tab" data-t="${U.esc(t)}" class="${t === tab ? 'on' : ''}">${U.esc(t)}</button>`).join('');
-    panel.hidden = true;
-    document.getElementById('menu').setAttribute('aria-expanded', 'false');
+    document.getElementById('menubar').innerHTML = GRUP.map((g) => `<button class="grup${grupDari(tab) === g ? ' on' : ''}" data-a="tab" data-t="${U.esc(g.utama)}" data-nama="${U.esc(g.nama)}" aria-label="${U.esc(g.nama)}">${ikon(g.nama)}</button>`).join('');
     const info = S.tpl ? `${U.esc(S.tpl.unit)} · periode ${S.tpl.periode.tahun}-${String(S.tpl.periode.bulan).padStart(2, '0')}` : 'Belum ada template';
     document.getElementById('info').textContent = info;
-    document.getElementById('isi').innerHTML = R[tab] ? R[tab]() : '';
+    document.getElementById('isi').innerHTML = isiHalaman();
     if (U.fokus) { const e = document.getElementById(U.fokus); U.fokus = null; if (e) e.focus(); }
   }
   U.render = render;
-  U.pergi = (t) => { tab = t; render(); window.scrollTo(0, 0); };
+  U.pergi = (t) => {
+    const g = grupDari(t);
+    tab = g.gabung ? g.utama : t;
+    render(); window.scrollTo(0, 0);
+    const bagian = g.gabung && t !== g.utama && document.getElementById(idBagian(t));
+    if (bagian) bagian.scrollIntoView();
+  };
   U.pos = () => tab;
 
   function setJalur(jalur, nilai) {
@@ -106,7 +139,7 @@
     if (t) {
       hasil = daftar.find((x) => x.nama.toLowerCase() === t);
       if (!hasil) { const m = daftar.filter((x) => x.nama.toLowerCase().includes(t)); if (m.length === 1) hasil = m[0]; }
-      if (!hasil) toast('"' + el.value.trim() + '" tidak ada di daftar ' + (el.dataset.j === 'pelanggan' ? 'pelanggan' : 'pemasok') + '. Tambahkan di Menu › Master.', true);
+      if (!hasil) toast('"' + el.value.trim() + '" tidak ada di daftar ' + (el.dataset.j === 'pelanggan' ? 'pelanggan' : 'pemasok') + '. Tambahkan di Pengaturan › Data Master.', true);
     }
     setJalur(el.dataset.f, hasil ? hasil.id : '');
     el.value = hasil ? hasil.nama : '';
@@ -125,7 +158,7 @@
   document.addEventListener('change', (e) => {
     const el = e.target.closest('[data-f]');
     if (el) {
-      const v = el.type === 'checkbox' ? el.checked : el.dataset.t === 'num' ? U.ubahBilangan(el.value) : el.value;
+      const v = el.type === 'checkbox' ? el.checked : el.dataset.t === 'num' ? angkaForm(el.value) : el.value;
       setJalur(el.dataset.f, v);
       if (el.dataset.r) { const g = A[el.dataset.r]; if (g) g(el, e); }
       return;
@@ -143,22 +176,22 @@
     if (r && r.catch) r.catch((x) => toast(String((x && x.message) || x), true));
   });
   A.tab = (el) => U.pergi(el.dataset.t);
-  A.menu = () => { const p = document.getElementById('menupanel'); p.hidden = !p.hidden; document.getElementById('menu').setAttribute('aria-expanded', String(!p.hidden)); };
-  document.addEventListener('click', (e) => { const p = document.getElementById('menupanel'); if (p && !p.hidden && !e.target.closest('#menupanel') && !e.target.closest('#menu')) p.hidden = true; });
-
   POS.mulai = async function () {
     S = await POS.simpan.muat();
     POS.S = S;
-    F.kasir = { tgl: U.hariIni(), pelanggan: '', k: '', q: 1, harga: '', item: [], tunai: 0, bank: 0, kredit: 0 };
-    F.beli = { tgl: U.hariIni(), pemasok: '', faktur: '', k: '', q: 1, h: '', item: [], cara: 'kredit' };
+    resetForm();
+    tab = 'Kasir';
+    render();
+    if (!POS.simpan.tersedia()) toast('IndexedDB tidak tersedia: data hanya di memori. Unduh backup secara rutin.', true);
+  };
+  const resetForm = () => {
+    F.kasir = POS.kasirBaru();
+    F.beli = POS.fakturBaru();
     F.retur = { tglJ: U.hariIni(), refJ: '', caraJ: 'tunai', qJ: {}, tglB: U.hariIni(), refB: '', caraB: 'utang', qB: {} };
     F.bayar = { tgl: U.hariIni(), pelanggan: '', tunai: 0, bank: 0, pemasokId: '', jumlah: 0, dari: 'tunai', tglB: U.hariIni() };
     F.opname = { tgl: U.hariIni(), fisik: {} };
     F.kas = { tgl: U.hariIni(), jumlah: 0 };
     F.ekspor = { dari: '', sampai: '' };
-    tab = 'Kasir';
-    render();
-    if (!POS.simpan.tersedia()) toast('IndexedDB tidak tersedia: data hanya di memori. Unduh backup secara rutin.', true);
   };
-  POS.ganti = (baru) => { S = baru; POS.S = S; };
+  POS.ganti = (baru) => { S = baru; POS.S = S; resetForm(); };
 })(globalThis.POS = globalThis.POS || {});
