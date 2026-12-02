@@ -254,9 +254,36 @@
     <div class=k><h4>Log audit (50 terakhir)</h4><table><tr>${kolom(['Waktu', 'Oleh', 'Aksi', 'Rincian'])}</tr>${D().audit.slice(-50).reverse().map((a) => `<tr><td class=c>${esc(a.ts.slice(0, 19).replace('T', ' '))}</td><td>${esc(a.oleh)}</td><td>${esc(a.aksi)}</td><td class=c>${esc(a.detail)}</td></tr>`).join('')}</table></div>`;
   }
 
+  // ---------- Formulir/kartu: kecilkan dan maksimalkan ----------
+  /** Kunci kartu = tab + judul (+ urutan bila judul kembar), supaya status bertahan saat layar digambar ulang. */
+  function hiasKartu() {
+    const st = S.kartu || (S.kartu = { min: {}, maks: null }), n = {};
+    document.querySelectorAll('main .k').forEach((k) => {
+      const h = k.querySelector('h3,h4'); if (!h) return;
+      const j = h.textContent.trim(); n[j] = (n[j] || 0) + 1;
+      k.dataset.kj = S.tab + '|' + j + '|' + n[j];
+      const bar = document.createElement('div'); bar.className = 'kbar tdk';
+      bar.innerHTML = '<b>' + esc(j) + '</b><span><button type=button data-a=kecil></button><button type=button data-a=maks></button></span>';
+      h.hidden = true; k.insertBefore(bar, k.firstChild); segarKartu(k);
+    });
+  }
+  function segarKartu(k) {
+    const st = S.kartu, key = k.dataset.kj, kecil = !!st.min[key], maks = st.maks === key, b = k.querySelectorAll('.kbar button');
+    k.classList.toggle('kecil', kecil); k.classList.toggle('maks', maks);
+    b[0].textContent = kecil ? '+' : '\u2013'; b[0].title = kecil ? 'Buka formulir' : 'Kecilkan formulir';
+    b[1].textContent = maks ? '\u2750' : '\u25a1'; b[1].title = maks ? 'Pulihkan ukuran' : 'Maksimalkan formulir';
+  }
+  function ubahKartu(el, jenis) {
+    const k = el.closest('.k'), st = S.kartu, key = k.dataset.kj;
+    if (jenis === 'kecil') { if (st.min[key]) delete st.min[key]; else st.min[key] = 1; }
+    else { const lama = st.maks && document.querySelector('main .k[data-kj="' + st.maks.replace(/"/g, '\\"') + '"]'); st.maks = st.maks === key ? null : key; if (lama) segarKartu(lama); }
+    segarKartu(k);
+  }
+
   function render() {
     const isi = { Loket: tabLoket, Anggota: tabAnggota, Pinjaman: tabPinjaman, 'Kas Harian': tabKas, Ekspor: tabEkspor, Laporan: tabLaporan, Impor: tabImpor, Pengaturan: tabPengaturan }[S.tab]();
     $('#akar').innerHTML = `<header><b>USP · Koperasi Merah Putih</b><button data-a=keluar>Kunci</button></header><nav class=tdk>${TABS.map((t) => `<button data-a=tab data-id="${t}" class="${t === S.tab ? 'on' : ''}">${t}</button>`).join('')}</nav><main>${isi}</main>`;
+    hiasKartu();
   }
 
   // ---------- Impor saldo awal ----------
@@ -331,6 +358,8 @@
 
   // ---------- Aksi ----------
   const H = {
+    kecil(el) { ubahKartu(el, 'kecil'); },
+    maks(el) { ubahKartu(el, 'maks'); },
     async buat(el) {
       const f = ambil(el);
       if (f.sandi.length < 8) return pesan('Kata sandi minimal 8 karakter.', true);
@@ -437,6 +466,7 @@
   document.addEventListener('change', (e) => { const el = e.target.closest('[data-a]'); if (el && (el.tagName === 'SELECT' || el.type === 'file' || el.type === 'date') && H[el.dataset.a]) H[el.dataset.a](el); });
   document.addEventListener('input', (e) => { const el = e.target.closest('[data-a]'); if (el && ['cari', 'sim', 'hitung'].includes(el.dataset.a)) H[el.dataset.a](el); });
   document.addEventListener('change', (e) => { if (e.target.name === 'pinjamanId') { aturMode(e.target); hitungSlip(e.target); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.kartu && S.kartu.maks) { const k = document.querySelector('main .k.maks'); S.kartu.maks = null; if (k) segarKartu(k); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('#kunci')) { const b = $('#kunci [data-a]'); if (b) b.click(); } });
   layarMasuk();
 })();

@@ -63,6 +63,19 @@ with sync_playwright() as p:
     mentah = pg.evaluate("SIMPAN.mentah()")
     assert 'Siti' not in json.dumps(mentah), 'data tidak terenkripsi'
     pg.screenshot(path='/tmp/usp-anggota.png')
+    # kartu formulir: kecilkan, maksimalkan, bertahan setelah layar digambar ulang, Esc memulihkan
+    tab('Anggota'); pg.wait_for_selector('main .k .kbar')
+    jml = pg.locator('main .k .kbar').count(); assert jml >= 1, 'kartu tanpa tombol'
+    kartu = pg.locator('main .k:has(.kbar)').first; kartu.locator('[data-a=kecil]').click()
+    assert 'kecil' in kartu.get_attribute('class'), 'kartu tidak mengecil'
+    assert not kartu.locator('input, table, .baris').first.is_visible(), 'isi kartu masih tampak'
+    tab('Pinjaman'); tab('Anggota')
+    assert 'kecil' in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'status kecil hilang setelah gambar ulang'
+    pg.locator('main .k:has(.kbar)').first.locator('[data-a=kecil]').click()
+    pg.locator('main .k:has(.kbar)').first.locator('[data-a=maks]').click()
+    assert 'maks' in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'kartu tidak memaksimal'
+    pg.keyboard.press('Escape')
+    assert 'maks' not in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'Esc tidak memulihkan'
     tab('Loket'); pg.screenshot(path='/tmp/usp-loket.png')
     b.close()
 print('GALAT:', galat if galat else 'tidak ada')
