@@ -31,21 +31,37 @@ th{background:#eef0f4;font-size:12px}td.n,th.n{text-align:right}
 @media(max-width:600px){main{padding:8px}input.n{width:96px}}
 
 header{position:relative}
-.mn{position:relative}
-#menu{background:#fff;color:var(--g);border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer}
-#menupanel{position:absolute;left:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--b);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);min-width:220px;z-index:20;display:flex;flex-direction:column;padding:4px}
-#menupanel[hidden]{display:none}
-#menupanel button{border:0;background:none;text-align:left;padding:11px 14px;font:inherit;color:#1c1f26;border-radius:6px;cursor:pointer}
-#menupanel button:hover{background:#eef0f4}#menupanel button.on{background:var(--m);color:#fff}
+#menubar{display:flex;gap:6px;flex-wrap:wrap}
+#menubar .grup{background:#fff;color:var(--g);border:0;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer}
+#menubar .grup.on{background:var(--m);color:#fff}
 .scan{display:flex;gap:8px;align-items:end;flex-wrap:wrap;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .scan input{flex:1;min-width:200px;font-size:16px}
 #kam{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff}
 #kam video{max-width:92vw;max-height:60vh;border-radius:8px;background:#000}
+#menubar .grup{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:40px;padding:0}
+#menubar .grup svg{pointer-events:none}
+/* Nama kelompok muncul saat penunjuk di atas ikon atau ikon mendapat fokus keyboard */
+#menubar .grup::after{content:attr(data-nama);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1c1f26;color:#fff;font-size:12px;font-weight:400;padding:4px 8px;border-radius:4px;white-space:nowrap;z-index:25;display:none;pointer-events:none}
+@media(hover:hover){#menubar .grup:hover::after,#menubar .grup:focus-visible::after{display:block}}
+.nota .kepala{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.nota input.s{width:70px}.nota #scan{width:100%}.nota tr.pilih td{background:#fff7e6}
+.saranwadah{position:relative}
+.saran{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--b);border-radius:6px;z-index:15;box-shadow:0 6px 16px rgba(0,0,0,.18);min-width:220px}
+.saran[hidden]{display:none}.saran button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;color:#1c1f26}.saran button.on{background:var(--m);color:#fff}
+#kcara{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:4px;border-radius:8px}#kcara:focus{outline:2px solid var(--g)}#kcara button.on{background:var(--m);color:#fff}
+.struk{max-width:420px;font-family:monospace}.struk div{display:flex;justify-content:space-between;gap:12px;white-space:pre-wrap}
+
+.kaki{margin-top:16px}
+.pilihcara{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:4px;border-radius:8px}.pilihcara:focus{outline:2px solid var(--g)}.pilihcara button.on{background:var(--m);color:#fff}
+.nota table input{max-width:100%}.nota #bscan{width:100%}
+.card.lipat{padding:0}.lipat .badan{padding:0 12px 12px;overflow-x:auto}.lipat.tutup .badan{display:none}
+.judulpanel{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:10px 12px;text-align:left;cursor:pointer;color:#1c1f26}
+.judulpanel .tanda{margin-left:auto;font-size:18px;font-weight:600}
 
 </style>
 </head>
 <body>
-<header><h1>KDMP POS Sembako</h1><div class="mn"><button id="menu" data-a="menu" aria-haspopup="true" aria-expanded="false">&#9776; Menu</button><div id="menupanel" hidden></div></div><span id="info"></span><span class="st" id="st"></span></header>
+<header><h1>P.O.S KDMP</h1><div id="menubar"></div><span id="info" hidden></span><span id="st" hidden></span></header>
 <main id="isi"></main>
 <script>
 /*
@@ -433,7 +449,7 @@ header{position:relative}
     const cari = (id) => S.tx.find((a) => a.id === id);
     // Hanya mungkin pada data lama: retur bertanggal sebelum transaksi asalnya
     const terbalik = S.tx.filter((x) => { const a = x.ref && cari(x.ref); return a && lewat(x) && !lewat(a); });
-    if (terbalik.length) return tolak('Retur bertanggal ' + [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') + ' mendahului transaksi asalnya. Di Menu › Riwayat, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.');
+    if (terbalik.length) return tolak('Retur bertanggal ' + [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') + ' mendahului transaksi asalnya. Di Keuangan › Riwayat Transaksi, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.');
     const dibuang = S.tx.filter(lewat).length;
     const H = S.tpl ? hitung(S) : null;
     const saldo = H && H.pihakPada(t.posisiStok);
@@ -524,7 +540,7 @@ header{position:relative}
 <script>
 /*
  * Penyimpanan lokal: satu rekaman state di IndexedDB (database kdmp_pos_sembako), tertunda 300 ms setelah perubahan.
- * Tanpa enkripsi: POS dipakai di perangkat kasir; backup JSON bisa diunduh dari tab Ekspor/Impor.
+ * Tanpa enkripsi: POS dipakai di perangkat kasir; backup JSON bisa diunduh dari tab Sinkron & Backup.
  */
 (function (POS) {
   'use strict';
@@ -548,13 +564,26 @@ header{position:relative}
   }
   async function simpanSekarang(S) {
     clearTimeout(timer);
-    if (db) await req(tx('readwrite').put(JSON.parse(JSON.stringify(S)), 'state'));
+    timer = null;
+    try {
+      if (db) await req(tx('readwrite').put(JSON.parse(JSON.stringify(S)), 'state'));
+    } catch (e) {
+      POS.status && POS.status('GAGAL menyimpan');
+      POS.u && POS.u.toast('Data gagal disimpan. Unduh backup sekarang.', true);
+      return;
+    }
     POS.status && POS.status('Tersimpan ' + new Date().toLocaleTimeString('id-ID'));
   }
   function jadwalkan(S) {
     POS.status && POS.status('Menyimpan…');
     clearTimeout(timer);
     timer = setTimeout(() => simpanSekarang(S), 300);
+  }
+  // Tab ditutup atau aplikasi pindah ke latar sebelum jeda 300 ms: simpan segera
+  const tuntaskan = () => { if (timer && POS.S) simpanSekarang(POS.S); };
+  if (globalThis.addEventListener) {
+    globalThis.addEventListener('pagehide', tuntaskan);
+    globalThis.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tuntaskan(); });
   }
   async function hapusSemua() { if (db) await req(tx('readwrite').delete('state')); }
 
@@ -673,7 +702,7 @@ header{position:relative}
     POS.simpan.jadwalkan(S);
     return true;
   };
-  U.perlu = () => { if (S.tpl) return ''; return '<div class=info>Belum ada template. Buka <b>Menu › Ekspor/Impor</b> dan impor template dari akuntansiApp dulu. <button class=x data-a="tab" data-t="Ekspor/Impor">Buka Ekspor/Impor</button></div>'; };
+  U.perlu = () => { if (S.tpl) return ''; return '<div class=info>Belum ada template. Buka <b>Pengaturan › Sinkron & Backup</b> dan impor template dari akuntansiApp dulu. <button class=x data-a="tab" data-t="Sinkron & Backup">Buka Sinkron & Backup</button></div>'; };
   // Angka gaya Indonesia: "1.500" = 1500 (titik ribuan), "2,5" = 2,5, "2.5" = 2,5 (titik diikuti bukan tiga angka)
   U.ubahBilangan = (v) => {
     let t = String(v).trim();
@@ -682,21 +711,107 @@ header{position:relative}
     const n = Number(t); return isNaN(n) ? 0 : n;
   };
 
-  const TAB = ['Kasir', 'Pembelian', 'Retur', 'Piutang & Utang', 'Stok & Opname', 'Kas', 'Master', 'Riwayat', 'Ekspor/Impor'];
+  // Kolom formulir yang dikosongkan atau bukan angka tetap kosong, bukan 0 (penting untuk stok fisik opname)
+  const angkaForm = (v) => (/^\s*-?[\d.,]*\d[\d.,]*\s*$/.test(v) ? U.ubahBilangan(v) : '');
+
+  // Satu ikon per kelompok, langsung membuka halamannya (utama). bawah = tombol di kaki halaman utama.
+  // gabung = semua formulir kelompok ditampilkan berurutan dalam satu halaman.
+  const GRUP = [
+    { nama: 'Penjualan', utama: 'Kasir', bawah: ['Retur Penjualan'] },
+    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname'] },
+    { nama: 'Keuangan', utama: 'Keuangan', gabung: ['Piutang & Utang', 'Kas & Setoran', 'Riwayat Transaksi'] },
+    { nama: 'Pengaturan', utama: 'Pengaturan', gabung: ['Data Master', 'Sinkron & Backup'] }
+  ];
+  const grupDari = (t) => GRUP.find((g) => g.utama === t || (g.bawah || g.gabung).includes(t));
+  const idBagian = (t) => 'bag-' + t.replace(/\W+/g, '-');
+  const isiHalaman = () => {
+    const g = grupDari(tab);
+    if (g.gabung) {
+      // Peringatan "belum ada template" cukup sekali per halaman
+      const bagian = g.gabung.map((t) => [t, R[t]()]);
+      return bagian.filter(([, h], i) => h !== U.perlu() || !h || bagian.findIndex((x) => x[1] === h) === i).map(([t, h]) => `<section id="${idBagian(t)}">${h}</section>`).join('');
+    }
+    const bawah = tab === g.utama ? `<div class="bar kaki">${g.bawah.map((t) => `<button class=x data-a="tab" data-t="${U.esc(t)}">${U.esc(t)}</button>`).join('')}</div>` : '';
+    return (R[tab] ? R[tab]() : '') + bawah;
+  };
   let tab = null;
+  // Ikon garis sederhana: keranjang, kardus, dompet, roda gigi
+  const IKON = {
+    Penjualan: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+    Barang: '<path d="M12 3l9 4.5v9L12 21l-9-4.5v-9zM3 7.5l9 4.5 9-4.5M12 12v9"/>',
+    Keuangan: '<path d="M3 7h18v13H3zM3 7l13-4v4M16 13.5h2"/>',
+    Pengaturan: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'
+  };
+  const ikon = (g) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[g]}</svg>`;
+
+  // ---------- Panel lipat: tiap kartu formulir bisa dikecilkan menjadi baris judulnya (nota dan faktur dikecualikan)
+  const KUNCI_LIPAT = 'kdmp_pos_lipat';
+  let lipat = {};
+  try { lipat = JSON.parse(localStorage.getItem(KUNCI_LIPAT)) || {}; } catch (e) { /* pilihan hanya diingat selama halaman terbuka */ }
+  const ingat = () => { try { localStorage.setItem(KUNCI_LIPAT, JSON.stringify(lipat)); } catch (e) { /* opsional */ } };
+  const ringkasan = (judul) => {
+    if (!S.tpl && judul !== 'Riwayat transaksi' && !/^(Barang|Pelanggan|Pemasok)$/.test(judul)) return '';
+    const jml = (o) => U.rp(Object.values(o).reduce((s, v) => s + v, 0));
+    if (judul === 'Piutang pelanggan') return jml(U.hasil().piutang);
+    if (judul === 'Utang pemasok') return jml(U.hasil().utang);
+    if (judul === 'Kas & Setoran') { const s = U.hasil().saldoPada(), p = S.tpl.pemetaan; return 'Tunai ' + U.rp(s[p.kasTunai] || 0) + ' · Bank ' + U.rp(s[p.bank] || 0); }
+    if (judul === 'Riwayat transaksi') return S.tx.length + ' transaksi';
+    const daftar = { Barang: S.barang, Pelanggan: S.pelanggan, Pemasok: S.pemasok }[judul];
+    return daftar ? daftar.length + ' data' : '';
+  };
+  const buka = (kartu, terbuka) => {
+    kartu.classList.toggle('tutup', !terbuka);
+    const t = kartu.querySelector('.judulpanel');
+    t.setAttribute('aria-expanded', String(terbuka));
+    t.querySelector('.tanda').textContent = terbuka ? '–' : '+';
+  };
+  const pasangLipat = () => {
+    if (tab === 'Kasir' || tab === 'Pembelian') return;
+    const isi = document.getElementById('isi');
+    const kartu = [...isi.querySelectorAll('.card')];
+    kartu.forEach((c, i) => {
+      const bagian = c.closest('section') || isi;
+      const h3 = c.querySelector('h3'), h2 = bagian.querySelector('h2');
+      const sendiri = bagian.querySelectorAll('.card').length === 1;
+      const asal = (sendiri && h2) || h3 || h2;
+      const judul = asal ? asal.textContent.replace(/^\d+\.\s*/, '') : 'Formulir';
+      if (asal && (asal === h3 || sendiri)) asal.hidden = true;
+      const kunci = tab + '|' + judul;
+      const badan = document.createElement('div');
+      badan.className = 'badan';
+      badan.append(...c.childNodes);
+      const kepala = document.createElement('button');
+      kepala.type = 'button'; kepala.className = 'judulpanel'; kepala.dataset.a = 'panel'; kepala.dataset.kunci = kunci;
+      kepala.innerHTML = `<b>${U.esc(judul)}</b><span class=c>${U.esc(ringkasan(judul))}</span><span class=tanda aria-hidden=true></span>`;
+      c.classList.add('lipat');
+      c.append(kepala, badan);
+      buka(c, kunci in lipat ? lipat[kunci] : i === 0);
+    });
+    if (kartu.length > 1) isi.insertAdjacentHTML('afterbegin', '<div class=bar><button class=x data-a="panel.semua" data-v="1">Buka semua</button><button class=x data-a="panel.semua" data-v="">Tutup semua</button></div>');
+  };
+  A.panel = (el) => { const c = el.parentElement, t = c.classList.contains('tutup'); buka(c, t); lipat[el.dataset.kunci] = t; ingat(); };
+  A['panel.semua'] = (el) => document.querySelectorAll('#isi .card.lipat').forEach((c) => { const t = !!el.dataset.v; buka(c, t); lipat[c.querySelector('.judulpanel').dataset.kunci] = t; ingat(); });
 
   function render() {
-    const panel = document.getElementById('menupanel');
-    panel.innerHTML = TAB.map((t) => `<button data-a="tab" data-t="${U.esc(t)}" class="${t === tab ? 'on' : ''}">${U.esc(t)}</button>`).join('');
-    panel.hidden = true;
-    document.getElementById('menu').setAttribute('aria-expanded', 'false');
+    document.getElementById('menubar').innerHTML = GRUP.map((g) => `<button class="grup${grupDari(tab) === g ? ' on' : ''}" data-a="tab" data-t="${U.esc(g.utama)}" data-nama="${U.esc(g.nama)}" aria-label="${U.esc(g.nama)}">${ikon(g.nama)}</button>`).join('');
     const info = S.tpl ? `${U.esc(S.tpl.unit)} · periode ${S.tpl.periode.tahun}-${String(S.tpl.periode.bulan).padStart(2, '0')}` : 'Belum ada template';
     document.getElementById('info').textContent = info;
-    document.getElementById('isi').innerHTML = R[tab] ? R[tab]() : '';
+    document.getElementById('isi').innerHTML = isiHalaman();
+    pasangLipat();
     if (U.fokus) { const e = document.getElementById(U.fokus); U.fokus = null; if (e) e.focus(); }
   }
   U.render = render;
-  U.pergi = (t) => { tab = t; render(); window.scrollTo(0, 0); };
+  U.pergi = (t) => {
+    const g = grupDari(t);
+    tab = g.gabung ? g.utama : t;
+    render(); window.scrollTo(0, 0);
+    const bagian = g.gabung && t !== g.utama && document.getElementById(idBagian(t));
+    if (bagian) {
+      const c = bagian.querySelector('.card.lipat.tutup');
+      if (c) buka(c, true);
+      bagian.scrollIntoView();
+    }
+  };
   U.pos = () => tab;
 
   function setJalur(jalur, nilai) {
@@ -725,7 +840,7 @@ header{position:relative}
     if (t) {
       hasil = daftar.find((x) => x.nama.toLowerCase() === t);
       if (!hasil) { const m = daftar.filter((x) => x.nama.toLowerCase().includes(t)); if (m.length === 1) hasil = m[0]; }
-      if (!hasil) toast('"' + el.value.trim() + '" tidak ada di daftar ' + (el.dataset.j === 'pelanggan' ? 'pelanggan' : 'pemasok') + '. Tambahkan di Menu › Master.', true);
+      if (!hasil) toast('"' + el.value.trim() + '" tidak ada di daftar ' + (el.dataset.j === 'pelanggan' ? 'pelanggan' : 'pemasok') + '. Tambahkan di Pengaturan › Data Master.', true);
     }
     setJalur(el.dataset.f, hasil ? hasil.id : '');
     el.value = hasil ? hasil.nama : '';
@@ -744,7 +859,7 @@ header{position:relative}
   document.addEventListener('change', (e) => {
     const el = e.target.closest('[data-f]');
     if (el) {
-      const v = el.type === 'checkbox' ? el.checked : el.dataset.t === 'num' ? U.ubahBilangan(el.value) : el.value;
+      const v = el.type === 'checkbox' ? el.checked : el.dataset.t === 'num' ? angkaForm(el.value) : el.value;
       setJalur(el.dataset.f, v);
       if (el.dataset.r) { const g = A[el.dataset.r]; if (g) g(el, e); }
       return;
@@ -762,24 +877,24 @@ header{position:relative}
     if (r && r.catch) r.catch((x) => toast(String((x && x.message) || x), true));
   });
   A.tab = (el) => U.pergi(el.dataset.t);
-  A.menu = () => { const p = document.getElementById('menupanel'); p.hidden = !p.hidden; document.getElementById('menu').setAttribute('aria-expanded', String(!p.hidden)); };
-  document.addEventListener('click', (e) => { const p = document.getElementById('menupanel'); if (p && !p.hidden && !e.target.closest('#menupanel') && !e.target.closest('#menu')) p.hidden = true; });
-
   POS.mulai = async function () {
     S = await POS.simpan.muat();
     POS.S = S;
-    F.kasir = { tgl: U.hariIni(), pelanggan: '', k: '', q: 1, harga: '', item: [], tunai: 0, bank: 0, kredit: 0 };
-    F.beli = { tgl: U.hariIni(), pemasok: '', faktur: '', k: '', q: 1, h: '', item: [], cara: 'kredit' };
+    resetForm();
+    tab = 'Kasir';
+    render();
+    if (!POS.simpan.tersedia()) toast('IndexedDB tidak tersedia: data hanya di memori. Unduh backup secara rutin.', true);
+  };
+  const resetForm = () => {
+    F.kasir = POS.kasirBaru();
+    F.beli = POS.fakturBaru();
     F.retur = { tglJ: U.hariIni(), refJ: '', caraJ: 'tunai', qJ: {}, tglB: U.hariIni(), refB: '', caraB: 'utang', qB: {} };
     F.bayar = { tgl: U.hariIni(), pelanggan: '', tunai: 0, bank: 0, pemasokId: '', jumlah: 0, dari: 'tunai', tglB: U.hariIni() };
     F.opname = { tgl: U.hariIni(), fisik: {} };
     F.kas = { tgl: U.hariIni(), jumlah: 0 };
     F.ekspor = { dari: '', sampai: '' };
-    tab = 'Kasir';
-    render();
-    if (!POS.simpan.tersedia()) toast('IndexedDB tidak tersedia: data hanya di memori. Unduh backup secara rutin.', true);
   };
-  POS.ganti = (baru) => { S = baru; POS.S = S; };
+  POS.ganti = (baru) => { S = baru; POS.S = S; resetForm(); };
 })(globalThis.POS = globalThis.POS || {});
 
 </script>
@@ -791,142 +906,8 @@ header{position:relative}
   'use strict';
   const { A, F, R, u: U } = POS;
   const { esc, rp, qty } = U;
-  const kasir = () => F.kasir;
 
-  const cariBarang = (teks) => {
-    const t = String(teks || '').trim().toLowerCase();
-    if (!t) return null;
-    const S = U.s();
-    return S.barang.find((b) => b.barcode && String(b.barcode).toLowerCase() === t) || S.barang.find((b) => b.k.toLowerCase() === t) || S.barang.find((b) => b.n.toLowerCase() === t) || S.barang.find((b) => b.n.toLowerCase().includes(t)) || S.barang.find((b) => b.k.toLowerCase().startsWith(t));
-  };
-  const tabelItem = (items, kolomHarga, hapusAksi, harga) => items.length
-    ? `<table><tr><th>Barang</th><th class=n>Jumlah</th><th class=n>${kolomHarga}</th><th class=n>Jumlah Rp</th><th></th></tr>${items.map((x, i) => `<tr><td>${esc(x.k)} <span class=c>${esc((U.barang(x.k) || {}).n)}</span></td><td class=n>${qty(x.q)}</td><td class=n>${rp(harga(x))}</td><td class=n>${rp(POS.mesin.bulat(x.q * harga(x)))}</td><td><button class=k data-a="${hapusAksi}" data-i="${i}">hapus</button></td></tr>`).join('')}</table>`
-    : '<p class=c>Belum ada barang.</p>';
   const total = (items, harga) => items.reduce((s, x) => s + POS.mesin.bulat(x.q * harga(x)), 0);
-
-  // ---------- Kasir
-  R['Kasir'] = () => {
-    if (!U.s().tpl) return U.perlu();
-    const S = U.s(), f = kasir();
-    const tot = total(f.item, (x) => x.harga);
-    return `<h2>Kasir — penjualan</h2>${U.datalistBarang()}
-<div class=scan><label style="flex:1">Scan barcode (Enter)<input id=scan autocomplete=off inputmode=text placeholder="Arahkan pemindai ke sini, atau ketik kode lalu Enter" data-enter="kasir.scan"></label>
-${POS.kamera.tersedia() ? '<button class=x data-a="kasir.kamera">Kamera</button>' : ''}</div>
-<div class=card><div class=bar>
-<label>Tanggal<input type=date value="${f.tgl}" data-f="kasir.tgl"></label>
-<label>Pelanggan / anggota <span class=c>(ketik nama, kosongkan untuk Umum)</span>${U.inputOrang('pelanggan', f.pelanggan, 'kasir.pelanggan', { info: 'kinfo', kosong: 'Umum — ketik huruf nama anggota' })}<span id=kinfo class=c>${U.infoPelanggan(f.pelanggan)}</span></label></div>
-<div class=bar><label>Barang (kode / nama)<input list=dlb value="${esc(f.k)}" data-f="kasir.k" data-r="kasir.pilih" style="width:220px"></label>
-<label>Jumlah<input class="n s" value="${f.q}" data-f="kasir.q" data-t=num></label>
-<label>Harga satuan<input class=n value="${f.harga}" data-f="kasir.harga" data-t=num></label>
-<button class=x data-a="kasir.tambah">Masuk keranjang</button></div>
-${f.peringatan ? `<div class=galat id=kpw><b>Tidak masuk keranjang:</b> ${esc(f.peringatan)}</div>` : ''}
-<h3>Keranjang</h3>${tabelItem(f.item, 'Harga', 'kasir.hapus', (x) => x.harga)}
-<p>Total <span class=tot id=ktot>${rp(tot)}</span></p>
-<div class=bar><label>Tunai<input class=n value="${f.tunai || ''}" data-f="kasir.tunai" data-t=num data-r="kasir.sisa"></label>
-<label>Non-tunai (bank/QRIS)<input class=n value="${f.bank || ''}" data-f="kasir.bank" data-t=num data-r="kasir.sisa"></label>
-<label>Kredit (piutang)<input class=n value="${f.kredit || ''}" data-f="kasir.kredit" data-t=num data-r="kasir.sisa"></label>
-<button class=x data-a="kasir.pas">Tunai pas</button></div>
-<p id=ksisa class=c></p>
-<div class=bar><button class=p data-a="kasir.simpan">Simpan penjualan</button><button class=x data-a="kasir.batal">Kosongkan</button></div></div>`;
-  };
-  // Stok harus cukup untuk isi keranjang + tambahan; stok 0 atau kurang = tidak masuk keranjang, muncul peringatan.
-  const stokCukup = (b, tambah) => {
-    const f = kasir(), tersedia = U.hasil().stokTersedia(b.k, f.tgl);
-    const dikeranjang = f.item.filter((x) => x.k === b.k).reduce((s, x) => s + x.q, 0);
-    let pesan = '';
-    if (tersedia <= 1e-9) pesan = 'Stok ' + b.n + ' habis (0).';
-    else if (dikeranjang + tambah > tersedia + 1e-9) pesan = 'Stok ' + b.n + ' tinggal ' + qty(tersedia) + (dikeranjang ? ', di keranjang sudah ' + qty(dikeranjang) : '') + '.';
-    f.peringatan = pesan;
-    if (pesan) { U.toast(pesan, true); return false; }
-    return true;
-  };
-  // Menambah satu barang dari barcode (atau kode barang). Mengembalikan true bila berhasil.
-  const tambahScan = (kode) => {
-    const f = kasir(), b = cariBarang(kode);
-    if (!b) { U.toast('Barcode ' + kode + ' tidak dikenal. Daftarkan di Menu › Master.', true); return false; }
-    const harga = b.harga || 0;
-    if (!(harga > 0)) { U.toast(b.n + ': harga jual belum diisi di Master.', true); return false; }
-    if (!stokCukup(b, 1)) return false;
-    const ada = f.item.find((x) => x.k === b.k && x.harga === harga);
-    if (ada) ada.q += 1; else f.item.push({ k: b.k, q: 1, harga });
-    U.toast(b.n + ' ×1', false);
-    return true;
-  };
-  A['kasir.scan'] = (el) => { const kode = el.value.trim(); if (!kode) return; if (tambahScan(kode)) kasir().peringatan = ''; U.fokus = 'scan'; U.render(); };
-  A['kasir.kamera'] = () => POS.kamera.pindai((kode) => { if (U.pos() === 'Kasir') { if (tambahScan(kode)) kasir().peringatan = ''; U.render(); } }, { terus: true });
-  A['kasir.pilih'] = () => { const f = kasir(), b = cariBarang(f.k); if (b) { f.k = b.k; if (!f.harga) f.harga = b.harga || 0; U.render(); } };
-  A['kasir.tambah'] = () => {
-    const f = kasir(), b = cariBarang(f.k);
-    if (!b) return U.toast('Barang tidak ditemukan di Master.', true);
-    if (!(f.q > 0)) return U.toast('Jumlah harus lebih dari 0.', true);
-    const harga = f.harga || b.harga || 0;
-    if (!(harga > 0)) return U.toast('Isi harga satuan (atau isi harga jual di Master).', true);
-    if (!stokCukup(b, f.q)) return U.render();
-    const ada = f.item.find((x) => x.k === b.k && x.harga === harga);
-    if (ada) ada.q += f.q; else f.item.push({ k: b.k, q: f.q, harga });
-    f.k = ''; f.q = 1; f.harga = ''; f.peringatan = '';
-    U.render();
-  };
-  A['kasir.hapus'] = (el) => { kasir().item.splice(+el.dataset.i, 1); U.render(); };
-  A['kasir.pas'] = () => { const f = kasir(); f.tunai = total(f.item, (x) => x.harga); f.bank = 0; f.kredit = 0; U.render(); };
-  A['kasir.sisa'] = () => {
-    const f = kasir(), tot = total(f.item, (x) => x.harga), s = tot - (f.tunai || 0) - (f.bank || 0) - (f.kredit || 0);
-    const e = document.getElementById('ksisa');
-    if (e) { e.textContent = s === 0 ? 'Pembayaran pas.' : s > 0 ? 'Kurang ' + rp(s) : 'Lebih ' + rp(-s) + ' (kembalian tidak dicatat; isi tunai sebesar total).'; e.className = s === 0 ? 'ok' : 'no'; }
-  };
-  A['kasir.batal'] = () => { Object.assign(kasir(), { item: [], tunai: 0, bank: 0, kredit: 0, k: '', q: 1, harga: '', peringatan: '' }); U.render(); };
-  A['kasir.simpan'] = () => {
-    const f = kasir(), tot = total(f.item, (x) => x.harga);
-    if (!f.item.length) return U.toast('Belum ada barang.', true);
-    if ((f.tunai || 0) + (f.bank || 0) + (f.kredit || 0) !== tot) return U.toast('Pembayaran harus sama dengan total ' + rp(tot) + '.', true);
-    if (f.kredit > 0 && !f.pelanggan) return U.toast('Penjualan kredit butuh pelanggan terdaftar (bukan Umum).', true);
-    if (U.simpanTx({ tgl: f.tgl, jenis: 'JUAL', pelanggan: f.pelanggan || null, item: f.item.map((x) => ({ ...x })), tunai: f.tunai || 0, bank: f.bank || 0, kredit: f.kredit || 0 })) {
-      Object.assign(f, { item: [], tunai: 0, bank: 0, kredit: 0 }); U.toast('Penjualan ' + rp(tot) + ' tersimpan'); U.render();
-    }
-  };
-
-  // ---------- Pembelian
-  R['Pembelian'] = () => {
-    if (!U.s().tpl) return U.perlu();
-    const S = U.s(), f = F.beli;
-    const tot = total(f.item, (x) => x.h);
-    return `<h2>Pembelian dari pemasok</h2>${U.datalistBarang()}
-<div class=scan><label style="flex:1">Scan barcode barang (Enter)<input id=bscan autocomplete=off data-enter="beli.scan"></label>
-${POS.kamera.tersedia() ? '<button class=x data-a="beli.kamera">Kamera</button>' : ''}</div>
-<div class=card><div class=bar><label>Tanggal<input type=date value="${f.tgl}" data-f="beli.tgl"></label>
-<label>Pemasok${U.inputOrang('pemasok', f.pemasok, 'beli.pemasok', { kosong: 'ketik huruf nama pemasok' })}</label>
-<label>No. faktur<input value="${esc(f.faktur)}" data-f="beli.faktur"></label>
-<label>Pembayaran<select data-f="beli.cara">${U.opt([['kredit', 'Kredit (utang usaha)'], ['tunai', 'Tunai'], ['bank', 'Bank']], f.cara)}</select></label></div>
-<div class=bar><label>Barang (kode / nama)<input list=dlb value="${esc(f.k)}" data-f="beli.k" style="width:220px"></label>
-<label>Jumlah<input class="n s" value="${f.q}" data-f="beli.q" data-t=num></label>
-<label>Harga beli satuan<input id=beli-h class=n value="${f.h}" data-f="beli.h" data-t=num></label>
-<button class=x data-a="beli.tambah">+ Tambah</button></div>
-${tabelItem(f.item, 'Harga beli', 'beli.hapus', (x) => x.h)}
-<p>Total <span class=tot>${rp(tot)}</span></p>
-<div class=bar><button class=p data-a="beli.simpan">Simpan pembelian</button></div></div>`;
-  };
-  const pilihScanBeli = (kode) => { const b = cariBarang(kode); if (!b) return U.toast('Barcode ' + kode + ' tidak dikenal. Daftarkan di Menu › Master.', true); F.beli.k = b.k; F.beli.h = F.beli.h || b.hargaBeli || ''; U.fokus = 'beli-h'; U.render(); };
-  A['beli.scan'] = (el) => { const kode = el.value.trim(); if (kode) pilihScanBeli(kode); };
-  A['beli.kamera'] = () => POS.kamera.pindai((kode) => { if (U.pos() === 'Pembelian') pilihScanBeli(kode); });
-  A['beli.tambah'] = () => {
-    const f = F.beli, b = cariBarang(f.k);
-    if (!b) return U.toast('Barang tidak ditemukan di Master.', true);
-    if (!(f.q > 0) || !(f.h > 0)) return U.toast('Isi jumlah dan harga beli.', true);
-    const ada = f.item.find((x) => x.k === b.k);
-    if (ada) { const n = ada.q * ada.h + f.q * f.h; ada.q += f.q; ada.h = n / ada.q; } else f.item.push({ k: b.k, q: f.q, h: f.h });
-    f.k = ''; f.q = 1; f.h = '';
-    U.render();
-  };
-  A['beli.hapus'] = (el) => { F.beli.item.splice(+el.dataset.i, 1); U.render(); };
-  A['beli.simpan'] = () => {
-    const f = F.beli;
-    if (!f.item.length) return U.toast('Belum ada barang.', true);
-    if (!f.pemasok) return U.toast('Pilih pemasok (tambah di Master bila belum ada).', true);
-    if (U.simpanTx({ tgl: f.tgl, jenis: 'BELI', pemasok: f.pemasok, faktur: f.faktur, item: f.item.map((x) => ({ ...x })), cara: f.cara })) {
-      f.item.forEach((x) => { const b = U.barang(x.k); if (b) b.hargaBeli = x.h; });
-      Object.assign(f, { item: [], faktur: '' }); U.toast('Pembelian tersimpan'); U.render();
-    }
-  };
 
   // ---------- Retur
   const labelTx = (t) => U.tglId(t.tgl) + ' · ' + (t.jenis === 'JUAL' ? U.namaPelanggan(t.pelanggan) + ' · ' + rp(POS.mesin.totalJual(t)) : U.namaPemasok(t.pemasok) + ' · faktur ' + (t.faktur || '-') + ' · ' + rp(total(t.item, (x) => x.h)));
@@ -942,11 +923,15 @@ ${tabelItem(f.item, 'Harga beli', 'beli.hapus', (x) => x.h)}
 ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th class=n>Dibeli/dijual</th><th class=n>Masih bisa diretur</th><th>Jumlah retur</th></tr>${baris}</table>` : '<p class=c>Pilih transaksi asal.</p>'}
 <div class=bar><button class=p data-a="retur.simpan${jenis}">Simpan retur</button></div></div>`;
   };
-  R['Retur'] = () => {
+  R['Retur Penjualan'] = () => {
     if (!U.s().tpl) return U.perlu();
     const f = F.retur;
-    return '<h2>Retur</h2>' + blokRetur('Retur penjualan (barang kembali ke stok)', 'JUAL', f.tglJ, f.refJ, f.caraJ, f.qJ, [['tunai', 'Tunai'], ['bank', 'Bank'], ['piutang', 'Kurangi piutang']], 'qJ')
-      + blokRetur('Retur pembelian (barang kembali ke pemasok)', 'BELI', f.tglB, f.refB, f.caraB, f.qB, [['utang', 'Kurangi utang'], ['tunai', 'Tunai'], ['bank', 'Bank']], 'qB');
+    return '<h2>Retur penjualan</h2>' + blokRetur('Retur penjualan (barang kembali ke stok)', 'JUAL', f.tglJ, f.refJ, f.caraJ, f.qJ, [['tunai', 'Tunai'], ['bank', 'Bank'], ['piutang', 'Kurangi piutang']], 'qJ');
+  };
+  R['Retur Pembelian'] = () => {
+    if (!U.s().tpl) return U.perlu();
+    const f = F.retur;
+    return '<h2>Retur pembelian</h2>' + blokRetur('Retur pembelian (barang kembali ke pemasok)', 'BELI', f.tglB, f.refB, f.caraB, f.qB, [['utang', 'Kurangi utang'], ['tunai', 'Tunai'], ['bank', 'Bank']], 'qB');
   };
   A['retur.segar'] = () => { F.retur.qJ = {}; F.retur.qB = {}; U.render(); };
   const simpanRetur = (jenis) => {
@@ -973,9 +958,6 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
     if (!U.s().tpl) return U.perlu();
     const S = U.s(), H = U.hasil(), f = F.bayar;
     const totP = Object.values(H.piutang).reduce((s, v) => s + v, 0), totU = Object.values(H.utang).reduce((s, v) => s + v, 0);
-    const ref = S.tpl.saldoReferensi || {};
-    const selisih = (kode, v, nama) => { const r = Object.keys(ref).filter((k) => k.startsWith(kode)).reduce((s, k) => s + ref[k], 0); return Math.abs(r - 0) > 0 && false ? '' : ''; };
-    void selisih;
     return `<h2>Piutang pelanggan &amp; utang pemasok</h2><div class=grid2>
 <div class=card><h3>Piutang pelanggan</h3><table><tr><th>Pelanggan</th><th class=n>Saldo</th></tr>${S.pelanggan.map((p) => `<tr><td>${esc(p.nama)}</td><td class=n>${rp(H.piutang[p.id] || 0)}</td></tr>`).join('') || '<tr><td colspan=2 class=c>Belum ada pelanggan</td></tr>'}<tr><th>Jumlah</th><th class=n>${rp(totP)}</th></tr></table>
 <h3>Terima pelunasan</h3><div class=bar><label>Tanggal<input type=date value="${f.tgl}" data-f="bayar.tgl"></label>
@@ -985,18 +967,22 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
 <h3>Bayar utang</h3><div class=bar><label>Tanggal<input type=date value="${f.tglB}" data-f="bayar.tglB"></label>
 <label>Pemasok${U.inputOrang('pemasok', f.pemasokId, 'bayar.pemasokId', { kosong: 'ketik huruf nama', label: (p) => 'utang ' + rp(H.utang[p.id] || 0) })}</label></div>
 <div class=bar><label>Jumlah<input class=n value="${f.jumlah || ''}" data-f="bayar.jumlah" data-t=num></label><label>Dari<select data-f="bayar.dari">${U.opt([['tunai', 'Kas tunai'], ['bank', 'Bank']], f.dari)}</select></label><button class=p data-a="bayar.bayar">Simpan</button></div></div></div>
-<p class=c>Saldo awal piutang/utang per pihak diisi di tab Master. Jumlahnya harus sama dengan saldo Piutang/Utang di akuntansiApp (lihat saldo referensi di tab Ekspor/Impor).</p>`;
+<p class=c>Saldo awal piutang/utang per pihak diisi di menu Data Master. Jumlahnya harus sama dengan saldo Piutang/Utang di akuntansiApp (lihat saldo referensi di tab Sinkron & Backup).</p>`;
   };
   A['bayar.terima'] = () => {
     const f = F.bayar;
     if (!f.pelanggan) return U.toast('Pilih pelanggan.', true);
     if (!((f.tunai || 0) + (f.bank || 0) > 0)) return U.toast('Isi jumlah.', true);
+    const piutang = U.hasil().piutang[f.pelanggan] || 0;
+    if ((f.tunai || 0) + (f.bank || 0) > piutang) return U.toast('Pelunasan melebihi piutang pelanggan (' + rp(piutang) + ').', true);
     if (U.simpanTx({ tgl: f.tgl, jenis: 'PELUNASAN', pelanggan: f.pelanggan, tunai: f.tunai || 0, bank: f.bank || 0 })) { f.tunai = 0; f.bank = 0; U.toast('Pelunasan tersimpan'); U.render(); }
   };
   A['bayar.bayar'] = () => {
     const f = F.bayar;
     if (!f.pemasokId) return U.toast('Pilih pemasok.', true);
     if (!(f.jumlah > 0)) return U.toast('Isi jumlah.', true);
+    const utang = U.hasil().utang[f.pemasokId] || 0;
+    if (f.jumlah > utang) return U.toast('Pembayaran melebihi utang ke pemasok (' + rp(utang) + ').', true);
     if (U.simpanTx({ tgl: f.tglB, jenis: 'BAYAR', pemasok: f.pemasokId, jumlah: f.jumlah, dari: f.dari })) { f.jumlah = 0; U.toast('Pembayaran tersimpan'); U.render(); }
   };
 
@@ -1022,10 +1008,10 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
   };
 
   // ---------- Kas
-  R['Kas'] = () => {
+  R['Kas & Setoran'] = () => {
     if (!U.s().tpl) return U.perlu();
     const H = U.hasil(), s = H.saldoPada(), p = U.s().tpl.pemetaan, f = F.kas;
-    return `<h2>Kas &amp; setoran</h2><div class=card><table><tr><th>Akun</th><th class=n>Saldo menurut POS</th></tr><tr><td>${esc(p.kasTunai)} Kas tunai</td><td class=n>${rp(s[p.kasTunai] || 0)}</td></tr><tr><td>${esc(p.bank)} Bank</td><td class=n>${rp(s[p.bank] || 0)}</td></tr></table>
+    return `<h2>Kas &amp; Setoran</h2><div class=card><table><tr><th>Akun</th><th class=n>Saldo menurut POS</th></tr><tr><td>${esc(p.kasTunai)} Kas tunai</td><td class=n>${rp(s[p.kasTunai] || 0)}</td></tr><tr><td>${esc(p.bank)} Bank</td><td class=n>${rp(s[p.bank] || 0)}</td></tr></table>
 <h3>Setor kas tunai ke bank</h3><div class=bar><label>Tanggal<input type=date value="${f.tgl}" data-f="kas.tgl"></label><label>Jumlah<input class=n value="${f.jumlah || ''}" data-f="kas.jumlah" data-t=num></label><button class=p data-a="kas.setor">Simpan setoran</button></div>
 <p class=c>Saldo dihitung dari saldo referensi template ditambah semua transaksi POS.</p></div>`;
   };
@@ -1039,7 +1025,572 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
 </script>
 <script>
 /*
- * Tab Master (barang, pelanggan, pemasok), Riwayat, dan Ekspor/Impor (template, data POS, backup).
+ * Kasir berbentuk nota, dipakai penuh dengan keyboard.
+ * Langkah: barang -> anggota -> cara -> bayar (tunai/campuran) -> struk (sudah tersimpan) -> nota baru.
+ */
+(function (POS) {
+  'use strict';
+  const { A, F, R, u: U } = POS;
+  const { esc, rp, qty } = U;
+  const CARA = [['tunai', 'Tunai'], ['bank', 'Bank'], ['kredit', 'Kredit'], ['campuran', 'Campuran']];
+  const baru = () => ({ item: [], sel: -1, langkah: 'barang', pelanggan: '', teksAnggota: '', cara: 'tunai', diterima: '', campur: { tunai: '', bank: '', kredit: '' }, struk: null, saran: [], pilih: 0, peringatan: '' });
+  const f = () => F.kasir;
+  const jumlah = (x) => POS.mesin.bulat(x.q * x.harga);
+  const total = () => f().item.reduce((s, x) => s + jumlah(x), 0);
+  const el = (id) => document.getElementById(id);
+
+  /** Nomor nota ddmmyy-nnn, urut per hari. */
+  const nomorNota = (tgl) => {
+    const [y, m, d] = tgl.split('-');
+    const akhir = U.s().tx.filter((t) => t.jenis === 'JUAL' && t.tgl === tgl && t.nota).reduce((n, t) => Math.max(n, +t.nota.split('-')[1] || 0), 0);
+    return d + m + y.slice(2) + '-' + String(akhir + 1).padStart(3, '0');
+  };
+
+  const fokus = () => {
+    const id = { barang: 'scan', anggota: 'kanggota', cara: 'kcara', bayar: f().cara === 'campuran' ? 'kc-tunai' : 'kterima', struk: 'kselesai' }[f().langkah];
+    const e = el(id);
+    if (e) { e.focus(); if (e.select) e.select(); }
+  };
+  const gambar = () => { U.render(); fokus(); };
+  const ke = (langkah) => { f().langkah = langkah; f().saran = []; f().peringatan = ''; gambar(); };
+  const tolak = (pesan) => { f().peringatan = pesan; U.toast(pesan, true); gambar(); };
+
+  R['Kasir'] = () => {
+    if (!U.s().tpl) return U.perlu();
+    const k = f(), hari = U.hariIni(), tot = total();
+    if (k.langkah === 'struk') return strukHtml(k.struk);
+    setTimeout(() => { if (U.pos() === 'Kasir' && !(document.activeElement && document.activeElement.closest('#isi'))) fokus(); });
+    const isiBarang = k.langkah === 'barang';
+    // Tanggal sistem yang sudah tercakup template tidak bisa dipakai: beri tahu sebelum kasir mengisi nota
+    const terkunci = POS.mesin.cekTanggal(U.s(), { tgl: hari });
+    const baris = k.item.map((x, i) => `<tr class="${isiBarang && i === (k.sel < 0 ? k.item.length - 1 : k.sel) ? 'pilih' : ''}"><td><input class="n s" value="${String(x.q).replace('.', ',')}" data-qty="${i}" aria-label="Qty"${isiBarang ? '' : ' disabled'}></td><td>${esc((U.barang(x.k) || {}).n || x.k)}</td><td class=n>${rp(x.harga)}</td><td class=n>${rp(jumlah(x))}</td></tr>`).join('');
+    const akhir = isiBarang
+      ? `<tr><td class=c></td><td class=saranwadah><input id=scan autocomplete=off placeholder="Ketik nama / scan barcode"><div id=ksaran class=saran hidden></div></td><td></td><td></td></tr>`
+      : `<tr class=jml><th colspan=3>TOTAL</th><th class=n id=ktot>${rp(tot)}</th></tr>`;
+    let bayar = '';
+    if (!isiBarang) {
+      bayar = `<div class=bar><label class=saranwadah>Anggota (nomor / nama, boleh kosong)<input id=kanggota autocomplete=off value="${esc(k.teksAnggota)}"${k.langkah === 'anggota' ? '' : ' disabled'}><div id=ksaran class=saran hidden></div></label></div>`;
+      if (k.langkah !== 'anggota') bayar += `<div id=kcara tabindex=0 role=radiogroup aria-label="Cara bayar">${CARA.map(([v, l]) => `<button class="x${v === k.cara ? ' on' : ''}" role=radio aria-checked="${v === k.cara}" tabindex=-1 data-a="kasir.cara" data-v="${v}">${l}</button>`).join('')}</div>`;
+      if (k.langkah === 'bayar') {
+        bayar += k.cara === 'campuran'
+          ? `<div class=bar>${CARA.slice(0, 3).map(([v, l]) => `<label>${l}<input class=n id=kc-${v} data-campur="${v}" value="${esc(k.campur[v])}"></label>`).join('')}</div>`
+          : `<div class=bar><label>Uang diterima<input class=n id=kterima value="${esc(k.diterima)}"></label></div>`;
+        bayar += '<p id=kkembali class=tot></p>';
+      }
+    }
+    return `<h2>PENJUALAN</h2><div class="card nota">
+${terkunci ? `<div class=galat>${esc(terkunci)}</div>` : ''}
+<div class=kepala><span>No. Nota: <b id=knota>${nomorNota(hari)}</b></span><span>Tanggal: <b id=ktgl>${U.tglId(hari)}</b></span></div>
+<table><tr><th>Qty</th><th>Barang</th><th class=n>Harga satuan</th><th class=n>Jumlah</th></tr>${baris}${akhir}</table>
+${k.peringatan ? `<div class=galat id=kpw>${esc(k.peringatan)}</div>` : ''}${bayar}
+<p class=c>${isiBarang ? 'Enter: tambah / selesai (kolom kosong) · PgUp/PgDn: Qty · ↑↓: pilih baris · 25*: jumlah · Esc: batalkan nota' : 'Enter: lanjut · ←→: pilih cara bayar · Esc: mundur'}</p>
+${isiBarang && POS.kamera.tersedia() ? '<button class=x data-a="kasir.kamera">Kamera</button> ' : ''}<button class=x data-a="kasir.lanjut">Lanjut (Enter)</button></div>`;
+  };
+
+  // ---------- Barang
+  const cariPersis = (teks) => {
+    const t = teks.toLowerCase(), B = U.s().barang;
+    return B.find((b) => b.barcode && String(b.barcode).toLowerCase() === t) || B.find((b) => b.k.toLowerCase() === t) || B.find((b) => b.n.toLowerCase() === t);
+  };
+  /** Mengubah Qty baris i menjadi q (0 = baris dihapus). Ditolak bila melebihi stok. */
+  const aturQty = (i, q) => {
+    const k = f(), x = k.item[i];
+    if (!x) return false;
+    if (!(q > 0)) { k.item.splice(i, 1); k.sel = -1; return true; }
+    if (q > x.q && !stokCukup(x.k, q)) return false;
+    x.q = Math.round(q * 1e6) / 1e6;
+    return true;
+  };
+  const stokCukup = (kode, q) => {
+    const ada = U.hasil().stokTersedia(kode, U.hariIni()), nama = (U.barang(kode) || {}).n;
+    if (q <= ada + 1e-9) return true;
+    f().peringatan = ada <= 1e-9 ? 'Stok ' + nama + ' habis (0).' : 'Stok ' + nama + ' tinggal ' + qty(ada) + '.';
+    U.toast(f().peringatan, true);
+    return false;
+  };
+  const tambah = (b, q) => {
+    const k = f();
+    if (!(b.harga > 0)) return tolak(b.n + ': harga jual belum diisi di Data Master.');
+    const i = k.item.findIndex((x) => x.k === b.k);
+    const jadi = (i < 0 ? 0 : k.item[i].q) + q;
+    k.peringatan = '';
+    if (stokCukup(b.k, jadi)) {
+      if (i < 0) k.item.push({ k: b.k, q, harga: b.harga }); else k.item[i].q = jadi;
+      k.sel = i;
+    }
+    k.saran = [];
+    gambar();
+  };
+  const pecah = (teks) => {
+    const m = teks.trim().match(/^([\d.,]+)\s*\*\s*(.*)$/);
+    return m ? { q: U.ubahBilangan(m[1]), t: m[2].trim() } : { q: 1, t: teks.trim() };
+  };
+  const enterBarang = () => {
+    const k = f(), e = el('scan'), { q, t } = pecah(e.value);
+    if (!e.value.trim()) { if (k.item.length) ke('anggota'); return; }
+    const b = cariPersis(t) || (k.saran[k.pilih] && U.barang(k.saran[k.pilih].v));
+    if (!t || !(q > 0)) return;
+    if (!b) { U.toast('"' + t + '" tidak dikenal. Daftarkan di Pengaturan › Data Master.', true); e.select(); return; }
+    tambah(b, q);
+  };
+
+  // ---------- Anggota (autocomplete nomor atau nama)
+  const labelOrang = (p) => (p.noAnggota ? p.noAnggota + ' - ' : '') + p.nama;
+  const cariOrang = (t) => U.s().pelanggan.filter((p) => p.nama.toLowerCase().includes(t) || String(p.noAnggota || '').toLowerCase().includes(t));
+  const enterAnggota = () => {
+    const k = f(), t = el('kanggota').value.trim();
+    let p = null;
+    if (t) {
+      const l = t.toLowerCase();
+      p = U.s().pelanggan.find((x) => String(x.noAnggota || '').toLowerCase() === l || labelOrang(x).toLowerCase() === l)
+        || (k.saran[k.pilih] && U.s().pelanggan.find((x) => x.id === k.saran[k.pilih].v));
+      if (!p) return U.toast('"' + t + '" tidak ada di daftar anggota/pelanggan.', true);
+    }
+    k.pelanggan = p ? p.id : ''; k.teksAnggota = p ? labelOrang(p) : '';
+    ke('cara');
+  };
+
+  const tampilSaran = () => {
+    const k = f(), e = el('ksaran');
+    if (!e) return;
+    e.hidden = !k.saran.length;
+    e.innerHTML = k.saran.map((s, i) => `<button type=button tabindex=-1 class="${i === k.pilih ? 'on' : ''}" data-a="kasir.saran" data-i="${i}">${esc(s.l)}</button>`).join('');
+  };
+  const perbaruiSaran = (input) => {
+    const k = f();
+    const barang = input.id === 'scan';
+    const t = (barang ? pecah(input.value).t : input.value.trim()).toLowerCase();
+    let hasil = [];
+    if (t && barang) hasil = U.s().barang.filter((b) => b.n && (b.n.toLowerCase().includes(t) || b.k.toLowerCase().startsWith(t))).map((b) => ({ v: b.k, l: b.n }));
+    // Deretan angka panjang = barcode: jangan menebak barang lain
+    if (barang && /^\d{6,}$/.test(t)) hasil = [];
+    if (t && !barang) hasil = cariOrang(t).map((p) => ({ v: p.id, l: labelOrang(p) }));
+    k.saran = hasil.slice(0, 8); k.pilih = 0;
+    tampilSaran();
+  };
+  A['kasir.saran'] = (btn) => { f().pilih = +btn.dataset.i; const s = f().saran[f().pilih]; if (f().langkah === 'barang') tambah(U.barang(s.v), pecah(el('scan').value).q); else { el('kanggota').value = s.l; enterAnggota(); } };
+
+  // ---------- Pembayaran
+  const angka = (v) => U.ubahBilangan(v || 0);
+  /** Pembagian pembayaran yang dicatat (uang kembalian tidak ikut dicatat). */
+  const rincian = () => {
+    const k = f(), tot = total();
+    let tunai = 0, bank = 0, kredit = 0, diterima = 0;
+    if (k.cara === 'bank') bank = tot;
+    else if (k.cara === 'kredit') kredit = tot;
+    else if (k.cara === 'tunai') { diterima = angka(k.diterima); tunai = tot; }
+    else { diterima = angka(k.campur.tunai); bank = angka(k.campur.bank); kredit = angka(k.campur.kredit); tunai = tot - bank - kredit; }
+    const kembali = k.cara === 'tunai' || k.cara === 'campuran' ? diterima - tunai : 0;
+    return { tunai, bank, kredit, diterima, kembali, sah: tunai >= 0 && bank >= 0 && kredit >= 0 && kembali >= 0 };
+  };
+  const hitungKembali = () => {
+    const e = el('kkembali'); if (!e) return;
+    const r = rincian();
+    e.textContent = r.sah ? 'Kembali ' + rp(r.kembali) : r.tunai < 0 ? 'Bank + kredit melebihi total' : 'Kurang ' + rp(-r.kembali);
+    e.className = 'tot ' + (r.sah ? 'ok' : 'no');
+  };
+  const simpan = () => {
+    const k = f(), r = rincian(), tgl = U.hariIni(), tot = total();
+    if (!r.sah) return U.toast('Pembayaran belum sesuai dengan total ' + rp(tot) + '.', true);
+    if (r.kredit > 0 && !k.pelanggan) { ke('anggota'); return U.toast('Penjualan kredit butuh anggota/pelanggan terdaftar.', true); }
+    const nota = nomorNota(tgl), item = k.item.map((x) => ({ ...x }));
+    if (!U.simpanTx({ tgl, jenis: 'JUAL', nota, pelanggan: k.pelanggan || null, item, tunai: r.tunai, bank: r.bank, kredit: r.kredit })) return;
+    k.struk = { nota, tgl, anggota: k.teksAnggota || 'Umum', baris: item.map((x) => ({ n: (U.barang(x.k) || {}).n || x.k, q: x.q, harga: x.harga, jumlah: jumlah(x) })), total: tot, ...r };
+    ke('struk');
+  };
+  A['kasir.cara'] = (btn) => { f().cara = btn.dataset.v; pilihCara(); };
+  const pilihCara = () => {
+    const k = f();
+    if (k.cara === 'kredit' && !k.pelanggan) { ke('anggota'); return U.toast('Penjualan kredit butuh anggota/pelanggan terdaftar.', true); }
+    if (k.cara === 'bank' || k.cara === 'kredit') return simpan();
+    k.diterima = String(total()); k.campur = { tunai: String(total()), bank: '', kredit: '' };
+    ke('bayar'); hitungKembali();
+  };
+
+  // ---------- Struk
+  /** Isi struk sebagai [kiri, kanan] per baris; dipakai untuk tampilan dan gambar unduhan. */
+  const barisStruk = (s) => [['KDMP POS Sembako', ''], ['Nota ' + s.nota, U.tglId(s.tgl)], ['Anggota: ' + s.anggota, ''], null]
+    .concat(...s.baris.map((b) => [[b.n, ''], ['  ' + qty(b.q) + ' x ' + rp(b.harga), rp(b.jumlah)]]))
+    .concat([null, ['TOTAL', rp(s.total)]], s.diterima ? [['Uang diterima', rp(s.diterima)], ['Kembali', rp(s.kembali)]] : [], s.bank ? [['Bank', rp(s.bank)]] : [], s.kredit ? [['Kredit', rp(s.kredit)]] : []);
+  const strukHtml = (s) => {
+    setTimeout(() => { const e = el('kselesai'); if (e) e.focus(); });
+    return `<h2>PENJUALAN</h2><div class="card struk" id=kstruk>${barisStruk(s).map((b) => (b ? `<div><span>${esc(b[0])}</span><span>${esc(b[1])}</span></div>` : '<hr>')).join('')}</div>
+<div class="bar strukaksi"><button class=p id=kselesai data-a="kasir.selesai">Selesai (Enter)</button><button class=x data-a="kasir.unduh" data-v="png">Unduh PNG</button><button class=x data-a="kasir.unduh" data-v="jpg">Unduh JPG</button></div>`;
+  };
+  A['kasir.unduh'] = (btn) => {
+    const s = f().struk, jenis = btn.dataset.v, L = 420, T = 22;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const huruf = '14px monospace';
+    g.font = huruf;
+    // Baris yang terlalu lebar dipecah agar nama dan angka tidak bertumpuk
+    const baris = [];
+    barisStruk(s).forEach((b) => {
+      if (!b) return baris.push(null);
+      let kiri = b[0];
+      const muat = L - 32 - (b[1] ? g.measureText(b[1]).width + 12 : 0);
+      while (g.measureText(kiri).width > muat) { let n = kiri.length; while (g.measureText(kiri.slice(0, n)).width > muat) n--; baris.push([kiri.slice(0, n), '']); kiri = kiri.slice(n); }
+      baris.push([kiri, b[1]]);
+    });
+    c.width = L; c.height = baris.length * T + 32;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, L, c.height); g.fillStyle = '#000'; g.font = huruf;
+    baris.forEach((b, i) => {
+      const y = 30 + i * T;
+      if (!b) return g.fillRect(16, y - 6, L - 32, 1);
+      g.textAlign = 'left'; g.fillText(b[0], 16, y); g.textAlign = 'right'; g.fillText(b[1], L - 16, y);
+    });
+    const a = document.createElement('a');
+    a.href = c.toDataURL(jenis === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+    a.download = 'nota-' + s.nota + '.' + jenis; document.body.appendChild(a); a.click(); a.remove();
+    el('kselesai').focus();
+  };
+  A['kasir.selesai'] = () => {
+    const s = f().struk;
+    U.toast(s.kredit === s.total ? 'TERCATAT KREDIT ' + rp(s.total) : s.kredit ? 'TERSIMPAN, sisa kredit ' + rp(s.kredit) : 'LUNAS', false);
+    F.kasir = baru(); gambar();
+  };
+
+  // ---------- Keyboard
+  const lanjut = () => {
+    const l = f().langkah;
+    if (l === 'barang') enterBarang(); else if (l === 'anggota') enterAnggota(); else if (l === 'cara') pilihCara(); else if (l === 'bayar') simpan();
+  };
+  A['kasir.lanjut'] = lanjut;
+  A['kasir.kamera'] = () => POS.kamera.pindai((kode) => {
+    if (U.pos() !== 'Kasir' || f().langkah !== 'barang') return;
+    const b = cariPersis(kode);
+    if (b) tambah(b, 1); else U.toast('Barcode ' + kode + ' tidak dikenal.', true);
+  }, { terus: true });
+
+  document.addEventListener('keydown', (e) => {
+    if (U.pos() !== 'Kasir' || !U.s().tpl || el('kam')) return;
+    const dalam = e.target.closest && e.target.closest('#isi');
+    if (!dalam && e.target !== document.body) return; // tombol di header berjalan seperti biasa
+    const k = f(), l = k.langkah, t = e.target;
+    const cegah = () => e.preventDefault();
+    if (e.key === 'Enter') {
+      if (t.tagName === 'BUTTON') return; // tombol memakai klik bawaan
+      cegah();
+      if (e.repeat) return;
+      if (t.dataset.qty !== undefined) { t.blur(); return fokus(); }
+      return lanjut();
+    }
+    if (e.key === 'Escape') {
+      cegah();
+      if (k.saran.length) { k.saran = []; return tampilSaran(); }
+      if (l === 'barang') { if (k.item.length && confirm('Batalkan nota ini?')) { F.kasir = baru(); gambar(); } return; }
+      if (l !== 'struk') ke({ anggota: 'barang', cara: 'anggota', bayar: 'cara' }[l]);
+      return;
+    }
+    if ((l === 'barang' || l === 'anggota') && k.saran.length && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      cegah(); k.pilih = (k.pilih + (e.key === 'ArrowDown' ? 1 : k.saran.length - 1)) % k.saran.length; return tampilSaran();
+    }
+    if (l === 'barang') {
+      const n = k.item.length;
+      if (!n) return;
+      let i = k.sel < 0 || k.sel >= n ? n - 1 : k.sel;
+      if (e.key === 'PageUp' || e.key === 'PageDown') { cegah(); k.peringatan = ''; aturQty(i, k.item[i].q + (e.key === 'PageUp' ? 1 : -1)); gambar(); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { cegah(); k.sel = Math.max(0, Math.min(n - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); const isi = el('scan').value; gambar(); el('scan').value = isi; }
+    } else if (l === 'cara' && /^Arrow/.test(e.key)) {
+      cegah();
+      const i = CARA.findIndex((c) => c[0] === k.cara), maju = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+      k.cara = CARA[(i + (maju ? 1 : CARA.length - 1)) % CARA.length][0]; gambar();
+    }
+  });
+  document.addEventListener('input', (e) => {
+    if (U.pos() !== 'Kasir') return;
+    const t = e.target;
+    if (t.id === 'scan' || t.id === 'kanggota') perbaruiSaran(t);
+    else if (t.id === 'kterima') { f().diterima = t.value; hitungKembali(); }
+    else if (t.dataset.campur) { f().campur[t.dataset.campur] = t.value; hitungKembali(); }
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (U.pos() !== 'Kasir' || t.dataset.qty === undefined) return;
+    const teks = t.value.trim();
+    f().peringatan = '';
+    if (/^[\d.,]+$/.test(teks)) aturQty(+t.dataset.qty, U.ubahBilangan(teks));
+    gambar();
+  });
+
+  POS.kasirBaru = baru;
+})(globalThis.POS = globalThis.POS || {});
+
+</script>
+<script>
+/*
+ * Pembelian berbentuk faktur, dipakai penuh dengan keyboard (padanan nota penjualan).
+ * Langkah: pemasok -> faktur -> barang <-> harga -> cara -> ringkas (sudah tersimpan) -> faktur baru.
+ */
+(function (POS) {
+  'use strict';
+  const { A, F, R, u: U } = POS;
+  const { esc, rp, qty } = U;
+  const CARA = [['kredit', 'Kredit'], ['tunai', 'Tunai'], ['bank', 'Bank']];
+  const baru = () => ({ tgl: U.hariIni(), pemasok: '', teksPemasok: '', faktur: '', item: [], sel: -1, langkah: 'pemasok', cara: 'kredit', saran: [], pilih: 0, ringkas: null, baru: null });
+  const f = () => F.beli;
+  const el = (id) => document.getElementById(id);
+  const jumlah = (x) => POS.mesin.bulat(x.q * x.h);
+  const total = () => f().item.reduce((s, x) => s + jumlah(x), 0);
+  const nama = (k) => (U.barang(k) || {}).n || k;
+  const desimal = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+
+  const fokus = () => {
+    const k = f();
+    const e = el({ pemasok: 'fpemasok', faktur: 'ffaktur', barang: 'bscan', harga: 'fh-' + k.sel, cara: 'fcara', baru: f().baru && (f().baru.jenis === 'barang' ? 'fb-n' : 'fb-nama'), ringkas: 'fselesai' }[k.langkah]);
+    if (e) { e.focus(); if (e.select) e.select(); }
+  };
+  const gambar = () => { U.render(); fokus(); };
+  const ke = (langkah) => { f().langkah = langkah; f().saran = []; gambar(); };
+
+  R['Pembelian'] = () => {
+    if (!U.s().tpl) return U.perlu();
+    const k = f();
+    setTimeout(() => { if (U.pos() === 'Pembelian' && !(document.activeElement && document.activeElement.closest('#isi'))) fokus(); });
+    if (k.langkah === 'ringkas') {
+      const r = k.ringkas;
+      return `<h2>PEMBELIAN</h2><div class="card struk" id=fringkas><div><span>Faktur ${esc(r.faktur || '-')}</span><span>${U.tglId(r.tgl)}</span></div><div><span>Pemasok: ${esc(r.pemasok)}</span></div><hr>
+${r.item.map((x) => `<div><span>${esc(nama(x.k))}</span></div><div><span>  ${qty(x.q)} x ${rp(x.h)}</span><span>${rp(jumlah(x))}</span></div>`).join('')}<hr><div><span>TOTAL</span><span>${rp(r.total)}</span></div><div><span>Pembayaran</span><span>${esc(r.cara)}</span></div></div>
+<div class=bar><button class=p id=fselesai data-a="faktur.selesai">Selesai (Enter)</button></div>`;
+    }
+    if (k.langkah === 'baru') return formBaru(k.baru);
+    const isi = k.langkah === 'barang' || k.langkah === 'harga';
+    const mati = isi ? '' : ' disabled';
+    const baris = k.item.map((x, i) => `<tr class="${isi && i === k.sel ? 'pilih' : ''}"><td><input class="n s" value="${desimal(x.q)}" data-fq="${i}" aria-label="Qty"${mati}></td><td>${esc(nama(x.k))}</td><td class=n><input class=n id=fh-${i} data-fh="${i}" value="${x.h ? desimal(x.h) : ''}" aria-label="Harga beli"${mati}></td><td class=n><input class=n data-fj="${i}" value="${x.h ? jumlah(x) : ''}" aria-label="Jumlah"${mati}></td></tr>`).join('');
+    const akhir = k.langkah === 'cara'
+      ? `<tr class=jml><th colspan=3>TOTAL</th><th class=n id=ftot>${rp(total())}</th></tr>`
+      : `<tr><td></td><td class=saranwadah><input id=bscan autocomplete=off placeholder="Ketik nama / scan barcode"${k.langkah === 'barang' || k.langkah === 'harga' ? '' : ' disabled'}><div id=fsaran class=saran hidden></div></td><td></td><td></td></tr>`;
+    return `<h2>PEMBELIAN</h2><div class="card nota">
+<div class=bar><label class=saranwadah>Pemasok<input id=fpemasok autocomplete=off value="${esc(k.teksPemasok)}"><div id=fsaranp class=saran hidden></div></label>
+<label>No. Faktur<input id=ffaktur autocomplete=off value="${esc(k.faktur)}"></label>
+<label>Tanggal<input type=date id=ftgl value="${k.tgl}"></label></div>
+<table><tr><th>Qty</th><th>Barang</th><th class=n>Harga beli satuan</th><th class=n>Jumlah</th></tr>${baris}${akhir}</table>
+${k.langkah === 'cara' ? `<div id=fcara class=pilihcara tabindex=0 role=radiogroup aria-label="Pembayaran">${CARA.map(([v, l]) => `<button class="x${v === k.cara ? ' on' : ''}" role=radio aria-checked="${v === k.cara}" tabindex=-1 data-a="faktur.cara" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
+<p class=c>Enter: lanjut / selesai (kolom barang kosong) · PgUp/PgDn: Qty · ↑↓: pilih · 25*: jumlah · Esc: mundur</p>
+${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="faktur.kamera">Kamera</button> ' : ''}<button class=x data-a="faktur.lanjut">Lanjut (Enter)</button></div>`;
+  };
+
+  // ---------- Tambah cepat (barang atau pemasok yang belum terdaftar)
+  const akunBarang = () => U.akunCoa('1.1.4.');
+  const formBaru = (d) => {
+    const barang = d.jenis === 'barang';
+    const kolom = barang
+      ? `<label>Nama barang<input id=fb-n value="${esc(d.n)}"></label><label>Barcode (boleh kosong)<input id=fb-barcode value="${esc(d.barcode)}"></label>
+<label>Akun persediaan<select id=fb-akun>${U.opt(akunBarang(), d.akun, '— pilih —')}</select></label><label>Harga jual (boleh diisi nanti)<input class=n id=fb-harga></label>`
+      : `<label>Nama pemasok<input id=fb-nama value="${esc(d.n)}"></label>`;
+    return `<h2>PEMBELIAN</h2><div class="card" id=fbaru><h3>${barang ? 'Barang baru' : 'Pemasok baru'}</h3><div class=bar>${kolom}</div>
+<div class=bar><button class=p data-a="faktur.simpanBaru">Simpan ke Data Master (Enter)</button><button class=x data-a="faktur.batalBaru">Batal (Esc)</button></div></div>`;
+  };
+  const bukaBaru = (jenis, teks, q) => {
+    const kode = jenis === 'barang' && /^\d{6,}$/.test(teks);
+    const akun = akunBarang();
+    f().baru = { jenis, q, n: kode ? '' : teks, barcode: kode ? teks : '', akun: akun.length === 1 ? akun[0][0] : '', asal: jenis === 'barang' ? 'barang' : 'pemasok' };
+    ke('baru');
+  };
+  A['faktur.batalBaru'] = () => { const asal = f().baru.asal; f().baru = null; ke(asal); };
+  A['faktur.simpanBaru'] = () => {
+    const k = f(), d = k.baru, S = U.s(), sama = (a, b) => String(a || '').toLowerCase() === b.toLowerCase();
+    const n = el(d.jenis === 'barang' ? 'fb-n' : 'fb-nama').value.trim();
+    if (!n) return U.toast('Isi nama.', true);
+    if (d.jenis === 'pemasok') {
+      if (S.pemasok.some((p) => sama(p.nama.trim(), n))) return U.toast('Nama pemasok sudah ada.', true);
+      const p = { id: 's' + (++S.seq), nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
+      S.pemasok.push(p); POS.simpan.jadwalkan(S);
+      k.pemasok = p.id; k.teksPemasok = n; k.baru = null;
+      return ke('faktur');
+    }
+    const barcode = el('fb-barcode').value.trim(), akun = el('fb-akun').value;
+    if (S.barang.some((b) => sama(b.n, n))) return U.toast('Nama barang sudah ada.', true);
+    if (barcode && S.barang.some((b) => sama(b.barcode, barcode))) return U.toast('Barcode itu sudah dipakai barang lain.', true);
+    if (!akun) return U.toast('Pilih akun persediaan.', true);
+    let i = S.barang.length + 1;
+    while (S.barang.some((b) => sama(b.k, 'BRG-' + i))) i++;
+    const b = { k: 'BRG-' + i, n, barcode, akun, harga: U.ubahBilangan(el('fb-harga').value), hargaBeli: 0 };
+    S.barang.push(b); POS.simpan.jadwalkan(S);
+    k.baru = null;
+    tambah(b, d.q);
+  };
+
+  // ---------- Barang
+  const cariBarcode = (t) => U.s().barang.find((b) => b.barcode && String(b.barcode).toLowerCase() === t.toLowerCase());
+  const cariPersis = (t) => {
+    const l = t.toLowerCase(), B = U.s().barang;
+    return cariBarcode(t) || B.find((b) => b.k.toLowerCase() === l) || B.find((b) => b.n.toLowerCase() === l);
+  };
+  const pecah = (teks) => {
+    const m = teks.trim().match(/^([\d.,]+)\s*\*\s*(.*)$/);
+    return m ? { q: U.ubahBilangan(m[1]), t: m[2].trim() } : { q: 1, t: teks.trim() };
+  };
+  /** Barang baru di faktur: kursor ke harga beli. Barang yang sudah ada: Qty bertambah, tetap di kolom barang. */
+  const tambah = (b, q) => {
+    const k = f(), i = k.item.findIndex((x) => x.k === b.k);
+    if (i >= 0) { k.item[i].q += q; k.sel = i; return ke('barang'); }
+    k.item.push({ k: b.k, q, h: b.hargaBeli || 0 });
+    k.sel = k.item.length - 1;
+    ke('harga');
+  };
+  const enterBarang = () => {
+    const k = f(), e = el('bscan'), { q, t } = pecah(e.value);
+    if (!e.value.trim()) {
+      if (!k.item.length) return;
+      const kurang = k.item.findIndex((x) => !(x.h > 0));
+      if (kurang >= 0) { k.sel = kurang; U.toast('Isi harga beli ' + nama(k.item[kurang].k) + '.', true); return ke('harga'); }
+      return ke('cara');
+    }
+    if (!t || !(q > 0)) return;
+    const b = cariPersis(t) || (k.saran[k.pilih] && U.barang(k.saran[k.pilih].v));
+    if (!b) return bukaBaru('barang', t, q);
+    tambah(b, q);
+  };
+  const enterHarga = (input) => {
+    const k = f(), x = k.item[+input.dataset.fh];
+    // Pemindai bisa mengisi kolom harga: barcode dianggap scan barang berikutnya, harga tidak berubah
+    const b = cariBarcode(input.value.trim());
+    if (b) { input.value = x.h ? desimal(x.h) : ''; return tambah(b, 1); }
+    x.h = U.ubahBilangan(input.value);
+    if (!(x.h > 0)) return U.toast('Isi harga beli.', true);
+    ke('barang');
+  };
+
+  // ---------- Pemasok
+  const enterPemasok = () => {
+    const k = f(), t = el('fpemasok').value.trim().toLowerCase();
+    const p = (t && U.s().pemasok.find((x) => x.nama.toLowerCase() === t)) || (k.saran[k.pilih] && U.s().pemasok.find((x) => x.id === k.saran[k.pilih].v));
+    if (!p) return t ? bukaBaru('pemasok', el('fpemasok').value.trim(), 1) : U.toast('Pemasok wajib diisi.', true);
+    k.pemasok = p.id; k.teksPemasok = p.nama;
+    ke('faktur');
+  };
+
+  const kotakSaran = () => el(f().langkah === 'pemasok' ? 'fsaranp' : 'fsaran');
+  const tampilSaran = () => {
+    const k = f(), e = kotakSaran();
+    if (!e) return;
+    e.hidden = !k.saran.length;
+    e.innerHTML = k.saran.map((s, i) => `<button type=button tabindex=-1 class="${i === k.pilih ? 'on' : ''}" data-a="faktur.saran" data-i="${i}">${esc(s.l)}</button>`).join('');
+  };
+  A['faktur.saran'] = (btn) => {
+    const k = f(), s = k.saran[(k.pilih = +btn.dataset.i)];
+    if (s.v === '+') {
+      if (k.langkah === 'pemasok') return bukaBaru('pemasok', el('fpemasok').value.trim(), 1);
+      const { q, t } = pecah(el('bscan').value);
+      return bukaBaru('barang', t, q);
+    }
+    if (k.langkah === 'pemasok') { el('fpemasok').value = s.l; enterPemasok(); } else tambah(U.barang(s.v), pecah(el('bscan').value).q);
+  };
+
+  // ---------- Simpan
+  const simpan = () => {
+    const k = f(), item = k.item.map((x) => ({ k: x.k, q: x.q, h: x.h })), tot = total();
+    if (!k.pemasok) return ke('pemasok');
+    if (!item.length || item.some((x) => !(x.h > 0))) return ke('barang');
+    if (!k.tgl) return U.toast('Isi tanggal.', true);
+    if (!U.simpanTx({ tgl: k.tgl, jenis: 'BELI', pemasok: k.pemasok, faktur: k.faktur, item, cara: k.cara })) return;
+    item.forEach((x) => { const b = U.barang(x.k); if (b) b.hargaBeli = x.h; });
+    k.ringkas = { tgl: k.tgl, faktur: k.faktur, pemasok: k.teksPemasok, item, total: tot, cara: CARA.find((c) => c[0] === k.cara)[1] };
+    ke('ringkas');
+  };
+  A['faktur.cara'] = (btn) => { f().cara = btn.dataset.v; simpan(); };
+  A['faktur.selesai'] = () => { F.beli = baru(); U.toast('Pembelian tersimpan'); gambar(); };
+  A['faktur.kamera'] = () => POS.kamera.pindai((kode) => {
+    if (U.pos() !== 'Pembelian' || f().langkah !== 'barang') return;
+    const b = cariPersis(kode);
+    if (b) tambah(b, 1); else U.toast('Barcode ' + kode + ' tidak dikenal.', true);
+  });
+
+  const lanjut = () => {
+    const l = f().langkah;
+    if (l === 'pemasok') enterPemasok();
+    else if (l === 'faktur') ke('barang');
+    else if (l === 'barang') enterBarang();
+    else if (l === 'harga') enterHarga(el('fh-' + f().sel));
+    else if (l === 'cara') simpan();
+  };
+  A['faktur.lanjut'] = lanjut;
+
+  document.addEventListener('keydown', (e) => {
+    if (U.pos() !== 'Pembelian' || !U.s().tpl || el('kam')) return;
+    const t = e.target, k = f(), l = k.langkah;
+    if (!(t.closest && t.closest('#isi')) && t !== document.body) return;
+    if (e.key === 'Enter') {
+      if (t.tagName === 'BUTTON') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (l === 'baru') return A['faktur.simpanBaru']();
+      if (t.dataset.fh !== undefined) return enterHarga(t);
+      if (t.dataset.fq !== undefined || t.dataset.fj !== undefined) { t.blur(); return fokus(); }
+      return lanjut();
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (l === 'baru') return A['faktur.batalBaru']();
+      if (k.saran.length) { k.saran = []; return tampilSaran(); }
+      if (l === 'pemasok') { if (k.item.length && confirm('Batalkan faktur ini?')) { F.beli = baru(); gambar(); } return; }
+      if (l !== 'ringkas') ke({ faktur: 'pemasok', barang: 'faktur', harga: 'barang', cara: 'barang' }[l]);
+      return;
+    }
+    const arah = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (arah && k.saran.length) { e.preventDefault(); k.pilih = (k.pilih + arah + k.saran.length) % k.saran.length; return tampilSaran(); }
+    if (l === 'cara' && /^Arrow/.test(e.key)) {
+      e.preventDefault();
+      const i = CARA.findIndex((c) => c[0] === k.cara), maju = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+      k.cara = CARA[(i + (maju ? 1 : CARA.length - 1)) % CARA.length][0];
+      return gambar();
+    }
+    if (l === 'barang' && k.item.length) {
+      const i = k.sel >= 0 && k.sel < k.item.length ? k.sel : k.item.length - 1;
+      if (e.key === 'PageUp' || e.key === 'PageDown') {
+        e.preventDefault();
+        k.item[i].q += e.key === 'PageUp' ? 1 : -1;
+        if (!(k.item[i].q > 0)) { k.item.splice(i, 1); k.sel = k.item.length - 1; } else k.sel = i;
+        gambar();
+      } else if (arah) { e.preventDefault(); k.sel = Math.max(0, Math.min(k.item.length - 1, i + arah)); gambar(); }
+    }
+  });
+  document.addEventListener('input', (e) => {
+    if (U.pos() !== 'Pembelian') return;
+    const k = f(), t = e.target;
+    if (t.id === 'ffaktur') k.faktur = t.value;
+    if (t.id !== 'bscan' && t.id !== 'fpemasok') return;
+    const barang = t.id === 'bscan';
+    if (barang && k.langkah === 'harga') k.langkah = 'barang';
+    const q = (barang ? pecah(t.value).t : t.value.trim()).toLowerCase();
+    let hasil = [];
+    if (barang && q && !/^\d{6,}$/.test(q)) hasil = U.s().barang.filter((b) => b.n && (b.n.toLowerCase().includes(q) || b.k.toLowerCase().startsWith(q))).map((b) => ({ v: b.k, l: b.n }));
+    if (!barang) { k.teksPemasok = t.value; k.pemasok = ''; k.langkah = 'pemasok'; hasil = U.s().pemasok.filter((p) => p.nama.toLowerCase().includes(q)).map((p) => ({ v: p.id, l: p.nama })); }
+    k.saran = hasil.slice(0, 8); k.pilih = 0;
+    if (q) k.saran.push({ v: '+', l: '+ Tambah ' + (barang ? 'barang' : 'pemasok') + ' baru' });
+    tampilSaran();
+  });
+  // Qty, harga, dan jumlah di baris bisa diubah langsung; mengisi jumlah menghitung harga satuan
+  document.addEventListener('change', (e) => {
+    if (U.pos() !== 'Pembelian') return;
+    const k = f(), t = e.target;
+    if (t.id === 'ftgl') { k.tgl = t.value; return; }
+    const { fq, fh, fj } = t.dataset;
+    const i = fq !== undefined ? +fq : fh !== undefined ? +fh : fj !== undefined ? +fj : -1;
+    const x = k.item[i];
+    if (!x || !/^[\d.,]+$/.test(t.value.trim())) return;
+    const v = U.ubahBilangan(t.value);
+    if (fq !== undefined) { if (v > 0) x.q = v; else k.item.splice(i, 1); }
+    else if (fh !== undefined) x.h = v;
+    else x.h = v / x.q;
+    // Gambar ulang sesudah fokus berpindah, lalu kembalikan fokus ke kolom tujuan
+    setTimeout(() => {
+      if (U.pos() !== 'Pembelian' || f() !== k || !(k.langkah === 'barang' || k.langkah === 'harga')) return;
+      const a = document.activeElement, kunci = a && ['fq', 'fh', 'fj'].find((n) => a.dataset[n] !== undefined);
+      const tujuan = kunci ? `[data-${kunci}="${a.dataset[kunci]}"]` : a && a.id === 'bscan' ? '#bscan' : '';
+      U.render();
+      const e2 = tujuan && document.querySelector(tujuan);
+      if (e2) e2.focus(); else fokus();
+    });
+  });
+
+  POS.fakturBaru = baru;
+})(globalThis.POS = globalThis.POS || {});
+
+</script>
+<script>
+/*
+ * Tab Master (barang, pelanggan, pemasok), Riwayat, dan Sinkron & Backup (template, data POS, backup).
  */
 (function (POS) {
   'use strict';
@@ -1055,11 +1606,11 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
   const pakai = (S, jenis, f) => S.tx.some((t) => f(t));
 
   // ---------- Master
-  R['Master'] = () => {
+  R['Data Master'] = () => {
     const S = U.s();
     const akunP = U.akunCoa('1.1.4.'), akunU = U.akunCoa('2.1.3.');
     const dariTpl = (k) => ((S.tpl && S.tpl.barang) || []).some((b) => b.k === k);
-    return `<h2>Master data</h2>
+    return `<h2>Data Master</h2>
 <div class=card><h3>Barang</h3><table><tr><th>Kode</th><th>Nama</th><th>Barcode</th><th>Akun persediaan</th><th class=n>Harga jual</th><th class=n>Harga beli terakhir</th><th></th></tr>
 ${S.barang.map((b, i) => `<tr><td>${dariTpl(b.k) ? esc(b.k) : `<input class=s style="width:110px" value="${esc(b.k)}" data-f="m.b.${i}.k" data-r="m.ubah">`}</td>
 <td><input value="${esc(b.n)}" data-f="m.b.${i}.n" data-r="m.ubah"></td>
@@ -1070,8 +1621,8 @@ ${S.barang.map((b, i) => `<tr><td>${dariTpl(b.k) ? esc(b.k) : `<input class=s st
 <td>${dariTpl(b.k) ? '' : `<button class=k data-a="m.hapusB" data-i="${i}">hapus</button>`}</td></tr>`).join('')}</table>
 <div class=bar><button class=x data-a="m.tambahB">+ Barang baru</button></div>
 <p class=c>Barcode hanya ada di POS (tidak dikirim ke akuntansiApp). Pemindai fisik cukup diarahkan ke kolom Barcode lalu scan. Barang dari template tidak bisa dihapus atau diganti kodenya. Barang baru dikirim ke akuntansiApp sebagai barangBaru — pastikan akun persediaannya terisi.</p></div>
-<div class=card><h3>Pelanggan</h3><table><tr><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
-${S.pelanggan.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td><input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah"></td>
+<div class=card><h3>Pelanggan</h3><table><tr><th>No. anggota</th><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
+${S.pelanggan.map((p, i) => `<tr><td><input class=s value="${esc(p.noAnggota || '')}" data-f="m.p.${i}.noAnggota" data-r="m.ubah"></td><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td><input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah"></td>
 <td class=n><input class=n value="${p.saldoAwal || ''}" data-t=num data-f="m.p.${i}.saldoAwal" data-r="m.ubah"></td><td><button class=k data-a="m.hapusP" data-i="${i}">hapus</button></td></tr>`).join('')}</table>
 <div class=bar><button class=x data-a="m.tambahP">+ Pelanggan</button></div>
 <p class=c>Status anggota menentukan komponen arus kas penerimaan (anggota atau non-anggota). Penjualan tanpa pelanggan dianggap non-anggota.</p></div>
@@ -1090,12 +1641,13 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
     if (kolom === 'k' && baris.k && pakai(S, 'x', (t) => (t.item || []).some((x) => x.k === baris.k))) { U.toast('Kode tidak bisa diganti: barang sudah dipakai di transaksi.', true); return U.render(); }
     if (kolom === 'nama' && j !== 'b' && daftar.some((x, n) => n !== +i && x.nama.trim().toLowerCase() === v.toLowerCase())) { U.toast('Nama sudah dipakai; beri nama yang berbeda agar mudah dicari.', true); return U.render(); }
     if (kolom === 'barcode' && v && S.barang.some((b, x) => x !== +i && b.barcode === v)) { U.toast('Barcode itu sudah dipakai barang lain.', true); return U.render(); }
+    if (kolom === 'noAnggota' && v && daftar.some((x, n) => n !== +i && String(x.noAnggota || '').toLowerCase() === v.toLowerCase())) { U.toast('Nomor anggota sudah dipakai.', true); return U.render(); }
     baris[kolom] = v; simpan();
   };
   A['m.pindai'] = (el) => POS.kamera.pindai((kode) => {
     const S = U.s(), i = +el.dataset.i;
     if (S.barang.some((b, x) => x !== i && b.barcode === kode)) return U.toast('Barcode ' + kode + ' sudah dipakai barang lain.', true);
-    S.barang[i].barcode = kode; simpan(); if (U.pos() === 'Master') U.render();
+    S.barang[i].barcode = kode; simpan(); if (U.pos() === 'Pengaturan') U.render();
   });
   const idBaru = (a) => { const S = U.s(); S.seq++; return a + S.seq; };
   A['m.tambahB'] = () => { U.s().barang.push({ k: 'BRG-' + (U.s().barang.length + 1), n: '', akun: '', harga: 0, hargaBeli: 0 }); simpan(); U.render(); };
@@ -1109,7 +1661,7 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
   const ringkas = (t) => {
     const m = POS.mesin;
     switch (t.jenis) {
-      case 'JUAL': return U.namaPelanggan(t.pelanggan) + ' · ' + t.item.length + ' barang · ' + rp(m.totalJual(t)) + (t.kredit ? ' (kredit ' + rp(t.kredit) + ')' : '');
+      case 'JUAL': return (t.nota ? t.nota + ' · ' : '') + U.namaPelanggan(t.pelanggan) + ' · ' + t.item.length + ' barang · ' + rp(m.totalJual(t)) + (t.kredit ? ' (kredit ' + rp(t.kredit) + ')' : '');
       case 'PELUNASAN': return U.namaPelanggan(t.pelanggan) + ' · ' + rp((t.tunai || 0) + (t.bank || 0));
       case 'BELI': return U.namaPemasok(t.pemasok) + ' · faktur ' + (t.faktur || '-') + ' · ' + rp(t.item.reduce((s, x) => s + m.bulat(x.q * x.h), 0)) + ' · ' + t.cara;
       case 'BAYAR': return U.namaPemasok(t.pemasok) + ' · ' + rp(t.jumlah) + ' dari ' + t.dari;
@@ -1119,7 +1671,7 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
       default: return '';
     }
   };
-  R['Riwayat'] = () => {
+  R['Riwayat Transaksi'] = () => {
     const S = U.s();
     const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut));
     return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${esc(ringkas(t))}</td><td><button class=k data-a="r.hapus" data-id="${esc(t.id)}">hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
@@ -1128,9 +1680,9 @@ ${S.pemasok.map((p, i) => `<tr><td><input value="${esc(p.nama)}" data-f="m.s.${i
 
   // ---------- Ekspor / Impor
   const bulanTpl = () => { const p = U.s().tpl.periode; const d = String(p.bulan).padStart(2, '0'); return [p.tahun + '-' + d + '-01', new Date(Date.UTC(p.tahun, p.bulan, 0)).toISOString().slice(0, 10)]; };
-  R['Ekspor/Impor'] = () => {
+  R['Sinkron & Backup'] = () => {
     const S = U.s(), t = S.tpl;
-    let h = '<h2>Ekspor / Impor</h2>';
+    let h = '<h2>Sinkron &amp; Backup</h2>';
     h += `<div class=card><h3>1. Template dari akuntansiApp</h3>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
 <label>Impor template (.json)<input type=file accept=.json data-b="x.templat"></label>
 <p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk akuntansiApp dan dibuang dari POS.</p></div>`;
@@ -1165,7 +1717,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (t.posisiStok >= U.hariIni()) awas.push('Posisi stok template ' + t.posisiStok + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
     if ((S.tpl || awas.length) && !confirm('Pakai template baru periode ' + t.periode.tahun + '-' + String(t.periode.bulan).padStart(2, '0') + '?\n' + r.dibuang + ' transaksi bertanggal sampai ' + t.posisiStok + ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke akuntansiApp.' + (r.dibuang ? '\nSaldo awal piutang dan utang tiap pihak diperbarui ke posisi tanggal itu.' : '') + (awas.length ? '\n\nPERHATIAN:\n' + awas.join('\n') : ''))) return;
     POS.mesin.gantiTemplat(S, t);
-    t.barang.forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
+    (t.barang || []).forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
     if (!S.pemasok.length) S.pemasok.push({ id: 's' + (++S.seq), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };
     simpan(); U.toast('Template diimpor'); U.render();
@@ -1192,7 +1744,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
   A['x.reset'] = async () => {
     if (!confirm('Hapus SEMUA data POS (transaksi, master, template) di perangkat ini?\nUnduh backup dulu bila perlu.')) return;
     if (!confirm('Yakin? Tindakan ini tidak bisa dibatalkan.')) return;
-    POS.ganti(POS.simpan.kosong()); await POS.simpan.simpanSekarang(U.s()); F.ekspor = { dari: '', sampai: '' }; U.pergi('Ekspor/Impor');
+    POS.ganti(POS.simpan.kosong()); await POS.simpan.simpanSekarang(U.s()); F.ekspor = { dari: '', sampai: '' }; U.pergi('Sinkron & Backup');
   };
 })(globalThis.POS = globalThis.POS || {});
 
