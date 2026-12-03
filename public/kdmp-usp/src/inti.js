@@ -15,6 +15,7 @@
   const KOM = { PEL: 'Penerimaan Kas dari Pelayanan kepada Anggota', SIM: 'Simpanan Anggota', LAIN: 'Penerimaan Pendapatan Lain-lain' };
   const bulat = Math.round;
 
+  /** Menambah n bulan ke tanggal ISO; hari dipotong ke akhir bulan bila perlu (31 Jan + 1 bulan = 28/29 Feb). */
   function tambahBulan(iso, n) {
     const [y, m, d] = iso.split('-').map(Number);
     const t = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -85,6 +86,7 @@
       .reduce((s, t) => ({ pokok: s.pokok + tanda(t) * t.pokok, jasa: s.jasa + tanda(t) * t.jasa }), { pokok: 0, jasa: 0 });
   }
 
+  /** Ringkasan satu pinjaman pada tanggal tgl: sisa pokok, tagihan jatuh tempo, tunggakan, umur tunggakan, denda (dari dendaParam). */
   function ringkasPinjaman(pinj, trx, tgl, dendaParam) {
     const jd = pinj.jadwal;
     const bayar = totalBayar(pinj.id, trx, tgl);
@@ -99,6 +101,7 @@
     };
   }
 
+  /** Saldo satu jenis simpanan (sub) milik anggota: total setor dikurangi total tarik dari trx. */
   function saldoSimpanan(trx, anggotaId, sub) {
     return efektif(trx).filter((t) => t.anggotaId === anggotaId && t.sub === sub && (t.jenis === 'awal' || t.jenis === 'simpan' || t.jenis === 'tarik'))
       .reduce((s, t) => s + tanda(t) * (t.jenis === 'tarik' ? -t.jumlah : t.jumlah), 0);
@@ -112,6 +115,7 @@
     const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
+  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom (kom dihilangkan bila kosong). Harus sama dengan sisi akuntansiApp. */
   async function checksum(jurnal) {
     const J = jurnal.map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
     return sha256(JSON.stringify([J]));

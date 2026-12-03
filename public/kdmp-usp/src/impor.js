@@ -47,6 +47,7 @@
   const gabungT = (x) => [...x.replace(/<rPh[\s>][\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => teks(m[1])).join('');
   const kolomKe = (ref) => { let n = 0; for (const c of ref) { if (c < 'A' || c > 'Z') break; n = n * 26 + c.charCodeAt(0) - 64; } return n - 1; };
 
+  /** Membaca .xlsx (ArrayBuffer) tanpa pustaka luar: {lembar:[nama], baca(nama) -> baris[][]}; nilai tersimpan, bukan rumus. */
   async function bacaXlsx(buf) {
     const ambil = await bukaZip(buf);
     const wb = await ambil('xl/workbook.xml'), rel = await ambil('xl/_rels/workbook.xml.rels');
@@ -101,6 +102,7 @@
   const angkaSel = (v) => (v == null || rapi(v) === '' || rapi(v) === '-' ? 0 : typeof v === 'number' ? v : /^-?\d+(\.\d+)?$/.test(rapi(v)) ? Number(v) : NaN);
   const lebar = (a, b) => Math.max((a || []).length, (b || []).length);
 
+  /** Mengurai lembar bulanan kartu anggota (kolom No. KTA, simpanan, saldo pinjaman) dari baris[][]; gagal bila kolom tidak ditemukan. */
   function uraiKartu(baris) {
     const h = baris.findIndex((r) => /NO\.? ?KTA/.test(besar(r[1])) && besar(r[2]).includes('NAMA'));
     const salah = 'Lembar ini bukan kartu simpanan dan pinjaman (kolom No. KTA, TOTAL simpanan, dan SALDO pinjaman tidak ditemukan). Pilih lembar bulanan.';
@@ -140,6 +142,7 @@
     return { ok: true, anggota, masalah, jumlahBerkas, bagiHasil: Math.round(bagiHasil), tglSaran: akhirBulanJudul(baris, h) };
   }
 
+  /** Mengurai lembar register simpanan berjangka (kolom Nama Anggota, Jangka Waktu) dari baris[][]; gagal bila kolom tidak ditemukan. */
   function uraiBerjangka(baris) {
     const h = baris.findIndex((r) => r.some((x) => besar(x) === 'NAMA ANGGOTA') && r.some((x) => besar(x) === 'JANGKA WAKTU'));
     const salah = 'Lembar ini bukan register tabungan berjangka.';
@@ -297,6 +300,7 @@
     catat(data, oleh, 'impor.berjangka', daftar.length + ' bilyet posisi ' + opsi.tgl);
     return { ok: true, daftar };
   }
+  /** Menautkan bilyet berjangka ke anggota (atau melepas tautan bila anggotaId kosong). Mengembalikan {ok} atau {ok:false, galat}. */
   function tautkanBerjangka(data, id, anggotaId, oleh) {
     const b = data.berjangka && data.berjangka.daftar.find((x) => x.id === id);
     if (!b || (anggotaId && !data.anggota.some((a) => a.id === anggotaId))) return gagal('Bilyet atau anggota tidak ditemukan.');

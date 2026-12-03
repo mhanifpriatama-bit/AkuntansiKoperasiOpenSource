@@ -1,5 +1,5 @@
 /*
- * Ekspor template USP dan impor data USP (tab Data, unit USP). Kontraknya ada di core/usp-kontrak.
+ * Impor data USP dan pembuatan template USP (unit USP). Dipanggil oleh app/pertukaran.js (Impor) dan app/cadangan.js (template dalam Backup); tanpa tombol sendiri. Kontraknya ada di core/usp-kontrak.
  * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
  */
 (function (KDMP) {

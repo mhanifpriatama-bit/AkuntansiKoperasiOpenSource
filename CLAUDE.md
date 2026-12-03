@@ -1,6 +1,6 @@
 # CLAUDE.md — panduan kerja repositori KDMP
 
-Urutan baca untuk chat baru: file ini → `docs/README.md` → `CLAUDE.md` di folder aplikasi yang dikerjakan (`public/kdmp-usp/`, `public/kdmp-pos-sembako/`, `public/kdmp-akuntansi-unit-baru-modular/`) → README folder itu.
+Urutan baca untuk chat baru: file ini → `docs/panduan-perubahan.md` (mau ubah apa, buka apa) → `docs/peta-kode.md` (daftar modul) → `CLAUDE.md` di folder aplikasi yang dikerjakan (`public/kdmp-usp/`, `public/kdmp-pos-sembako/`, `public/kdmp-akuntansi-unit-baru-modular/`) → README folder itu.
 
 Bahasa kerja: Indonesia (komentar, pesan galat, dokumentasi). Pemilik proyek: Koperasi Merah Putih Kalurahan Sinduadi.
 
@@ -35,6 +35,8 @@ node alat/uji-asap.js file://$PWD/dist/kdmp-akuntansi.html 9331
 node alat/uji-impor-pos.js file://$PWD/dist/kdmp-akuntansi.html 9351
 cd public/kdmp-usp && python3 alat/asap.py     # butuh playwright + /usr/bin/google-chrome; lalu node alat/uji-silang.js
 ```
+
+Setelah mengubah komentar kepala atau menambah/menghapus modul: `node alat/peta-kode.cjs` (periksa dengan `--cek`). Setiap berkas `.js` wajib punya komentar kepala yang benar.
 
 Jalankan uji sebelum membuka PR. Semua uji di atas harus lolos.
 

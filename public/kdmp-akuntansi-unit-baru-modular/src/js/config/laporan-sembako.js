@@ -1,3 +1,7 @@
+/*
+ * Spesifikasi laporan keuangan unit Sembako (neraca, laba rugi, arus kas): baris H/B/A/S seperti dijelaskan di bawah.
+ * Baris Arus Kas memakai rumus nomor baris tetap; menambah baris menggeser semuanya.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)

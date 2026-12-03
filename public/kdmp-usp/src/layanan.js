@@ -12,6 +12,7 @@
   const bulat = Math.round;
   const TGL = /^\d{4}-\d{2}-\d{2}$/;
 
+  /** Objek data USP kosong (anggota, simpanan, pinjaman, kas, parameter bawaan, batch ekspor). */
   function dataBaru() {
     return {
       versi: 1, anggota: [], pinjaman: [], trx: [], tutup: {}, batch: [], audit: [], seq: { anggota: 0, pinjaman: 0 }, template: null,
@@ -21,6 +22,7 @@
   const catat = (data, oleh, aksi, detail) => data.audit.push({ ts: new Date().toISOString(), oleh: oleh || '', aksi, detail: detail || '' });
   const efektif = (data) => data.trx.filter((t) => !t.dibatalkan);
 
+  /** Pemeriksaan semua transaksi: tanggal sah, bukan masa depan, hari belum ditutup kas. Mengembalikan teks galat atau null. */
   function cekUmum(data, t, hariIni) {
     if (!TGL.test(t.tgl || '')) return 'Tanggal tidak valid.';
     if (hariIni && t.tgl > hariIni) return 'Tanggal depan tidak diizinkan.';
@@ -31,6 +33,7 @@
     if (!t.kasir || !String(t.kasir).trim()) return 'Nama kasir wajib diisi.';
     return '';
   }
+  /** Anggota harus ada dan berstatus aktif. Mengembalikan {galat} atau {anggota}. */
   function cekAnggota(data, id) {
     const a = data.anggota.find((x) => x.id === id);
     if (!a) return { galat: 'Anggota tidak ditemukan.' };
@@ -54,6 +57,7 @@
     return r;
   }
 
+  /** Mendaftarkan anggota; nomor anggota manual, unik tanpa beda huruf besar kecil, tidak boleh diubah. Mengembalikan {ok, anggota} atau {ok:false, galat}. */
   function tambahAnggota(data, f, oleh) {
     const nama = String(f.nama || '').trim();
     if (nama.length < 2) return gagal('Nama anggota minimal 2 karakter.');
@@ -65,6 +69,7 @@
     catat(data, oleh, 'anggota.tambah', a.no + ' ' + a.nama);
     return { ok: true, anggota: a };
   }
+  /** Mengubah status anggota (aktif | tidak aktif | keluar); dicatat dengan nama pelaku. Tidak menghapus anggota. */
   function ubahStatus(data, id, status, oleh) {
     const a = data.anggota.find((x) => x.id === id);
     if (!a || !['aktif', 'tidak aktif', 'keluar'].includes(status)) return gagal('Anggota atau status tidak valid.');
@@ -73,6 +78,7 @@
     return { ok: true };
   }
 
+  /** Pemeriksaan dasar sebuah transaksi (tanggal dan kasir). Mengembalikan teks galat atau null. */
   function dasarTrx(data, t, hariIni) {
     const g = cekUmum(data, t, hariIni); if (g) return g;
     if (!['tunai', 'bank'].includes(t.cara || 'tunai')) return 'Cara bayar harus tunai atau bank.';
@@ -80,6 +86,7 @@
   }
   const dorong = (data, t) => { const x = Object.assign({ id: uuid(), cara: 'tunai', ts: new Date().toISOString() }, t); data.trx.push(x); catat(data, t.kasir, 'trx.' + t.jenis, JSON.stringify({ id: x.id, tgl: x.tgl })); return x; };
 
+  /** Setoran simpanan (sub: pokok | wajib | sukarela | simapan). Jumlah bilangan bulat > 0. Mengembalikan {ok, trx} atau {ok:false, galat}. */
   function setor(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);
@@ -87,6 +94,7 @@
     if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
     return { ok: true, trx: dorong(data, { jenis: 'simpan', tgl: f.tgl, anggotaId: f.anggotaId, sub: f.sub, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
   }
+  /** Penarikan simpanan; hanya sukarela dan simapan, tidak boleh melebihi saldo. Mengembalikan {ok, trx} atau {ok:false, galat}. */
   function tarik(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);

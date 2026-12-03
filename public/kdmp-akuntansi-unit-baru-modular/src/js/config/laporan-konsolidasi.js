@@ -1,3 +1,6 @@
+/*
+ * Spesifikasi laporan konsolidasi seluruh unit: baris H/B/A/S seperti dijelaskan di bawah.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)
