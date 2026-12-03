@@ -50,9 +50,11 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__pos=pos; return 'siap';})()`);
     as.strictEqual(hasilSiap, 'siap');
     await js(`KDMP.app.navigasi.pergi('Data'); 1`);
-    as.ok((await js(teks('#m'))).includes('Pertukaran data dengan POS'), 'bagian POS tidak tampil di tab Data');
+    as.ok((await js(teks('#m'))).includes('Backup, Restore, dan Impor'), 'panel pertukaran tidak tampil di tab Data');
     // Impor lewat input berkas sungguhan (dispatch change dengan File)
-    const pilihBerkas = (objek, nama) => js(`(function(){var i=document.querySelector('[data-aksi-ubah="pos.impor"]');var dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${objek})],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+    const pilihMentah = (isi, nama, aksi) => js(`(function(){var i=document.querySelector('[data-aksi-ubah="${aksi}"]');var dt=new DataTransfer();dt.items.add(new File([${isi}],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+    // Berkas pertukaran sungguhan: data kontrak POS dibungkus PERT.bangun (app kdmp-pos)
+    const pilihBerkas = async (objek, nama, appId) => { await js(`(async function(){window.__bk=JSON.stringify(await PERT.bangun({app:'${appId || 'kdmp-pos'}',rev:1,milik:{dataKontrak:${objek}}}));return 1})()`); return pilihMentah('window.__bk', nama, 'pertukaran.impor'); };
     await pilihBerkas('window.__pos', 'data.json'); await tidur(800);
     let kotak = await js(teks('#posbox'));
     as.ok(kotak.includes('Pratinjau impor') && kotak.includes('Terapkan impor') && !/galat — impor ditolak/.test(kotak), 'pratinjau: ' + kotak.slice(0, 200));
@@ -80,6 +82,24 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     await js(`KDMP.app.navigasi.pergi('Jurnal'); 1`);
     as.ok((await js(`document.querySelectorAll('tr.pos').length`)) === 4);
     await js(`KDMP.app.navigasi.pergi('Neraca'); 1`);
+    // Pertukaran: penyaring berkas keliru. Berkas data kontrak mentah (tanpa pembungkus) ditolak
+    await js(`KDMP.app.navigasi.pergi('Data'); 1`);
+    await pilihMentah('JSON.stringify(window.__pos)', 'mentah.json', 'pertukaran.impor'); await tidur(600);
+    as.ok((await js(teks('#imporbox'))).includes('bukan berkas pertukaran'), 'berkas mentah harus ditolak: ' + await js(teks('#imporbox')));
+    // Berkas dari USP tidak boleh masuk ke unit Sembako
+    await pilihBerkas('window.__pos', 'usp.json', 'kdmp-usp'); await tidur(600);
+    as.ok((await js(teks('#imporbox'))).includes('hanya bisa diimpor di unit USP'), 'berkas USP di Sembako: ' + await js(teks('#imporbox')));
+    // Backup akuntansiApp sendiri tidak bisa diimpor (hanya Restore)
+    await pilihBerkas('window.__pos', 'sendiri.json', 'kdmp-akuntansi'); await tidur(600);
+    as.ok((await js(teks('#imporbox'))).includes('Gunakan Restore'), 'backup sendiri: ' + await js(teks('#imporbox')));
+    // Backup memuat template POS untuk unit Sembako dan lolos periksa Restore
+    const bk = await js(`(async function(){var t=await KDMP.app.imporPos.buatTemplat();var b=await KDMP.storage.backup.buatBerkas({pos:t});var r=await KDMP.storage.backup.bacaBerkas(b.isi);var o=JSON.parse(b.isi);return JSON.stringify({app:o.app,pen:o.penanda,tpl:!!(o.milik.template&&o.milik.template.pos&&o.milik.template.pos.unit),kv:!!(r.kv&&r.kv.meta)})})()`);
+    as.deepStrictEqual(JSON.parse(bk), { app: 'kdmp-akuntansi', pen: 'kdmp-pertukaran', tpl: true, kv: true });
+    // Restore menolak backup aplikasi lain dan menerima format lama
+    const tolak = await js(`(async function(){var b=JSON.stringify(await PERT.bangun({app:'kdmp-pos',rev:1,milik:{}}));try{await KDMP.storage.backup.bacaBerkas(b);return 'diterima'}catch(e){return e.message}})()`);
+    as.ok(/bukan backup akuntansiApp/.test(tolak), 'restore backup lain: ' + tolak);
+    const lama = await js(`(async function(){var o=await KDMP.storage.kv.all();var r=await KDMP.storage.backup.bacaBerkas(JSON.stringify({app:'kdmp-full',kv:o}));return r.peringatan.length})()`);
+    as.strictEqual(lama, 1);
     as.deepStrictEqual(galat, []);
     console.log('uji impor POS (browser) lolos');
     ws.close();

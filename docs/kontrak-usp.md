@@ -97,3 +97,8 @@ Tab Impor di USP memuat kartu anggota. Saldo awal tidak masuk jurnal dan tidak m
 ## Keputusan terbuka (ASUMSI)
 
 Simapan 2%; sifat akuntansi Dana CRK (saldo Rp 73,9 juta terhadap kredit Rp 2,35 miliar perlu dicek sebelum dipilih); akun Ongkos Kantor (5.1.3) dan Jasa Dinas (5.4): masing-masing akun sendiri, kode dipilih saat migrasi; arti "efektif" (pokok tetap, jasa dari sisa pokok) perlu dikonfirmasi; denda nol sampai pengurus menetapkan. Pemetaan kode akun berkas manual ke COA aplikasi (Neraca Alokasi September 2026 dan kolom Catatan Kas) belum final; beberapa kode (mis. bank BPD, Dana CRK di kelompok modal, Ongkos Kantor, Jasa Dinas, kolom "TBH BRI", "Hutang Dinkop") perlu dicek bendahara sebelum migrasi saldo awal. Tabel lengkap ada di dokumen asli.
+
+
+## Catatan tahap 5: pembungkus pertukaran
+
+Berkas data USP untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-usp', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: USP mengambilnya dari backup akuntansiApp (`milik.template.usp`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.

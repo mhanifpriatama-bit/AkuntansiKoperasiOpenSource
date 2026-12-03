@@ -74,7 +74,8 @@
     const d0 = app.data;
     for (const f of berkas) {
       try {
-        const o = JSON.parse(await f.text());
+        const mentahO = JSON.parse(await f.text());
+        const o = KDMP.storage.backup.bukaKv(mentahO) || mentahO;
         if (o && o.app == 'kdmp-full' && o.kv && o.kv.meta) {
           const mt = o.kv.meta;
           let kunciAdmin;

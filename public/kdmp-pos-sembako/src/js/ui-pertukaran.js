@@ -145,7 +145,8 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (f.dari > f.sampai) return U.toast('Rentang tanggal terbalik.', true);
     const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
     const pos = await POS.kontrak.bangunData(S, H, { dari: f.dari, sampai: f.sampai, idBatch: id, now: new Date().toISOString() });
-    unduh('KDMP_POS_data_' + S.tpl.unit + '_' + f.dari + '_' + f.sampai + '.json', JSON.stringify(pos, null, 1));
+    const b = await PERT.bangun({ app: PERT.APP.pos, rev: S.rev | 0, milik: { dataKontrak: pos }, acuan: S.acuan || {} }); // ASUMSI: varian "untuk dibagikan" = berkas pertukaran berisi data kontrak
+    unduh('KDMP_POS_data_' + S.tpl.unit + '_' + f.dari + '_' + f.sampai + '.json', JSON.stringify(b));
     U.toast('Data POS diunduh (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };
   A['x.backup'] = async () => {
@@ -172,7 +173,9 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (!r.ok) return U.toast(r.galat[0], true);
     if (r.berkas.app !== PERT.APP.akuntansi) return U.toast('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai POS.', true);
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
-    if (!pasangTemplat(r.berkas.milik.template)) return;
+    const tp = r.berkas.milik.template && r.berkas.milik.template.pos;
+    if (!tp) return U.toast('Backup akuntansiApp ini tidak memuat template POS (buka unit Sembako lalu buat backup).', true);
+    if (!pasangTemplat(tp)) return;
     const S = U.s(); S.acuan = Object.assign({}, S.acuan, { akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() } });
     simpan(); U.toast('Template dari akuntansiApp diimpor'); U.render();
   };
