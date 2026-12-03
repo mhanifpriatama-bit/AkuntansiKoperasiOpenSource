@@ -149,7 +149,7 @@ Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sand
 4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
 5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota harus sama dengan di POS dan tidak bisa diubah.**
 
-### Simpanan dan angsuran (tab Loket)
+### Simpanan dan angsuran (menu Slip, dua formulir yang bawaannya mengecil; isi kolom nama dengan scan barcode atau nomor anggota, bisa autocomplete)
 
 Cari anggota, klik namanya, lalu isi tanggal, kasir, jumlah, dan cara bayar (tunai atau bank).
 
