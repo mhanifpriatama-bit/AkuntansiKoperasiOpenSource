@@ -464,7 +464,9 @@
       const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
       if (!r.ok) return pesan(r.galat, true);
       const raw = await SIMPAN.mentah(); void raw; await simpan();
-      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', r.data);
+      // ASUMSI: varian "untuk dibagikan" = berkas pertukaran berisi data kontrak (milik.dataKontrak), menunggu keputusan pengurus
+      const bk = await PERT.bangun({ app: PERT.APP.usp, rev: D().rev | 0, milik: { dataKontrak: r.data }, acuan: D().acuan || {} });
+      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
       pesan('Berkas dibuat: ' + r.data.jurnal.length + ' baris jurnal'); render();
     },
     param(el) {
@@ -492,7 +494,9 @@
       if (!r.ok) return pesan(r.galat[0], true);
       if (r.berkas.app !== PERT.APP.akuntansi) return pesan('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai USP.', true);
       if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
-      if (!(await muatTemplate(r.berkas.milik.template))) return;
+      const tp = r.berkas.milik.template && r.berkas.milik.template.usp;
+      if (!tp) return pesan('Backup akuntansiApp ini tidak memuat template USP (buka unit USP lalu buat backup).', true);
+      if (!(await muatTemplate(tp))) return;
       D().acuan = Object.assign({}, D().acuan, { akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() } });
       await simpan(); pesan('COA dan pemetaan dari akuntansiApp diimpor'); render();
     }

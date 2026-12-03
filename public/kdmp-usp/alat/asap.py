@@ -63,7 +63,9 @@ with sync_playwright() as p:
     tab('Ekspor')
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
-    arsip = json.load(open(dl.value.path()))
+    bungkus = json.load(open(dl.value.path()))
+    assert bungkus['penanda'] == 'kdmp-pertukaran' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
+    arsip = bungkus['milik']['dataKontrak']
     assert arsip['app'] == 'kdmp-usp-data' and arsip['kontrol']['totalDebit'] == arsip['kontrol']['totalKredit'] > 0, arsip['kontrol']
     json.dump(arsip, open('/tmp/usp-ekspor.json','w'))
     print('ekspor:', len(arsip['jurnal']), 'baris, checksum', arsip['kontrol']['checksum'][:12])
@@ -81,7 +83,7 @@ with sync_playwright() as p:
     pg.set_input_files('[data-a=pulihkan]', '/tmp/pos-backup.json'); pg.wait_for_selector('#pesan:has-text("bukan backup USP")')
     pg.set_input_files('[data-a=imporApp]', '/tmp/usp-backup.json'); pg.wait_for_selector('#pesan:has-text("backup USP sendiri")')
     tpl = json.load(open('/tmp/tpl-uji.json'))
-    node("const P=require('./src/pertukaran.js'),T=JSON.parse(require('fs').readFileSync('/tmp/tpl-uji.json'));(async()=>require('fs').writeFileSync('/tmp/akt-backup.json',JSON.stringify(await P.bangun({app:P.APP.akuntansi,rev:4,milik:{template:T}}))))()")
+    node("const P=require('./src/pertukaran.js'),T=JSON.parse(require('fs').readFileSync('/tmp/tpl-uji.json'));(async()=>require('fs').writeFileSync('/tmp/akt-backup.json',JSON.stringify(await P.bangun({app:P.APP.akuntansi,rev:4,milik:{template:{usp:T}}}))))()")
     pg.set_input_files('[data-a=imporApp]', '/tmp/akt-backup.json'); pg.wait_for_selector('#pesan:has-text("diimpor")')
     pg.wait_for_selector('text=Terakhir diimpor: revisi 4')
     pg.set_input_files('[data-a=pulihkan]', '/tmp/usp-backup.json'); pg.wait_for_selector('#pesan:has-text("dipulihkan")')
