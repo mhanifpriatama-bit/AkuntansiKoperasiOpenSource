@@ -26,10 +26,19 @@ with sync_playwright() as p:
     tab('Anggota'); pg.fill('input[name=no]', 'KMP-0123'); pg.fill('input[name=nama]', 'Siti Aminah'); pg.click('[data-a=anggotaBaru]')
     pg.wait_for_selector('text=KMP-0123')
     # loket: setoran
-    tab('Loket'); pg.fill('#cari', 'siti'); pg.click('[data-a=pilih]')
+    tab('Slip Setoran'); pg.fill('#namaAng', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=setoran]')
     f = pg.locator('[data-slip=setoran]')
     f.locator('input[name=kasir]').fill('Rina'); f.locator('input[name=sukarela]').fill('500000'); f.locator('input[name=simapan]').fill('200000'); f.locator('[data-a=slipSetoran]').click()
     pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]')
+    pg.screenshot(path='/tmp/usp-slip-setoran.png')
+    bg1 = pg.evaluate("getComputedStyle(document.querySelector('.sl-setoran')).backgroundColor")
+    tab('Slip Penarikan'); pg.wait_for_selector('[data-slip=penarikan]')
+    bg2 = pg.evaluate("getComputedStyle(document.querySelector('.sl-penarikan')).backgroundColor")
+    assert bg1 != bg2, 'latar dua slip sama'
+    pg.screenshot(path='/tmp/usp-slip-penarikan.png')
+    assert 'Siti' in pg.input_value('#namaAng'), 'nama anggota tidak terbawa ke tab slip penarikan'
+    pg.click('[data-a=gantiAng]'); pg.fill('#namaAng', 'tidak-ada-xyz'); pg.keyboard.press('Enter'); pg.wait_for_selector('#pesan:has-text("tidak ditemukan")')
+    pg.fill('#namaAng', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=penarikan]')
     t = pg.locator('[data-slip=penarikan]')
     t.locator('input[name=kasir]').fill('Rina'); t.locator('input[name=sukarela]').fill('900000'); t.locator('[data-a=slipPenarikan]').click()
     pg.wait_for_selector('#pesan:has-text("melebihi saldo")')
@@ -63,7 +72,7 @@ with sync_playwright() as p:
     mentah = pg.evaluate("SIMPAN.mentah()")
     assert 'Siti' not in json.dumps(mentah), 'data tidak terenkripsi'
     pg.screenshot(path='/tmp/usp-anggota.png')
-    tab('Loket'); pg.screenshot(path='/tmp/usp-loket.png')
+    tab('Slip Penarikan'); pg.wait_for_selector('#namaAng'); pg.screenshot(path='/tmp/usp-loket.png')
     b.close()
 print('GALAT:', galat if galat else 'tidak ada')
 print('uji asap lolos' if not galat else 'ADA GALAT')
