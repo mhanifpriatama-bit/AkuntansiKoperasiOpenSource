@@ -758,6 +758,10 @@ KDMP.config.arusKas=[
 
 </script>
 <script>
+/*
+ * Spesifikasi laporan keuangan unit USP (neraca, laba rugi, arus kas): baris H/B/A/S seperti dijelaskan di bawah.
+ * Akun yang dipakai harus ada di config/coa.js.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)
@@ -885,6 +889,10 @@ KDMP.config.unit.USP={
 
 </script>
 <script>
+/*
+ * Spesifikasi laporan keuangan unit Sembako (neraca, laba rugi, arus kas): baris H/B/A/S seperti dijelaskan di bawah.
+ * Baris Arus Kas memakai rumus nomor baris tetap; menambah baris menggeser semuanya.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)
@@ -1029,6 +1037,9 @@ KDMP.config.unit.Sembako={
 
 </script>
 <script>
+/*
+ * Spesifikasi laporan konsolidasi seluruh unit: baris H/B/A/S seperti dijelaskan di bawah.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)
@@ -2017,6 +2028,112 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
+ * Pertukaran data antar-aplikasi KDMP: satu format berkas untuk backup, restore, dan impor.
+ * Logika murni tanpa DOM dan tanpa penyimpanan, bisa diuji di Node. Rancangan: docs/rancangan-pertukaran-data.md.
+ * Modul ini sama di tiga aplikasi; bila diubah, ubah ketiganya bersama-sama.
+ *
+ *   bangun(o)                 -> berkas {penanda, app, format, dibuat, rev, milik, acuan, checksum} (async)
+ *   periksa(teks, o)          -> {ok, galat[], peringatan[], berkas}; aksi 'restore' | 'impor' (async)
+ *   gabungTransaksi(lokal, masuk, o) -> {baru, sama, beda, ditolak}; penyatuan berdasar id, tanpa mengubah data
+ *   konflikAnggota(lokal, masuk)     -> nomor anggota sama (tanpa beda huruf) untuk id berbeda
+ *   ringkas(g)                -> kalimat ringkasan untuk ditampilkan sebelum menerima
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat(); else root.PERT = buat();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const PENANDA = 'kdmp-pertukaran', FORMAT = 1, BATAS_HARI = 7;
+  const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
+  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
+
+  /** SHA-256 heksadesimal dari teks (Web Crypto). */
+  async function sha256(teks) {
+    const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  const isi = (b) => JSON.stringify([b.penanda, b.app, b.format, b.dibuat, b.rev, b.milik, b.acuan]);
+  /** Urutan kunci tetap, supaya dua objek berisi sama dianggap sama. */
+  function stabil(x) {
+    if (Array.isArray(x)) return '[' + x.map(stabil).join(',') + ']';
+    if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => JSON.stringify(k) + ':' + stabil(x[k])).join(',') + '}';
+    return JSON.stringify(x);
+  }
+
+  /** Membuat berkas pertukaran {penanda, app, format, dibuat, rev, milik, acuan, checksum}. o = {app, rev, milik, acuan?, dibuat?}. */
+  async function bangun(o) {
+    if (!Object.values(APP).includes(o.app)) throw new Error('Aplikasi tidak dikenal: ' + o.app);
+    const b = { penanda: PENANDA, app: o.app, format: FORMAT, dibuat: o.dibuat || new Date().toISOString(), rev: o.rev | 0, milik: o.milik, acuan: o.acuan || {} };
+    b.checksum = await sha256(isi(b));
+    return b;
+  }
+
+  const hari = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
+
+  /** Memeriksa teks berkas: JSON, penanda, versi, checksum, kecocokan aplikasi (restore = sendiri, impor = lain), bagian yang dibutuhkan, usia/revisi. Mengembalikan {ok, galat[], peringatan[], berkas}. */
+  async function periksa(teks, o) {
+    const galat = [], peringatan = [], hasil = (berkas) => ({ ok: galat.length === 0, galat, peringatan, berkas: galat.length ? null : berkas });
+    let b;
+    try { b = JSON.parse(teks); } catch (e) { galat.push('Berkas bukan JSON yang valid.'); return hasil(); }
+    if (!b || b.penanda !== PENANDA) { galat.push('Ini bukan berkas pertukaran data KDMP.'); return hasil(); }
+    if (typeof b.format !== 'number' || b.format < 1) { galat.push('Versi format berkas tidak valid.'); return hasil(); }
+    if (b.format > FORMAT) { galat.push('Berkas dibuat oleh versi aplikasi yang lebih baru (format ' + b.format + '). Perbarui aplikasi ini lebih dulu.'); return hasil(); }
+    if (!Object.values(APP).includes(b.app)) { galat.push('Aplikasi asal berkas tidak dikenal.'); return hasil(); }
+    let cs; try { cs = await sha256(isi(b)); } catch (e) { cs = null; }
+    if (cs !== b.checksum) { galat.push('Checksum tidak cocok: berkas rusak atau sudah diubah.'); return hasil(); }
+    const sendiri = b.app === o.app;
+    if (o.aksi === 'restore' && !sendiri) galat.push('Ini backup ' + NAMA[b.app] + ', bukan backup ' + NAMA[o.app] + '. Restore hanya dari backup aplikasi sendiri; untuk mengambil data dari aplikasi lain gunakan Impor.');
+    if (o.aksi === 'impor' && sendiri) galat.push('Ini backup ' + NAMA[o.app] + ' sendiri. Gunakan Restore untuk mengembalikannya; Impor hanya untuk backup aplikasi lain.');
+    if (galat.length) return hasil();
+    if (o.aksi === 'impor' && o.bagian && b.milik && typeof b.milik === 'object' && !b.milik.enkripsi) {
+      const kurang = o.bagian.filter((k) => !(k in b.milik));
+      if (kurang.length) galat.push('Backup ' + NAMA[b.app] + ' tidak memuat bagian yang dibutuhkan: ' + kurang.join(', ') + '.');
+    }
+    if (galat.length) return hasil();
+    if (o.aksi === 'restore' && Number.isFinite(o.revLokal) && b.rev < o.revLokal) peringatan.push('Backup ini lebih lama dari data sekarang (revisi ' + b.rev + ' < ' + o.revLokal + '). Restore dapat menghilangkan transaksi yang lebih baru.');
+    if (o.aksi === 'impor') {
+      const sk = o.sekarang || new Date().toISOString(), u = hari(b.dibuat, sk), batas = o.batasHari || BATAS_HARI;
+      if (u > batas) peringatan.push('Backup ini dibuat ' + u + ' hari lalu. Minta berkas terbaru dari ' + NAMA[b.app] + ' bila perlu.');
+    }
+    return hasil(b);
+  }
+
+  /** Penyatuan transaksi berdasar id. 'tutup' = {tgl: ...} hari yang kasnya sudah ditutup; transaksi baru di hari itu ditolak. */
+  function gabungTransaksi(lokal, masuk, o) {
+    const tutup = (o && o.tutup) || {}, ada = new Map(lokal.map((t) => [t.id, t]));
+    const baru = [], beda = [], ditolak = []; let sama = 0;
+    for (const t of masuk) {
+      if (!t || !t.id) { ditolak.push({ id: null, alasan: 'tanpa id' }); continue; }
+      const l = ada.get(t.id);
+      if (l) { if (stabil(l) === stabil(t)) sama++; else beda.push({ id: t.id, lokal: l, masuk: t }); continue; }
+      if (t.tgl && tutup[t.tgl]) { ditolak.push({ id: t.id, alasan: 'hari ' + t.tgl + ' sudah ditutup' }); continue; }
+      baru.push(t); ada.set(t.id, t);
+    }
+    return { baru, sama, beda, ditolak };
+  }
+
+  /** Nomor anggota sama (tanpa beda huruf) untuk id berbeda antara data lokal dan masuk. */
+  function konflikAnggota(lokal, masuk) {
+    const per = new Map(lokal.map((a) => [String(a.no).toLowerCase(), a]));
+    const k = [];
+    for (const a of masuk) { const l = per.get(String(a.no).toLowerCase()); if (l && l.id !== a.id) k.push({ no: a.no, lokalId: l.id, masukId: a.id }); }
+    return k;
+  }
+
+  /** Kalimat ringkasan hasil gabungTransaksi untuk ditampilkan sebelum menerima. */
+  function ringkas(g, namaBaru) {
+    const p = [g.baru.length + ' ' + (namaBaru || 'transaksi') + ' baru'];
+    if (g.beda.length) p.push(g.beda.length + ' data berbeda');
+    if (g.ditolak.length) p.push(g.ditolak.length + ' ditolak');
+    if (g.sama) p.push(g.sama + ' sudah ada');
+    return p.join(', ');
+  }
+
+  return { PENANDA, FORMAT, BATAS_HARI, APP, NAMA, bangun, periksa, gabungTransaksi, konflikAnggota, ringkas, stabil, sha256 };
+});
+
+</script>
+<script>
+/*
  * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (akuntansiApp -> POS) dan data POS (POS -> akuntansiApp).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
@@ -2253,6 +2370,7 @@ KDMP.config.konsolidasi={
   const tulis = (arr, tingkat, kode, pesan, baris) => arr.push({ tingkat, kode, pesan, baris });
   const kodeKas = (k) => k.startsWith('1.1.1.');
 
+  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom; sama dengan USP inti.checksum. */
   async function hitungChecksum(jurnal) {
     const J = (jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
     const buf = new TextEncoder().encode(JSON.stringify([J]));
@@ -2286,6 +2404,7 @@ KDMP.config.konsolidasi={
     };
   }
 
+  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks akuntansiApp. */
   async function validasiData(usp, ctx) {
     const galat = [], peringatan = [];
     const G = (kode, pesan, baris) => tulis(galat, 'galat', kode, pesan, baris);
@@ -2601,37 +2720,51 @@ KDMP.config.konsolidasi={
 <script>
 /*
  * Backup database lengkap (semua isi IndexedDB, tetap terenkripsi) dan pemulihannya.
- * Format berkas: {app:'kdmp-full', ts, tgl, kv:{...}}. Berkas ini yang dipakai untuk memindahkan data
- * antar komputer dan untuk mengimpor unit ke Konsolidasi.
+ * Format: berkas pertukaran KDMP (core/pertukaran.js), app 'kdmp-akuntansi', milik = {kv, template?}.
+ * Berkas lama {app:'kdmp-full', kv} masih dibaca (bukaKv) agar backup sebelum perubahan ini tidak hilang.
  */
 (function (KDMP) {
   'use strict';
   const kv = KDMP.storage.kv;
   const ID = KDMP.config.aplikasi.idTeknis.backup;
+  const rev = () => Math.floor(Date.now() / 1000); // ASUMSI: revisi akuntansiApp = detik pembuatan; tidak ada penghitung revisi terpisah
 
-  /** @returns {Promise<{nama:string, isi:string}>} nama berkas & isi JSON siap disimpan */
-  async function buatBerkas() {
+  /** @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
+   *  @returns {Promise<{nama:string, isi:string}>} */
+  async function buatBerkas(template) {
     const o = await kv.all();
     delete o.lastbak;
-    return {
-      nama: 'KDMP_CADANGAN_LENGKAP_' + new Date().toISOString().slice(0, 10) + '.json',
-      isi: JSON.stringify({ app: ID, ts: Date.now(), tgl: new Date().toLocaleString('id-ID'), kv: o })
-    };
+    const milik = { kv: o };
+    if (template && (template.pos || template.usp)) milik.template = template;
+    const b = await globalThis.PERT.bangun({ app: globalThis.PERT.APP.akuntansi, rev: rev(), milik });
+    return { nama: 'KDMP_akuntansi_backup_' + new Date().toISOString().slice(0, 10) + '.json', isi: JSON.stringify(b) };
   }
 
   const tandaiSudahBackup = () => kv.set('lastbak', Date.now());
 
-  /** Mengurai & memeriksa teks berkas backup. Melempar galat bila bukan backup lengkap. */
-  function bacaBerkas(teks) {
-    const o = JSON.parse(teks);
-    if (o.app != ID || !o.kv || !o.kv.meta) throw new Error('bukan backup lengkap');
-    return o;
+  /** Mengambil {kv} dari objek backup format baru maupun lama; null bila bukan backup lengkap. */
+  function bukaKv(o) {
+    if (o && o.app == ID && o.kv && o.kv.meta) return o;
+    if (o && o.penanda === globalThis.PERT.PENANDA && o.app === globalThis.PERT.APP.akuntansi && o.milik && o.milik.kv && o.milik.kv.meta) return { app: ID, kv: o.milik.kv };
+    return null;
+  }
+
+  /** Memeriksa teks berkas untuk Restore. Berkas format baru diperiksa penuh; format lama diterima apa adanya.
+   *  @returns {Promise<{kv:object, peringatan:string[]}>} melempar Error berisi pesan untuk pengguna bila ditolak */
+  async function bacaBerkas(teks) {
+    let o; try { o = JSON.parse(teks); } catch (e) { throw new Error('Berkas bukan JSON yang valid.'); }
+    if (o && o.app == ID) { if (!bukaKv(o)) throw new Error('Berkas backup lama tidak lengkap.'); return { kv: o.kv, peringatan: ['Ini backup format lama (sebelum format pertukaran).'] }; }
+    const r = await globalThis.PERT.periksa(teks, { aksi: 'restore', app: globalThis.PERT.APP.akuntansi });
+    if (!r.ok) throw new Error(r.galat[0]);
+    const b = bukaKv(r.berkas);
+    if (!b) throw new Error('Isi backup akuntansiApp tidak lengkap.');
+    return { kv: b.kv, peringatan: r.peringatan };
   }
 
   /** Menimpa seluruh data dengan isi backup. */
   const pulihkan = (o) => kv.setAll(o.kv);
 
-  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, pulihkan };
+  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan };
 })(globalThis.KDMP);
 
 </script>
@@ -3588,30 +3721,38 @@ KDMP.config.konsolidasi={
   const kv = KDMP.storage.kv;
   const backup = KDMP.storage.backup;
 
+  /** Template POS/USP untuk unit yang sedang terbuka (kosong bila tidak ada unit terbuka atau unitnya bukan POS/USP). */
+  async function templatAktif() {
+    const app = KDMP.app.state, t = {};
+    if (app.konsol || !app.unit || !app.data) return t;
+    const pos = await KDMP.app.imporPos.buatTemplat().catch((e) => { alert('Template POS tidak ikut dalam backup: ' + e.message); return null; });
+    if (pos) t.pos = pos;
+    const usp = await KDMP.app.imporUsp.buatTemplat();
+    if (usp) t.usp = usp;
+    if (t.pos || t.usp) await KDMP.app.simpan.saatIni(); // id template tercatat sebelum database dibaca
+    return t;
+  }
+
   async function unduh() {
-    const b = await backup.buatBerkas();
+    const b = await backup.buatBerkas(await templatAktif());
     await KDMP.ui.berkas.simpanSebagai(b.nama, new Blob([b.isi], { type: 'application/json' }));
     backup.tandaiSudahBackup();
   }
 
-  function pulihDariBerkas(berkas) {
+  async function pulihDariBerkas(berkas) {
     if (!berkas) return;
-    const r = new FileReader();
-    r.onload = async () => {
-      try {
-        const o = backup.bacaBerkas(r.result);
-        if ((await kv.get('meta')) && !confirm('Data di database browser ini akan DITIMPA oleh file backup. Lanjut?')) return;
-        await backup.pulihkan(o);
-        alert('Berhasil dipulihkan. Masuk dengan sandi LAMA Anda.');
-        location.reload();
-      } catch (e) { alert('File bukan cadangan lengkap KDMP.'); }
-    };
-    r.readAsText(berkas);
+    let r;
+    try { r = await backup.bacaBerkas(await berkas.text()); } catch (e) { return alert(e.message || 'File bukan backup akuntansiApp.'); }
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
+    if ((await kv.get('meta')) && !confirm('Data di database browser ini akan DITIMPA oleh file backup. Lanjut?')) return;
+    await backup.pulihkan(r);
+    alert('Berhasil dipulihkan. Masuk dengan sandi LAMA Anda.');
+    location.reload();
   }
 
   KDMP.ui.aksi.daftar({
     'backup.unduh': (el) => { unduh(); KDMP.ui.dom.tutupMenu(el); },
-    'backup.pulihkan': (el) => { pulihDariBerkas(el.files[0]); el.value = ''; }, // File tetap valid setelah input dikosongkan
+    'backup.pulihkan': (el) => { const f = el.files[0]; el.value = ''; pulihDariBerkas(f); },
     'backup.pilihBerkas': (el) => { document.getElementById('rf').click(); KDMP.ui.dom.tutupMenu(el); }
   });
   KDMP.app.cadangan = { unduh, pulihDariBerkas };
@@ -3730,7 +3871,8 @@ KDMP.config.konsolidasi={
     const d0 = app.data;
     for (const f of berkas) {
       try {
-        const o = JSON.parse(await f.text());
+        const mentahO = JSON.parse(await f.text());
+        const o = KDMP.storage.backup.bukaKv(mentahO) || mentahO;
         if (o && o.app == 'kdmp-full' && o.kv && o.kv.meta) {
           const mt = o.kv.meta;
           let kunciAdmin;
@@ -3804,7 +3946,8 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
- * Ekspor template POS dan impor data POS (tab Data, unit yang memakai persediaan). Kontraknya ada di core/pos-kontrak.
+ * Impor data POS dan pembuatan template POS (unit yang memakai persediaan). Dipanggil oleh app/pertukaran.js (Impor) dan app/cadangan.js (template dalam Backup);
+ * tidak punya tombol sendiri. Kontraknya ada di core/pos-kontrak.
  * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
  */
 (function (KDMP) {
@@ -3828,12 +3971,13 @@ KDMP.config.konsolidasi={
 
   function html() {
     if (!aktif()) return '';
-    return `<h4>Pertukaran data dengan POS</h4><div class=bar><button class=p ${klik('pos.ekspor')}>Ekspor template POS (.json)</button><label>Impor data POS <input type=file accept=.json ${ubah('pos.impor')}></label></div><p class=c>Template memuat daftar akun, barang, stok awal, dan saldo referensi untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>POS-</b> pada rentang tanggal berkas, jadi aman diulang.</p><div id=posbox></div>`;
+    return '<div id=posbox></div>';
   }
 
-  async function ekspor() {
-    if (!fifo()) return wajibFifo();
-    await KDMP.app.simpan.saatIni();
+  /** Template untuk POS (dikirim lewat backup akuntansiApp). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
+    if (!fifo()) throw new Error('POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".');
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
     const t = K().bangunTemplat({
       unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
@@ -3842,8 +3986,7 @@ KDMP.config.konsolidasi={
     });
     app.data.templatPos = (app.data.templatPos || []).concat(id);
     KDMP.app.simpan.jadwalkan();
-    await KDMP.ui.berkas.simpanJson('KDMP_POS_template_' + app.unit + '_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
-    KDMP.ui.pesan.toast('Template POS diekspor');
+    return t;
   }
 
   const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
@@ -3870,12 +4013,19 @@ KDMP.config.konsolidasi={
     if (!fifo()) return wajibFifo();
     let pos;
     try { pos = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    return proses(pos, berkas.name);
+  }
+
+  /** Memvalidasi data POS (berkas kontrak) lalu menampilkan pratinjau; dipakai Impor pertukaran. */
+  async function proses(pos, nama) {
+    if (!fifo()) return wajibFifo();
+    tertunda = null;
     const ctx = ctxData();
     const v = await K().validasiData(pos, ctx);
     if (v.galat.some((g) => ['FORMAT', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
     const r = K().rencanaImpor(pos, ctx);
-    if (!v.galat.length) tertunda = { pos, namaBerkas: berkas.name };
-    pratinjau(pos, v, r, berkas.name);
+    if (!v.galat.length) tertunda = { pos, namaBerkas: nama };
+    pratinjau(pos, v, r, nama);
   }
 
   async function terapkan() {
@@ -3897,19 +4047,18 @@ KDMP.config.konsolidasi={
   }
 
   KDMP.ui.aksi.daftar({
-    'pos.ekspor': () => ekspor(),
-    'pos.impor': (el) => impor(el),
+        'pos.impor': (el) => impor(el),
     'pos.terapkan': () => terapkan(),
     'pos.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
   });
 
-  KDMP.app.imporPos = { html };
+  KDMP.app.imporPos = { html, buatTemplat, proses };
 })(globalThis.KDMP);
 
 </script>
 <script>
 /*
- * Ekspor template USP dan impor data USP (tab Data, unit USP). Kontraknya ada di core/usp-kontrak.
+ * Impor data USP dan pembuatan template USP (unit USP). Dipanggil oleh app/pertukaran.js (Impor) dan app/cadangan.js (template dalam Backup); tanpa tombol sendiri. Kontraknya ada di core/usp-kontrak.
  * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
  */
 (function (KDMP) {
@@ -3930,11 +4079,12 @@ KDMP.config.konsolidasi={
 
   function html() {
     if (!aktif()) return '';
-    return `<h4>Pertukaran data dengan aplikasi USP</h4><div class=bar><button class=p ${klik('usp.ekspor')}>Ekspor template USP (.json)</button><label>Impor data USP <input type=file accept=.json ${ubah('usp.impor')}></label></div><p class=c>Template memuat daftar akun, komponen arus kas, saldo referensi, dan pemetaan peran akun untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>USP-</b> pada rentang tanggal berkas, jadi aman diulang. Jurnal manual tidak disentuh.</p><div id=uspbox></div>`;
+    return '<div id=uspbox></div>';
   }
 
-  async function ekspor() {
-    await KDMP.app.simpan.saatIni();
+  /** Template untuk USP (dikirim lewat backup akuntansiApp). null bila unit bukan USP. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
     const t = K().bangunTemplat({
       unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows,
@@ -3943,8 +4093,7 @@ KDMP.config.konsolidasi={
     });
     app.data.templatUsp = (app.data.templatUsp || []).concat(id);
     KDMP.app.simpan.jadwalkan();
-    await KDMP.ui.berkas.simpanJson('KDMP_USP_template_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
-    KDMP.ui.pesan.toast('Template USP diekspor');
+    return t;
   }
 
   const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
@@ -3969,12 +4118,18 @@ KDMP.config.konsolidasi={
     if (!berkas) return;
     let usp;
     try { usp = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    return proses(usp, berkas.name);
+  }
+
+  /** Memvalidasi data USP (berkas kontrak) lalu menampilkan pratinjau; dipakai Impor pertukaran. */
+  async function proses(usp, nama) {
+    tertunda = null;
     const ctx = ctxData();
     const v = await K().validasiData(usp, ctx);
     if (v.galat.some((g) => ['APP', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
     const r = K().rencanaImpor(usp, ctx);
-    if (!v.galat.length) tertunda = { usp, namaBerkas: berkas.name };
-    pratinjau(usp, v, r, berkas.name);
+    if (!v.galat.length) tertunda = { usp, namaBerkas: nama };
+    pratinjau(usp, v, r, nama);
   }
 
   async function terapkan() {
@@ -3994,13 +4149,57 @@ KDMP.config.konsolidasi={
   }
 
   KDMP.ui.aksi.daftar({
-    'usp.ekspor': () => ekspor(),
-    'usp.impor': (el) => impor(el),
+        'usp.impor': (el) => impor(el),
     'usp.terapkan': () => terapkan(),
     'usp.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
   });
 
-  KDMP.app.imporUsp = { html };
+  KDMP.app.imporUsp = { html, buatTemplat, proses };
+})(globalThis.KDMP);
+
+</script>
+<script>
+/*
+ * Impor dari aplikasi lain (USP, POS) berformat pertukaran, dan panel "Backup, Restore, Impor" di tab Data.
+ * Backup dan Restore ada di app/cadangan.js. Rancangan: docs/rancangan-pertukaran-data.md.
+ * Impor hanya menerima backup aplikasi lain. Bagian yang dipakai: milik.dataKontrak (berkas data kontrak POS/USP).
+ * ASUMSI: backup USP yang terenkripsi penuh belum bisa dibaca di sini; USP/POS menyediakan berkas data
+ * berformat pertukaran (milik.dataKontrak) sampai keputusan varian "untuk dibagikan" ditetapkan pengurus.
+ */
+(function (KDMP) {
+  'use strict';
+  const { klik, ubah } = KDMP.ui.aksi;
+  const app = KDMP.app.state;
+  const P = () => globalThis.PERT;
+  const kotak = () => document.getElementById('imporbox');
+  const tampil = (h) => { const e = kotak(); if (e) e.innerHTML = h; };
+  const esc = KDMP.core.format.esc;
+
+  function html() {
+    const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
+    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup akuntansiApp <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
+<p class=c>Backup memuat seluruh data akuntansiApp, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup akuntansiApp. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
+  }
+
+  async function impor(el) {
+    const berkas = el.files && el.files[0];
+    el.value = '';
+    if (!berkas) return;
+    tampil('');
+    if (app.konsol || !app.unit) return tampil('<p class=no>Buka unit USP atau Sembako dulu, lalu impor.</p>');
+    const teks = await berkas.text();
+    const r = await P().periksa(teks, { aksi: 'impor', app: P().APP.akuntansi, bagian: ['dataKontrak'] });
+    if (!r.ok) return tampil(`<p class=no>${esc(r.galat[0])}</p>`);
+    const b = r.berkas, nama = P().NAMA[b.app];
+    if (b.app === P().APP.usp && app.unit !== 'USP') return tampil('<p class=no>Berkas dari USP hanya bisa diimpor di unit USP.</p>');
+    if (b.app === P().APP.pos && !KDMP.core.unit.punyaPersediaan(app.unit)) return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
+    if (!b.milik || !b.milik.dataKontrak) return tampil(`<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk akuntansiApp dari ${esc(nama)}.</p>`);
+    if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
+    await (b.app === P().APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(b.milik.dataKontrak, berkas.name);
+  }
+
+  KDMP.ui.aksi.daftar({ 'pertukaran.impor': (el) => impor(el) });
+  KDMP.app.pertukaran = { html };
 })(globalThis.KDMP);
 
 </script>
@@ -4765,7 +4964,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
 </script>
 <script>
 /*
- * Tab Data (unit): identitas koperasi, ekspor paket, backup/pulih, ganti sandi, hapus semua data unit.
+ * Tab Data (unit): identitas koperasi, paket bendahara, panel Backup/Restore/Impor (app/pertukaran.js), database, hapus semua data unit.
  */
 (function (KDMP) {
   'use strict';
@@ -4786,8 +4985,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
   function render() {
     KDMP.ui.dom.isi(`<div class=bar>${KDMP.ui.kop.isianIdentitas()}</div><div class=bar><button class=p ${klik('paket.ekspor')}>Ekspor paket untuk bendahara (.kdmp.json)</button><button ${klik('backup.unduh')}>Unduh Backup Database (.json)</button><label>Pulihkan backup <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor paket <input type=file accept=.json ${ubah('paket.impor')}></label><button ${klik('sandi.gantiUnit')}>Ganti sandi</button><button ${klik('sesi.keluar')}>Keluar</button><button ${klik('data.hapusSemua')}>Hapus semua</button></div><p id=ei class=c></p><p class=c>Data tersimpan otomatis di database IndexedDB browser ini (offline, tanpa server). Unduh <b>Backup Database (.json)</b> secara rutin — data akan hilang bila data situs browser dihapus. Klik <b>Simpan data ke file</b> untuk menyimpan salinan ke komputer (pilih folder, mis. Documents atau flashdisk) — lakukan rutin sebagai cadangan. Laporan: <b>Cetak / PDF</b> (pilih printer atau 'Simpan sebagai PDF') dan <b>Excel (CSV)</b>.</p>`);
     KDMP.app.paket.infoEkspor();
-    KDMP.ui.dom.tambahDiAkhir(KDMP.app.imporPos.html());
-    KDMP.ui.dom.tambahDiAkhir(KDMP.app.imporUsp.html());
+    KDMP.ui.dom.tambahDiAkhir(KDMP.app.pertukaran.html());
     KDMP.ui.dom.tambahDiAkhir(KDMP.app.panelDb.html());
   }
 

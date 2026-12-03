@@ -51,6 +51,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const KOM = { PEL: 'Penerimaan Kas dari Pelayanan kepada Anggota', SIM: 'Simpanan Anggota', LAIN: 'Penerimaan Pendapatan Lain-lain' };
   const bulat = Math.round;
 
+  /** Menambah n bulan ke tanggal ISO; hari dipotong ke akhir bulan bila perlu (31 Jan + 1 bulan = 28/29 Feb). */
   function tambahBulan(iso, n) {
     const [y, m, d] = iso.split('-').map(Number);
     const t = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -121,6 +122,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       .reduce((s, t) => ({ pokok: s.pokok + tanda(t) * t.pokok, jasa: s.jasa + tanda(t) * t.jasa }), { pokok: 0, jasa: 0 });
   }
 
+  /** Ringkasan satu pinjaman pada tanggal tgl: sisa pokok, tagihan jatuh tempo, tunggakan, umur tunggakan, denda (dari dendaParam). */
   function ringkasPinjaman(pinj, trx, tgl, dendaParam) {
     const jd = pinj.jadwal;
     const bayar = totalBayar(pinj.id, trx, tgl);
@@ -135,6 +137,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     };
   }
 
+  /** Saldo satu jenis simpanan (sub) milik anggota: total setor dikurangi total tarik dari trx. */
   function saldoSimpanan(trx, anggotaId, sub) {
     return efektif(trx).filter((t) => t.anggotaId === anggotaId && t.sub === sub && (t.jenis === 'awal' || t.jenis === 'simpan' || t.jenis === 'tarik'))
       .reduce((s, t) => s + tanda(t) * (t.jenis === 'tarik' ? -t.jumlah : t.jumlah), 0);
@@ -148,6 +151,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
+  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom (kom dihilangkan bila kosong). Harus sama dengan sisi akuntansiApp. */
   async function checksum(jurnal) {
     const J = jurnal.map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
     return sha256(JSON.stringify([J]));
@@ -257,6 +261,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
   const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
 
+  /** SHA-256 heksadesimal dari teks (Web Crypto). */
   async function sha256(teks) {
     const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -269,6 +274,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return JSON.stringify(x);
   }
 
+  /** Membuat berkas pertukaran {penanda, app, format, dibuat, rev, milik, acuan, checksum}. o = {app, rev, milik, acuan?, dibuat?}. */
   async function bangun(o) {
     if (!Object.values(APP).includes(o.app)) throw new Error('Aplikasi tidak dikenal: ' + o.app);
     const b = { penanda: PENANDA, app: o.app, format: FORMAT, dibuat: o.dibuat || new Date().toISOString(), rev: o.rev | 0, milik: o.milik, acuan: o.acuan || {} };
@@ -278,6 +284,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
 
   const hari = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
 
+  /** Memeriksa teks berkas: JSON, penanda, versi, checksum, kecocokan aplikasi (restore = sendiri, impor = lain), bagian yang dibutuhkan, usia/revisi. Mengembalikan {ok, galat[], peringatan[], berkas}. */
   async function periksa(teks, o) {
     const galat = [], peringatan = [], hasil = (berkas) => ({ ok: galat.length === 0, galat, peringatan, berkas: galat.length ? null : berkas });
     let b;
@@ -319,6 +326,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return { baru, sama, beda, ditolak };
   }
 
+  /** Nomor anggota sama (tanpa beda huruf) untuk id berbeda antara data lokal dan masuk. */
   function konflikAnggota(lokal, masuk) {
     const per = new Map(lokal.map((a) => [String(a.no).toLowerCase(), a]));
     const k = [];
@@ -326,6 +334,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return k;
   }
 
+  /** Kalimat ringkasan hasil gabungTransaksi untuk ditampilkan sebelum menerima. */
   function ringkas(g, namaBaru) {
     const p = [g.baru.length + ' ' + (namaBaru || 'transaksi') + ' baru'];
     if (g.beda.length) p.push(g.beda.length + ' data berbeda');
@@ -352,6 +361,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const bulat = Math.round;
   const TGL = /^\d{4}-\d{2}-\d{2}$/;
 
+  /** Objek data USP kosong (anggota, simpanan, pinjaman, kas, parameter bawaan, batch ekspor). */
   function dataBaru() {
     return {
       versi: 1, anggota: [], pinjaman: [], trx: [], tutup: {}, batch: [], audit: [], seq: { anggota: 0, pinjaman: 0 }, template: null,
@@ -361,6 +371,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const catat = (data, oleh, aksi, detail) => data.audit.push({ ts: new Date().toISOString(), oleh: oleh || '', aksi, detail: detail || '' });
   const efektif = (data) => data.trx.filter((t) => !t.dibatalkan);
 
+  /** Pemeriksaan semua transaksi: tanggal sah, bukan masa depan, hari belum ditutup kas. Mengembalikan teks galat atau null. */
   function cekUmum(data, t, hariIni) {
     if (!TGL.test(t.tgl || '')) return 'Tanggal tidak valid.';
     if (hariIni && t.tgl > hariIni) return 'Tanggal depan tidak diizinkan.';
@@ -371,6 +382,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     if (!t.kasir || !String(t.kasir).trim()) return 'Nama kasir wajib diisi.';
     return '';
   }
+  /** Anggota harus ada dan berstatus aktif. Mengembalikan {galat} atau {anggota}. */
   function cekAnggota(data, id) {
     const a = data.anggota.find((x) => x.id === id);
     if (!a) return { galat: 'Anggota tidak ditemukan.' };
@@ -394,6 +406,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return r;
   }
 
+  /** Mendaftarkan anggota; nomor anggota manual, unik tanpa beda huruf besar kecil, tidak boleh diubah. Mengembalikan {ok, anggota} atau {ok:false, galat}. */
   function tambahAnggota(data, f, oleh) {
     const nama = String(f.nama || '').trim();
     if (nama.length < 2) return gagal('Nama anggota minimal 2 karakter.');
@@ -405,6 +418,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     catat(data, oleh, 'anggota.tambah', a.no + ' ' + a.nama);
     return { ok: true, anggota: a };
   }
+  /** Mengubah status anggota (aktif | tidak aktif | keluar); dicatat dengan nama pelaku. Tidak menghapus anggota. */
   function ubahStatus(data, id, status, oleh) {
     const a = data.anggota.find((x) => x.id === id);
     if (!a || !['aktif', 'tidak aktif', 'keluar'].includes(status)) return gagal('Anggota atau status tidak valid.');
@@ -413,6 +427,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return { ok: true };
   }
 
+  /** Pemeriksaan dasar sebuah transaksi (tanggal dan kasir). Mengembalikan teks galat atau null. */
   function dasarTrx(data, t, hariIni) {
     const g = cekUmum(data, t, hariIni); if (g) return g;
     if (!['tunai', 'bank'].includes(t.cara || 'tunai')) return 'Cara bayar harus tunai atau bank.';
@@ -420,6 +435,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   }
   const dorong = (data, t) => { const x = Object.assign({ id: uuid(), cara: 'tunai', ts: new Date().toISOString() }, t); data.trx.push(x); catat(data, t.kasir, 'trx.' + t.jenis, JSON.stringify({ id: x.id, tgl: x.tgl })); return x; };
 
+  /** Setoran simpanan (sub: pokok | wajib | sukarela | simapan). Jumlah bilangan bulat > 0. Mengembalikan {ok, trx} atau {ok:false, galat}. */
   function setor(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);
@@ -427,6 +443,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     if (!bilangan(f.jumlah)) return gagal('Jumlah harus bilangan bulat lebih dari 0.');
     return { ok: true, trx: dorong(data, { jenis: 'simpan', tgl: f.tgl, anggotaId: f.anggotaId, sub: f.sub, jumlah: f.jumlah, cara: f.cara, kasir: f.kasir }) };
   }
+  /** Penarikan simpanan; hanya sukarela dan simapan, tidak boleh melebihi saldo. Mengembalikan {ok, trx} atau {ok:false, galat}. */
   function tarik(data, f, hariIni) {
     let g = dasarTrx(data, f, hariIni) || cekAnggota(data, f.anggotaId).galat;
     if (g) return gagal(g);
@@ -726,6 +743,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const gabungT = (x) => [...x.replace(/<rPh[\s>][\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => teks(m[1])).join('');
   const kolomKe = (ref) => { let n = 0; for (const c of ref) { if (c < 'A' || c > 'Z') break; n = n * 26 + c.charCodeAt(0) - 64; } return n - 1; };
 
+  /** Membaca .xlsx (ArrayBuffer) tanpa pustaka luar: {lembar:[nama], baca(nama) -> baris[][]}; nilai tersimpan, bukan rumus. */
   async function bacaXlsx(buf) {
     const ambil = await bukaZip(buf);
     const wb = await ambil('xl/workbook.xml'), rel = await ambil('xl/_rels/workbook.xml.rels');
@@ -780,6 +798,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const angkaSel = (v) => (v == null || rapi(v) === '' || rapi(v) === '-' ? 0 : typeof v === 'number' ? v : /^-?\d+(\.\d+)?$/.test(rapi(v)) ? Number(v) : NaN);
   const lebar = (a, b) => Math.max((a || []).length, (b || []).length);
 
+  /** Mengurai lembar bulanan kartu anggota (kolom No. KTA, simpanan, saldo pinjaman) dari baris[][]; gagal bila kolom tidak ditemukan. */
   function uraiKartu(baris) {
     const h = baris.findIndex((r) => /NO\.? ?KTA/.test(besar(r[1])) && besar(r[2]).includes('NAMA'));
     const salah = 'Lembar ini bukan kartu simpanan dan pinjaman (kolom No. KTA, TOTAL simpanan, dan SALDO pinjaman tidak ditemukan). Pilih lembar bulanan.';
@@ -819,6 +838,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     return { ok: true, anggota, masalah, jumlahBerkas, bagiHasil: Math.round(bagiHasil), tglSaran: akhirBulanJudul(baris, h) };
   }
 
+  /** Mengurai lembar register simpanan berjangka (kolom Nama Anggota, Jangka Waktu) dari baris[][]; gagal bila kolom tidak ditemukan. */
   function uraiBerjangka(baris) {
     const h = baris.findIndex((r) => r.some((x) => besar(x) === 'NAMA ANGGOTA') && r.some((x) => besar(x) === 'JANGKA WAKTU'));
     const salah = 'Lembar ini bukan register tabungan berjangka.';
@@ -976,6 +996,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     catat(data, oleh, 'impor.berjangka', daftar.length + ' bilyet posisi ' + opsi.tgl);
     return { ok: true, daftar };
   }
+  /** Menautkan bilyet berjangka ke anggota (atau melepas tautan bila anggotaId kosong). Mengembalikan {ok} atau {ok:false, galat}. */
   function tautkanBerjangka(data, id, anggotaId, oleh) {
     const b = data.berjangka && data.berjangka.daftar.find((x) => x.id === id);
     if (!b || (anggotaId && !data.anggota.some((a) => a.id === anggotaId))) return gagal('Bilyet atau anggota tidak ditemukan.');
