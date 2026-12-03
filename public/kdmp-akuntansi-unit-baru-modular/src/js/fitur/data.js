@@ -1,5 +1,5 @@
 /*
- * Tab Data (unit): identitas koperasi, ekspor paket, backup/pulih, ganti sandi, hapus semua data unit.
+ * Tab Data (unit): identitas koperasi, paket bendahara, panel Backup/Restore/Impor (app/pertukaran.js), database, hapus semua data unit.
  */
 (function (KDMP) {
   'use strict';

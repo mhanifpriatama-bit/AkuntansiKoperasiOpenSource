@@ -1,3 +1,7 @@
+/*
+ * Spesifikasi laporan keuangan unit USP (neraca, laba rugi, arus kas): baris H/B/A/S seperti dijelaskan di bawah.
+ * Akun yang dipakai harus ada di config/coa.js.
+ */
 // Spesifikasi laporan:
 //   ["H", level, uraian]                judul bagian
 //   ["B"]                                awal blok (subtotal "S" menjumlah baris sejak B)

@@ -17,6 +17,7 @@
   const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
   const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
 
+  /** SHA-256 heksadesimal dari teks (Web Crypto). */
   async function sha256(teks) {
     const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -29,6 +30,7 @@
     return JSON.stringify(x);
   }
 
+  /** Membuat berkas pertukaran {penanda, app, format, dibuat, rev, milik, acuan, checksum}. o = {app, rev, milik, acuan?, dibuat?}. */
   async function bangun(o) {
     if (!Object.values(APP).includes(o.app)) throw new Error('Aplikasi tidak dikenal: ' + o.app);
     const b = { penanda: PENANDA, app: o.app, format: FORMAT, dibuat: o.dibuat || new Date().toISOString(), rev: o.rev | 0, milik: o.milik, acuan: o.acuan || {} };
@@ -38,6 +40,7 @@
 
   const hari = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
 
+  /** Memeriksa teks berkas: JSON, penanda, versi, checksum, kecocokan aplikasi (restore = sendiri, impor = lain), bagian yang dibutuhkan, usia/revisi. Mengembalikan {ok, galat[], peringatan[], berkas}. */
   async function periksa(teks, o) {
     const galat = [], peringatan = [], hasil = (berkas) => ({ ok: galat.length === 0, galat, peringatan, berkas: galat.length ? null : berkas });
     let b;
@@ -79,6 +82,7 @@
     return { baru, sama, beda, ditolak };
   }
 
+  /** Nomor anggota sama (tanpa beda huruf) untuk id berbeda antara data lokal dan masuk. */
   function konflikAnggota(lokal, masuk) {
     const per = new Map(lokal.map((a) => [String(a.no).toLowerCase(), a]));
     const k = [];
@@ -86,6 +90,7 @@
     return k;
   }
 
+  /** Kalimat ringkasan hasil gabungTransaksi untuk ditampilkan sebelum menerima. */
   function ringkas(g, namaBaru) {
     const p = [g.baru.length + ' ' + (namaBaru || 'transaksi') + ' baru'];
     if (g.beda.length) p.push(g.beda.length + ' data berbeda');

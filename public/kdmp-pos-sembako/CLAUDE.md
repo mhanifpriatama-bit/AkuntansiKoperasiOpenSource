@@ -2,7 +2,7 @@
 
 Baca `/CLAUDE.md` (akar) dan `README.md` folder ini lebih dulu. Kontrak: `../kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – akuntansiApp (v1.1).md`.
 
-- Mesin: `src/js/mesin.js` (FIFO, HPP per satuan per hari per barang, jurnal), `kontrak.js` (template, data, checksum), `simpan.js` (IndexedDB), `ui-*.js` (tab). Hitungan FIFO harus identik dengan akuntansiApp (`core/persediaan.js`); jangan mengubah satu sisi saja.
+- Mesin: `src/js/mesin.js` (FIFO, HPP per satuan per hari per barang, jurnal), `kontrak.js` (template, data, checksum), `simpan.js` (IndexedDB), `pertukaran.js` (format Backup/Restore/Impor, salinan identik), `ui-*.js` (tab; `ui-pertukaran.js` = Data Master, Riwayat, Sinkron & Backup). Hitungan FIFO harus identik dengan akuntansiApp (`core/persediaan.js`); jangan mengubah satu sisi saja.
 - Perintah: `python3 build.py`; `node alat/uji-mesin.js` (Node); `node alat/uji-ui.js file://$PWD/dist/kdmp-pos-sembako.html 9361` (Chrome).
 - `public/kdmp-pos-sembako.html` (akar public) adalah hasil build yang disinkronkan workflow; jangan disunting.
 - `noAnggota` pelanggan opsional dan teks bebas; rujukan nomor anggota bersama dengan USP (lihat keputusan di `/CLAUDE.md`).

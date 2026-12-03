@@ -21,6 +21,7 @@
   const tulis = (arr, tingkat, kode, pesan, baris) => arr.push({ tingkat, kode, pesan, baris });
   const kodeKas = (k) => k.startsWith('1.1.1.');
 
+  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom; sama dengan USP inti.checksum. */
   async function hitungChecksum(jurnal) {
     const J = (jurnal || []).map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom || undefined }));
     const buf = new TextEncoder().encode(JSON.stringify([J]));
@@ -54,6 +55,7 @@
     };
   }
 
+  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks akuntansiApp. */
   async function validasiData(usp, ctx) {
     const galat = [], peringatan = [];
     const G = (kode, pesan, baris) => tulis(galat, 'galat', kode, pesan, baris);

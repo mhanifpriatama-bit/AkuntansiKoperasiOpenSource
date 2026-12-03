@@ -1,5 +1,6 @@
 /*
- * Ekspor template POS dan impor data POS (tab Data, unit yang memakai persediaan). Kontraknya ada di core/pos-kontrak.
+ * Impor data POS dan pembuatan template POS (unit yang memakai persediaan). Dipanggil oleh app/pertukaran.js (Impor) dan app/cadangan.js (template dalam Backup);
+ * tidak punya tombol sendiri. Kontraknya ada di core/pos-kontrak.
  * Alur impor: pilih berkas -> validasi -> pratinjau -> konfirmasi -> titik pulih otomatis -> terapkan (idempoten) -> catat batch.
  */
 (function (KDMP) {
