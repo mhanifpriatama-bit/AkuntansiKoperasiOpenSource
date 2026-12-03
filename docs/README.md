@@ -8,6 +8,7 @@ Dokumen panduan dan rancangan untuk tiga aplikasi KDMP. Untuk perintah, peta fol
 | [fungsi-aplikasi.md](fungsi-aplikasi.md) | Fungsi akuntansiApp, POS Sembako, dan USP; alur data antar-aplikasi |
 | [kontrak-usp.md](kontrak-usp.md) | Kontrak berkas JSON USP ↔ akuntansiApp (template, data, pemetaan jurnal, validasi, impor) |
 | [rancangan-usp.md](rancangan-usp.md) | Rancangan aplikasi USP: peran, aturan, model data, hitungan pinjaman, keamanan |
+| [rancangan-pertukaran-data.md](rancangan-pertukaran-data.md) | Usulan satu format berkas (backup, restore, impor) pengganti alur template |
 | [../public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – akuntansiApp (v1.1).md](../public/kdmp-akuntansi-unit-baru-modular/) | Kontrak POS (v1.1) |
 
 Dokumen USP di sini adalah ringkasan dari dokumen asli (Claude Docs, Nov 2026). Sumber kebenaran untuk perilaku adalah **kode dan ujinya**; bila dokumen dan kode berbeda, kode yang berlaku dan dokumen perlu diperbaiki. Contoh JSON lengkap ada di `public/kdmp-akuntansi-unit-baru-modular/alat/contoh/usp-data-contoh.json`.
