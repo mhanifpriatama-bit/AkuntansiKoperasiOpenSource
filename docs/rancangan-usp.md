@@ -58,7 +58,7 @@ Anuitas A tetap: `A = P·r / (1 − (1+r)^(−n))`. Pembulatan ke rupiah; selisi
 
 ## Layar
 
-Tab per pekerjaan (Loket, Anggota, Pinjaman, Tunggakan, Kas harian, Ekspor, Laporan, Pengaturan); loket kasir mencari anggota (nomor atau nama) lalu satu layar berisi ringkasan simpanan dan tagihan serta tombol setor, tarik, bayar angsuran. Simulasi jadwal sebelum diajukan memakai modul hitungan yang sama dengan pencairan.
+Tab per pekerjaan (Slip, Anggota, Pinjaman, Tunggakan, Kas harian, Ekspor, Laporan, Pengaturan); loket kasir mencari anggota (nomor atau nama) lalu satu layar berisi ringkasan simpanan dan tagihan serta tombol setor, tarik, bayar angsuran. Simulasi jadwal sebelum diajukan memakai modul hitungan yang sama dengan pencairan.
 
 ## Keamanan dan pencadangan
 
