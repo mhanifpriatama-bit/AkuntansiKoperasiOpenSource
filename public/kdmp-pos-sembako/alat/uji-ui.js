@@ -189,7 +189,9 @@ const K = globalThis.KDMP;
     as.ok(!(await js(teks('#isi'))).includes('Tidak bisa diekspor'), 'ada galat ekspor: ' + (await js(teks('#isi'))).slice(0, 400));
     await js(`window.__blob=null; var o=URL.createObjectURL; URL.createObjectURL=function(b){window.__blob=b;return o.call(URL,b)}; 1`);
     await ok(klik('x.ekspor')); await tidur(600);
-    const berkas = JSON.parse(await js(`window.__blob.text()`));
+    const bungkus = JSON.parse(await js(`window.__blob.text()`));
+    as.strictEqual(bungkus.penanda, 'kdmp-pertukaran'); as.strictEqual(bungkus.app, 'kdmp-pos');
+    const berkas = bungkus.milik.dataKontrak;
     // Lintas-validasi dengan akuntansiApp
     const ctx = { unit: 'Sembako', rows, barang: barangA, mutasi: mutasiA, impor: {}, templatDikenal: ['T-UI'], coaAda: (k) => !!K.core.coa.saldoNormal[k], komponen };
     const v = await K.core.posKontrak.validasiData(berkas, ctx);
@@ -262,7 +264,7 @@ const K = globalThis.KDMP;
     as.ok((await toast()).includes('melebihi piutang'), await toast());
     // Pertukaran: backup berformat baru, restore hanya dari backup POS sendiri, impor template dari backup akuntansiApp
     await ok(tab('Sinkron & Backup'));
-    await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(){return true}; PERT.bangun({app:PERT.APP.pos,rev:POS.S.rev,milik:JSON.parse(JSON.stringify(POS.S)),acuan:{}}).then(function(b){window.__bk=b}); PERT.bangun({app:PERT.APP.akuntansi,rev:4,milik:{template:window.__tpl}}).then(function(b){window.__akt=b}); PERT.bangun({app:PERT.APP.usp,rev:2,milik:{enkripsi:true}}).then(function(b){window.__usp=b}); 1`); await tidur(500);
+    await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(){return true}; PERT.bangun({app:PERT.APP.pos,rev:POS.S.rev,milik:JSON.parse(JSON.stringify(POS.S)),acuan:{}}).then(function(b){window.__bk=b}); PERT.bangun({app:PERT.APP.akuntansi,rev:4,milik:{template:{pos:window.__tpl}}}).then(function(b){window.__akt=b}); PERT.bangun({app:PERT.APP.usp,rev:2,milik:{enkripsi:true}}).then(function(b){window.__usp=b}); 1`); await tidur(500);
     as.ok((await js(`POS.S.rev`)) > 0, 'rev harus naik setiap perubahan');
     await ok(pilihBerkas('x.pulih', 'window.__usp', 'usp.json')); await tidur(400);
     as.ok((await toast()).includes('bukan backup POS'), 'restore dari backup aplikasi lain harus ditolak: ' + await toast());

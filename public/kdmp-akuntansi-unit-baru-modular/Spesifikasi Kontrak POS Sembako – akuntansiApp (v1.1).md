@@ -323,3 +323,8 @@ Sembilan hal yang tadinya terbuka sudah ditetapkan mengikuti rekomendasi (21 Nov
 - [ ] **Keamanan berkas.** Checksum SHA-256 cukup untuk v1 (hanya integritas). HMAC ditunda ke versi berikutnya.
 - [ ] **Jangka waktu ekspor.** POS boleh mengekspor kapan saja dengan rentang tanggal. Impor idempoten, jadi tumpang tindih aman.
 - [ ] **Repo sumber.** Modul sumber ada di `public/kdmp-akuntansi-unit-baru-modular/` (PR #1). Perubahan dikerjakan di sana, lalu dibangun menjadi satu berkas HTML.
+
+
+## Catatan tahap 5: pembungkus pertukaran
+
+Berkas data POS untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-pos', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: POS mengambilnya dari backup akuntansiApp (`milik.template.pos`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.

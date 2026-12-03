@@ -20,11 +20,12 @@
 
   function html() {
     if (!aktif()) return '';
-    return `<h4>Pertukaran data dengan aplikasi USP</h4><div class=bar><button class=p ${klik('usp.ekspor')}>Ekspor template USP (.json)</button><label>Impor data USP <input type=file accept=.json ${ubah('usp.impor')}></label></div><p class=c>Template memuat daftar akun, komponen arus kas, saldo referensi, dan pemetaan peran akun untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>USP-</b> pada rentang tanggal berkas, jadi aman diulang. Jurnal manual tidak disentuh.</p><div id=uspbox></div>`;
+    return '<div id=uspbox></div>';
   }
 
-  async function ekspor() {
-    await KDMP.app.simpan.saatIni();
+  /** Template untuk USP (dikirim lewat backup akuntansiApp). null bila unit bukan USP. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
     const t = K().bangunTemplat({
       unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows,
@@ -33,8 +34,7 @@
     });
     app.data.templatUsp = (app.data.templatUsp || []).concat(id);
     KDMP.app.simpan.jadwalkan();
-    await KDMP.ui.berkas.simpanJson('KDMP_USP_template_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
-    KDMP.ui.pesan.toast('Template USP diekspor');
+    return t;
   }
 
   const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
@@ -59,12 +59,18 @@
     if (!berkas) return;
     let usp;
     try { usp = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    return proses(usp, berkas.name);
+  }
+
+  /** Memvalidasi data USP (berkas kontrak) lalu menampilkan pratinjau; dipakai Impor pertukaran. */
+  async function proses(usp, nama) {
+    tertunda = null;
     const ctx = ctxData();
     const v = await K().validasiData(usp, ctx);
     if (v.galat.some((g) => ['APP', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
     const r = K().rencanaImpor(usp, ctx);
-    if (!v.galat.length) tertunda = { usp, namaBerkas: berkas.name };
-    pratinjau(usp, v, r, berkas.name);
+    if (!v.galat.length) tertunda = { usp, namaBerkas: nama };
+    pratinjau(usp, v, r, nama);
   }
 
   async function terapkan() {
@@ -84,11 +90,10 @@
   }
 
   KDMP.ui.aksi.daftar({
-    'usp.ekspor': () => ekspor(),
-    'usp.impor': (el) => impor(el),
+        'usp.impor': (el) => impor(el),
     'usp.terapkan': () => terapkan(),
     'usp.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
   });
 
-  KDMP.app.imporUsp = { html };
+  KDMP.app.imporUsp = { html, buatTemplat, proses };
 })(globalThis.KDMP);

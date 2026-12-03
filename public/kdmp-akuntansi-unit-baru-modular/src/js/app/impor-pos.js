@@ -23,12 +23,13 @@
 
   function html() {
     if (!aktif()) return '';
-    return `<h4>Pertukaran data dengan POS</h4><div class=bar><button class=p ${klik('pos.ekspor')}>Ekspor template POS (.json)</button><label>Impor data POS <input type=file accept=.json ${ubah('pos.impor')}></label></div><p class=c>Template memuat daftar akun, barang, stok awal, dan saldo referensi untuk periode yang sedang dibuka (${esc(app.data.tahun)}-${String(KDMP.app.bulan()).padStart(2, '0')}). Impor menggantikan baris ber-No Bukti <b>POS-</b> pada rentang tanggal berkas, jadi aman diulang.</p><div id=posbox></div>`;
+    return '<div id=posbox></div>';
   }
 
-  async function ekspor() {
-    if (!fifo()) return wajibFifo();
-    await KDMP.app.simpan.saatIni();
+  /** Template untuk POS (dikirim lewat backup akuntansiApp). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
+    if (!fifo()) throw new Error('POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".');
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
     const t = K().bangunTemplat({
       unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
@@ -37,8 +38,7 @@
     });
     app.data.templatPos = (app.data.templatPos || []).concat(id);
     KDMP.app.simpan.jadwalkan();
-    await KDMP.ui.berkas.simpanJson('KDMP_POS_template_' + app.unit + '_' + t.periode.tahun + String(t.periode.bulan).padStart(2, '0') + '.json', t);
-    KDMP.ui.pesan.toast('Template POS diekspor');
+    return t;
   }
 
   const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
@@ -65,12 +65,19 @@
     if (!fifo()) return wajibFifo();
     let pos;
     try { pos = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    return proses(pos, berkas.name);
+  }
+
+  /** Memvalidasi data POS (berkas kontrak) lalu menampilkan pratinjau; dipakai Impor pertukaran. */
+  async function proses(pos, nama) {
+    if (!fifo()) return wajibFifo();
+    tertunda = null;
     const ctx = ctxData();
     const v = await K().validasiData(pos, ctx);
     if (v.galat.some((g) => ['FORMAT', 'VERSI', 'PERIODE'].includes(g.kode))) return tampil(daftar(v.galat, 'no'));
     const r = K().rencanaImpor(pos, ctx);
-    if (!v.galat.length) tertunda = { pos, namaBerkas: berkas.name };
-    pratinjau(pos, v, r, berkas.name);
+    if (!v.galat.length) tertunda = { pos, namaBerkas: nama };
+    pratinjau(pos, v, r, nama);
   }
 
   async function terapkan() {
@@ -92,11 +99,10 @@
   }
 
   KDMP.ui.aksi.daftar({
-    'pos.ekspor': () => ekspor(),
-    'pos.impor': (el) => impor(el),
+        'pos.impor': (el) => impor(el),
     'pos.terapkan': () => terapkan(),
     'pos.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
   });
 
-  KDMP.app.imporPos = { html };
+  KDMP.app.imporPos = { html, buatTemplat, proses };
 })(globalThis.KDMP);

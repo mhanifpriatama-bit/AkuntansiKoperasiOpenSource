@@ -26,7 +26,7 @@ cd public/kdmp-usp && python3 build.py         # satu aplikasi (node build.js ha
 
 # Uji Node, tanpa browser (dijalankan juga oleh CI sebelum build):
 cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js
-cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js
+cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-pertukaran.js && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js
 cd public/kdmp-pos-sembako && node alat/uji-mesin.js && node alat/uji-pertukaran.js
 
 # Uji browser (butuh Google Chrome; argumen url dan port WAJIB, tanpa itu galat `find`):
@@ -41,6 +41,14 @@ Jalankan uji sebelum membuka PR. Semua uji di atas harus lolos.
 ## Alur kontrak antar-aplikasi
 
 akuntansiApp mengekspor **template** (akun, komponen arus kas, saldo awal, pemetaan) → aplikasi unit mencatat transaksi → mengekspor **berkas data** (jurnal harian ringkas, total kontrol, saldo akhir, checksum SHA-256) → akuntansiApp mengimpor.
+
+### Pertukaran berformat tunggal (tahap 5, menggantikan menu template dan berkas data lama)
+
+Rancangan: `docs/rancangan-pertukaran-data.md`. Di akuntansiApp hanya ada tiga aksi: **Backup**, **Restore**, **Impor** (tab Data dan Konsolidasi).
+
+- Backup akuntansiApp = berkas pertukaran `app: kdmp-akuntansi`, `milik = {kv, template?}`. `template = {pos?, usp?}` dibuat dari unit yang sedang terbuka (menggantikan menu "Ekspor template POS/USP"). Berkas lama `kdmp-full` masih bisa direstore dan dibaca Konsolidasi.
+- Restore hanya dari backup akuntansiApp. Impor hanya dari berkas POS/USP dan hanya membaca `milik.dataKontrak` (isi sama dengan berkas data kontrak v1, jadi checksum, No Bukti, dan idempotensi tidak berubah).
+- ASUMSI: berkas data POS/USP untuk akuntansiApp dibungkus pertukaran (`milik: {dataKontrak}`) sampai pengurus memutuskan varian "untuk dibagikan"; backup USP yang terenkripsi penuh belum bisa diimpor langsung. Revisi backup akuntansiApp = detik pembuatan.
 
 - Awalan No Bukti: `POS-` dan `USP-`. Impor menimpa baris berawalan itu dalam rentang tanggal berkas dan tidak menyentuh jurnal manual. Impor harus idempoten.
 - Checksum: SHA-256 atas `JSON.stringify([jurnal])` dengan urutan kunci `d,no,ak,db,kr,ket,kom` (`kom` dihilangkan bila kosong).
