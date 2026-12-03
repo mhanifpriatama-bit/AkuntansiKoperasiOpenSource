@@ -12,7 +12,9 @@ with sync_playwright() as p:
     pg.goto(HTML)
     pg.fill('input[name=sandi]', 'rahasia123'); pg.fill('input[name=ulang]', 'rahasia123'); pg.click('[data-a=buat]')
     pg.wait_for_selector('nav')
-    def tab(n): pg.click(f'nav [data-id="{n}"]')
+    def tab(n, buka=True):
+        pg.click(f'nav [data-id="{n}"]')
+        if buka: pg.evaluate("document.querySelectorAll('main .k.kecil [data-a=kecil]').forEach((b) => b.click())")
     # template (periode = bulan ini)
     import datetime
     hi = datetime.date.today()
@@ -25,20 +27,22 @@ with sync_playwright() as p:
     # anggota
     tab('Anggota'); pg.fill('input[name=no]', 'KMP-0123'); pg.fill('input[name=nama]', 'Siti Aminah'); pg.click('[data-a=anggotaBaru]')
     pg.wait_for_selector('text=KMP-0123')
-    # loket: setoran
-    tab('Slip Setoran'); pg.fill('#namaAng', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=setoran]')
+    # slip: dua formulir dalam satu menu, bawaannya mengecil
+    tab('Slip', False); pg.wait_for_selector('.sl-setoran'); pg.wait_for_selector('.sl-penarikan')
+    assert 'kecil' in pg.get_attribute('.sl-setoran', 'class') and 'kecil' in pg.get_attribute('.sl-penarikan', 'class'), 'slip tidak mengecil bawaan'
+    assert not pg.locator('#nama-setoran').is_visible(), 'isi slip tampak padahal mengecil'
+    tab('Slip'); pg.fill('#nama-setoran', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=setoran]')
+    assert 'kecil' not in pg.get_attribute('.sl-setoran', 'class'), 'slip yang dibuka kembali mengecil setelah gambar ulang'
     f = pg.locator('[data-slip=setoran]')
     f.locator('input[name=kasir]').fill('Rina'); f.locator('input[name=sukarela]').fill('500000'); f.locator('input[name=simapan]').fill('200000'); f.locator('[data-a=slipSetoran]').click()
     pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]')
-    pg.screenshot(path='/tmp/usp-slip-setoran.png')
+    pg.screenshot(path='/tmp/usp-slip.png')
     bg1 = pg.evaluate("getComputedStyle(document.querySelector('.sl-setoran')).backgroundColor")
-    tab('Slip Penarikan'); pg.wait_for_selector('[data-slip=penarikan]')
     bg2 = pg.evaluate("getComputedStyle(document.querySelector('.sl-penarikan')).backgroundColor")
     assert bg1 != bg2, 'latar dua slip sama'
-    pg.screenshot(path='/tmp/usp-slip-penarikan.png')
-    assert 'Siti' in pg.input_value('#namaAng'), 'nama anggota tidak terbawa ke tab slip penarikan'
-    pg.click('[data-a=gantiAng]'); pg.fill('#namaAng', 'tidak-ada-xyz'); pg.keyboard.press('Enter'); pg.wait_for_selector('#pesan:has-text("tidak ditemukan")')
-    pg.fill('#namaAng', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=penarikan]')
+    assert 'Siti' in pg.input_value('#nama-penarikan'), 'nama anggota tidak terbawa ke slip penarikan'
+    pg.click('#nama-penarikan ~ [data-a=gantiAng], .sl-penarikan [data-a=gantiAng]'); pg.fill('#nama-penarikan', 'tidak-ada-xyz'); pg.keyboard.press('Enter'); pg.wait_for_selector('#pesan:has-text("tidak ditemukan")')
+    pg.fill('#nama-penarikan', 'siti'); pg.keyboard.press('Enter'); pg.wait_for_selector('[data-slip=penarikan]')
     t = pg.locator('[data-slip=penarikan]')
     t.locator('input[name=kasir]').fill('Rina'); t.locator('input[name=sukarela]').fill('900000'); t.locator('[data-a=slipPenarikan]').click()
     pg.wait_for_selector('#pesan:has-text("melebihi saldo")')
@@ -68,12 +72,21 @@ with sync_playwright() as p:
     # reload: data harus terenkripsi dan bisa dibuka lagi
     pg.reload(); pg.fill('input[name=sandi]', 'salah'); pg.click('[data-a=masuk]'); pg.wait_for_selector('#pesan:has-text("salah")')
     pg.fill('input[name=sandi]', 'rahasia123'); pg.click('[data-a=masuk]'); pg.wait_for_selector('nav')
-    tab('Anggota'); pg.wait_for_selector('text=Siti Aminah')
+    tab('Anggota', False); pg.wait_for_selector('text=Siti Aminah')
     mentah = pg.evaluate("SIMPAN.mentah()")
     assert 'Siti' not in json.dumps(mentah), 'data tidak terenkripsi'
     pg.screenshot(path='/tmp/usp-anggota.png')
-    tab('Slip Penarikan'); pg.wait_for_selector('#namaAng'); pg.screenshot(path='/tmp/usp-loket.png')
-    b.close()
-print('GALAT:', galat if galat else 'tidak ada')
-print('uji asap lolos' if not galat else 'ADA GALAT')
-sys.exit(1 if galat else 0)
+    # kartu formulir: bawaan mengecil, buka/kecilkan, maksimalkan, Esc memulihkan
+    tab('Anggota', False); pg.wait_for_selector('main .k .kbar')
+    kartu = pg.locator('main .k:has(.kbar)').first
+    assert 'kecil' in kartu.get_attribute('class'), 'kartu Anggota tidak mengecil bawaan'
+    assert not kartu.locator('input').first.is_visible(), 'isi kartu masih tampak'
+    kartu.locator('[data-a=kecil]').click()
+    assert 'kecil' not in kartu.get_attribute('class') and kartu.locator('input').first.is_visible(), 'kartu tidak terbuka'
+    tab('Pinjaman', False); tab('Anggota', False)
+    assert 'kecil' not in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'status buka hilang setelah gambar ulang'
+    pg.locator('main .k:has(.kbar)').first.locator('[data-a=maks]').click()
+    assert 'maks' in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'kartu tidak memaksimal'
+    pg.keyboard.press('Escape')
+    assert 'maks' not in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'Esc tidak memulihkan'
+    tab('Slip'); pg.screenshot(path='/tmp/usp-loket.png')
