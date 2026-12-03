@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg = b.new_page()
     pg.on('pageerror', lambda e: galat.append('pageerror: ' + str(e)))
     pg.on('console', lambda m: galat.append('console: ' + m.text) if m.type == 'error' else None)
-    pg.on('dialog', lambda d: d.accept('Rina' if 'menyerahkan' in d.message else ('Hartono' if 'penyetuju' in d.message else 'alasan uji')) if d.type == 'prompt' else d.accept())
+    pg.on('dialog', lambda d: d.accept('rahasia123' if 'Kata sandi backup' in d.message else 'Rina' if 'menyerahkan' in d.message else ('Hartono' if 'penyetuju' in d.message else 'alasan uji')) if d.type == 'prompt' else d.accept())
     pg.goto(HTML)
     pg.fill('input[name=sandi]', 'rahasia123'); pg.fill('input[name=ulang]', 'rahasia123'); pg.click('[data-a=buat]')
     pg.wait_for_selector('nav')
@@ -63,12 +63,31 @@ with sync_playwright() as p:
     tab('Ekspor')
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
-    arsip = json.load(open(dl.value.path()))
+    bungkus = json.load(open(dl.value.path()))
+    assert bungkus['penanda'] == 'kdmp-pertukaran' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
+    arsip = bungkus['milik']['dataKontrak']
     assert arsip['app'] == 'kdmp-usp-data' and arsip['kontrol']['totalDebit'] == arsip['kontrol']['totalKredit'] > 0, arsip['kontrol']
     json.dump(arsip, open('/tmp/usp-ekspor.json','w'))
     print('ekspor:', len(arsip['jurnal']), 'baris, checksum', arsip['kontrol']['checksum'][:12])
     # laporan
     tab('Laporan'); pg.wait_for_selector('text=Rekap simpanan')
+    # pertukaran: backup, restore dari backup sendiri, tolak backup aplikasi lain, impor COA dari akuntansiApp
+    import subprocess
+    tab('Pertukaran'); pg.wait_for_selector('[data-a=backup]')
+    with pg.expect_download() as dl2: pg.click('[data-a=backup]')
+    dl2.value.save_as('/tmp/usp-backup.json'); bk = json.load(open('/tmp/usp-backup.json'))
+    assert bk['penanda'] == 'kdmp-pertukaran' and bk['app'] == 'kdmp-usp' and bk['milik']['enkripsi'] is True and bk['rev'] > 0, bk.keys()
+    assert 'Siti' not in json.dumps(bk), 'backup tidak terenkripsi'
+    def node(js): return subprocess.run(['node', '-e', js], capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).stdout
+    node("const P=require('./src/pertukaran.js');(async()=>require('fs').writeFileSync('/tmp/pos-backup.json',JSON.stringify(await P.bangun({app:P.APP.pos,rev:3,milik:{x:1}}))))()")
+    pg.set_input_files('[data-a=pulihkan]', '/tmp/pos-backup.json'); pg.wait_for_selector('#pesan:has-text("bukan backup USP")')
+    pg.set_input_files('[data-a=imporApp]', '/tmp/usp-backup.json'); pg.wait_for_selector('#pesan:has-text("backup USP sendiri")')
+    tpl = json.load(open('/tmp/tpl-uji.json'))
+    node("const P=require('./src/pertukaran.js'),T=JSON.parse(require('fs').readFileSync('/tmp/tpl-uji.json'));(async()=>require('fs').writeFileSync('/tmp/akt-backup.json',JSON.stringify(await P.bangun({app:P.APP.akuntansi,rev:4,milik:{template:{usp:T}}}))))()")
+    pg.set_input_files('[data-a=imporApp]', '/tmp/akt-backup.json'); pg.wait_for_selector('#pesan:has-text("diimpor")')
+    pg.wait_for_selector('text=Terakhir diimpor: revisi 4')
+    pg.set_input_files('[data-a=pulihkan]', '/tmp/usp-backup.json'); pg.wait_for_selector('#pesan:has-text("dipulihkan")')
+    tab('Anggota', False); pg.wait_for_selector('text=Siti Aminah')
     # reload: data harus terenkripsi dan bisa dibuka lagi
     pg.reload(); pg.fill('input[name=sandi]', 'salah'); pg.click('[data-a=masuk]'); pg.wait_for_selector('#pesan:has-text("salah")')
     pg.fill('input[name=sandi]', 'rahasia123'); pg.click('[data-a=masuk]'); pg.wait_for_selector('nav')
@@ -90,3 +109,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape')
     assert 'maks' not in pg.locator('main .k:has(.kbar)').first.get_attribute('class'), 'Esc tidak memulihkan'
     tab('Slip'); pg.screenshot(path='/tmp/usp-loket.png')
+    b.close()
+print('GALAT:', galat if galat else 'tidak ada')
+print('uji asap lolos' if not galat else 'ADA GALAT')
+sys.exit(1 if galat else 0)

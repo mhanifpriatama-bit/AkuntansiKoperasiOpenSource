@@ -25,7 +25,7 @@ Tiga aplikasi offline satu berkas HTML. Edit **folder sumber**; berkas HTML hasi
 cd public/kdmp-usp && python3 build.py         # satu aplikasi (node build.js hasilnya identik)
 
 # Uji Node, tanpa browser (dijalankan juga oleh CI sebelum build):
-cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js
+cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-pertukaran.js
 cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js
 cd public/kdmp-pos-sembako && node alat/uji-mesin.js
 
