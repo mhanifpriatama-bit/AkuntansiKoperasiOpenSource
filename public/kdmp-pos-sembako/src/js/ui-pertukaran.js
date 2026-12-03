@@ -107,21 +107,21 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
 <button class=p data-a="x.ekspor" ${H.galat.length || !J.length && !M.length ? 'disabled' : ''}>Unduh data POS (.json)</button>
 <p class=c>Impor di akuntansiApp: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;
     }
-    h += `<div class=card><h3>3. Backup lokal POS</h3><div class=bar><button class=x data-a="x.backup">Unduh backup</button><label>Pulihkan dari backup<input type=file accept=.json data-b="x.pulih"></label><button class=k data-a="x.reset">Hapus semua data POS</button></div></div>`;
+    const ac = S.acuan && S.acuan.akuntansi;
+    h += `<div class=card><h3>3. Backup, Restore, dan Impor (format pertukaran)</h3>
+<p class=c>Backup = seluruh data POS dalam satu berkas (revisi ${S.rev | 0}). Restore hanya dari backup POS sendiri dan mengganti semua data di perangkat ini. Impor mengambil bagian tertentu dari backup aplikasi lain (template dari akuntansiApp).${ac ? ' Terakhir diimpor: revisi ' + ac.rev + ', ' + ac.waktu.slice(0, 10) + '.' : ''}</p>
+<div class=bar><button class=x data-a="x.backup">Unduh backup</button><label>Restore dari backup POS<input type=file accept=.json data-b="x.pulih"></label><label>Impor dari aplikasi lain<input type=file accept=.json data-b="x.imporApp"></label><button class=k data-a="x.reset">Hapus semua data POS</button></div></div>`;
     return h;
   };
   A['x.segar'] = () => U.render();
-  A['x.templat'] = async (el) => {
-    const berkas = el.files && el.files[0]; el.value = '';
-    if (!berkas) return;
-    let t;
-    try { t = JSON.parse(await berkas.text()); } catch (e) { return U.toast('Berkas bukan JSON yang valid.', true); }
+  /** Memeriksa lalu memasang template; false bila ditolak atau dibatalkan. */
+  function pasangTemplat(t) {
     const err = POS.kontrak.periksaTemplat(t);
-    if (err) return U.toast(err, true);
+    if (err) { U.toast(err, true); return false; }
     const S = U.s();
-    if (S.tpl && S.tpl.unit !== t.unit) return U.toast('Template untuk unit ' + t.unit + ', POS ini untuk ' + S.tpl.unit + '.', true);
+    if (S.tpl && S.tpl.unit !== t.unit) { U.toast('Template untuk unit ' + t.unit + ', POS ini untuk ' + S.tpl.unit + '.', true); return false; }
     const r = POS.mesin.rencanaGantiTemplat(S, t);
-    if (!r.ok) return alert(r.galat);
+    if (!r.ok) { alert(r.galat); return false; }
     const awas = r.peringatan.slice();
     if (t.posisiStok >= U.hariIni()) awas.push('Posisi stok template ' + t.posisiStok + ' belum lewat. Setelah dimuat, transaksi sampai tanggal itu tidak bisa dicatat lagi.');
     if ((S.tpl || awas.length) && !confirm('Pakai template baru periode ' + t.periode.tahun + '-' + String(t.periode.bulan).padStart(2, '0') + '?\n' + r.dibuang + ' transaksi bertanggal sampai ' + t.posisiStok + ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke akuntansiApp.' + (r.dibuang ? '\nSaldo awal piutang dan utang tiap pihak diperbarui ke posisi tanggal itu.' : '') + (awas.length ? '\n\nPERHATIAN:\n' + awas.join('\n') : ''))) return;
@@ -129,6 +129,14 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     (t.barang || []).forEach((b) => { const a = S.barang.find((x) => x.k === b.k); if (a) { a.n = b.n; a.akun = b.akun; } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 }); });
     if (!S.pemasok.length) S.pemasok.push({ id: 's' + (++S.seq), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };
+    return true;
+  }
+  A['x.templat'] = async (el) => {
+    const berkas = el.files && el.files[0]; el.value = '';
+    if (!berkas) return;
+    let t;
+    try { t = JSON.parse(await berkas.text()); } catch (e) { return U.toast('Berkas bukan JSON yang valid.', true); }
+    if (!pasangTemplat(t)) return;
     simpan(); U.toast('Template diimpor'); U.render();
   };
   A['x.ekspor'] = async () => {
@@ -140,15 +148,33 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     unduh('KDMP_POS_data_' + S.tpl.unit + '_' + f.dari + '_' + f.sampai + '.json', JSON.stringify(pos, null, 1));
     U.toast('Data POS diunduh (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };
-  A['x.backup'] = () => unduh('KDMP_POS_backup_' + U.hariIni() + '.json', JSON.stringify(U.s()));
+  A['x.backup'] = async () => {
+    const S = U.s();
+    const b = await PERT.bangun({ app: PERT.APP.pos, rev: S.rev | 0, milik: JSON.parse(JSON.stringify(S)), acuan: S.acuan || {} });
+    unduh('KDMP_POS_backup_' + U.hariIni() + '.json', JSON.stringify(b)); U.toast('Backup diunduh');
+  };
   A['x.pulih'] = async (el) => {
     const berkas = el.files && el.files[0]; el.value = '';
     if (!berkas) return;
-    let d; try { d = JSON.parse(await berkas.text()); } catch (e) { return U.toast('Berkas bukan JSON yang valid.', true); }
-    if (!d || !Array.isArray(d.tx) || !Array.isArray(d.barang)) return U.toast('Bukan backup POS.', true);
-    if (!confirm('Ganti seluruh data POS saat ini dengan backup ini?')) return;
-    POS.ganti(Object.assign(POS.simpan.kosong(), d)); F.ekspor = { dari: '', sampai: '' };
+    const r = await PERT.periksa(await berkas.text(), { aksi: 'restore', app: PERT.APP.pos, revLokal: U.s().rev | 0 });
+    if (!r.ok) return U.toast(r.galat[0], true);
+    const m = r.berkas.milik;
+    if (!m || !Array.isArray(m.tx) || !Array.isArray(m.barang)) return U.toast('Isi backup POS tidak lengkap.', true);
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
+    if (!confirm('Restore akan MENGGANTI seluruh data POS di perangkat ini. Lanjutkan?')) return;
+    POS.ganti(Object.assign(POS.simpan.kosong(), m)); F.ekspor = { dari: '', sampai: '' };
     simpan(); U.toast('Backup dipulihkan'); U.render();
+  };
+  A['x.imporApp'] = async (el) => {
+    const berkas = el.files && el.files[0]; el.value = '';
+    if (!berkas) return;
+    const r = await PERT.periksa(await berkas.text(), { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] });
+    if (!r.ok) return U.toast(r.galat[0], true);
+    if (r.berkas.app !== PERT.APP.akuntansi) return U.toast('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai POS.', true);
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
+    if (!pasangTemplat(r.berkas.milik.template)) return;
+    const S = U.s(); S.acuan = Object.assign({}, S.acuan, { akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() } });
+    simpan(); U.toast('Template dari akuntansiApp diimpor'); U.render();
   };
   A['x.reset'] = async () => {
     if (!confirm('Hapus SEMUA data POS (transaksi, master, template) di perangkat ini?\nUnduh backup dulu bila perlu.')) return;

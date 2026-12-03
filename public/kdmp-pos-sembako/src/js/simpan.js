@@ -16,7 +16,7 @@
   const tx = (mode) => db.transaction('s', mode).objectStore('s');
   const req = (r) => new Promise((ok, gagal) => { r.onsuccess = () => ok(r.result); r.onerror = () => gagal(r.error); });
 
-  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], pemasok: [], tx: [], seq: 0, versi: 1 });
+  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], pemasok: [], tx: [], seq: 0, versi: 1, rev: 0 });
 
   async function muat() {
     try { db = await buka(); } catch (e) { db = null; return kosong(); }
@@ -35,6 +35,7 @@
     POS.status && POS.status('Tersimpan ' + new Date().toLocaleTimeString('id-ID'));
   }
   function jadwalkan(S) {
+    S.rev = (S.rev | 0) + 1;
     POS.status && POS.status('Menyimpan…');
     clearTimeout(timer);
     timer = setTimeout(() => simpanSekarang(S), 300);
