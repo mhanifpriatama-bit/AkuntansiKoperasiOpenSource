@@ -27,7 +27,7 @@ cd public/kdmp-usp && python3 build.py         # satu aplikasi (node build.js ha
 # Uji Node, tanpa browser (dijalankan juga oleh CI sebelum build):
 cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-pertukaran.js
 cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js
-cd public/kdmp-pos-sembako && node alat/uji-mesin.js
+cd public/kdmp-pos-sembako && node alat/uji-mesin.js && node alat/uji-pertukaran.js
 
 # Uji browser (butuh Google Chrome; argumen url dan port WAJIB, tanpa itu galat `find`):
 cd public/kdmp-akuntansi-unit-baru-modular && python3 build.py

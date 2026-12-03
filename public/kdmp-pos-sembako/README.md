@@ -25,7 +25,7 @@ Terhubung ke akuntansiApp lewat dua berkas JSON (spesifikasi kontrak v1.1): **te
 - Sebelum template dipakai, POS memperingatkan bila posisi stoknya belum lewat atau total piutang/utang per pihak berbeda dari saldo referensi. Template yang lebih lama daripada saldo awal yang sudah digeser ditolak.
 - Retur penjualan dipilih per barang dan harga jual, dinilai pada harga itu. Retur pembelian dipilih per barang.
 - Saldo per pelanggan dan pemasok ikut berkurang oleh retur yang memotong piutang atau utang.
-- Backup lokal (JSON) dan pemulihan ada di tab Sinkron & Backup. IndexedDB per perangkat: unduh backup secara rutin.
+- Tab Sinkron & Backup memuat Backup, Restore, dan Impor berformat pertukaran (`src/js/pertukaran.js`, sama di tiga aplikasi; lihat `docs/rancangan-pertukaran-data.md`). Restore hanya dari backup POS sendiri; Impor mengambil template dari backup akuntansiApp (ASUMSI: bagian `milik.template`). IndexedDB per perangkat: unduh backup secara rutin.
 
 ## Pengembangan
 ```
