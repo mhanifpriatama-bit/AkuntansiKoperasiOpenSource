@@ -239,6 +239,106 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
 
 ;
 /*
+ * Pertukaran data antar-aplikasi KDMP: satu format berkas untuk backup, restore, dan impor.
+ * Logika murni tanpa DOM dan tanpa penyimpanan, bisa diuji di Node. Rancangan: docs/rancangan-pertukaran-data.md.
+ * Modul ini sama di tiga aplikasi; bila diubah, ubah ketiganya bersama-sama.
+ *
+ *   bangun(o)                 -> berkas {penanda, app, format, dibuat, rev, milik, acuan, checksum} (async)
+ *   periksa(teks, o)          -> {ok, galat[], peringatan[], berkas}; aksi 'restore' | 'impor' (async)
+ *   gabungTransaksi(lokal, masuk, o) -> {baru, sama, beda, ditolak}; penyatuan berdasar id, tanpa mengubah data
+ *   konflikAnggota(lokal, masuk)     -> nomor anggota sama (tanpa beda huruf) untuk id berbeda
+ *   ringkas(g)                -> kalimat ringkasan untuk ditampilkan sebelum menerima
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat(); else root.PERT = buat();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const PENANDA = 'kdmp-pertukaran', FORMAT = 1, BATAS_HARI = 7;
+  const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
+  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
+
+  async function sha256(teks) {
+    const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  const isi = (b) => JSON.stringify([b.penanda, b.app, b.format, b.dibuat, b.rev, b.milik, b.acuan]);
+  /** Urutan kunci tetap, supaya dua objek berisi sama dianggap sama. */
+  function stabil(x) {
+    if (Array.isArray(x)) return '[' + x.map(stabil).join(',') + ']';
+    if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => JSON.stringify(k) + ':' + stabil(x[k])).join(',') + '}';
+    return JSON.stringify(x);
+  }
+
+  async function bangun(o) {
+    if (!Object.values(APP).includes(o.app)) throw new Error('Aplikasi tidak dikenal: ' + o.app);
+    const b = { penanda: PENANDA, app: o.app, format: FORMAT, dibuat: o.dibuat || new Date().toISOString(), rev: o.rev | 0, milik: o.milik, acuan: o.acuan || {} };
+    b.checksum = await sha256(isi(b));
+    return b;
+  }
+
+  const hari = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
+
+  async function periksa(teks, o) {
+    const galat = [], peringatan = [], hasil = (berkas) => ({ ok: galat.length === 0, galat, peringatan, berkas: galat.length ? null : berkas });
+    let b;
+    try { b = JSON.parse(teks); } catch (e) { galat.push('Berkas bukan JSON yang valid.'); return hasil(); }
+    if (!b || b.penanda !== PENANDA) { galat.push('Ini bukan berkas pertukaran data KDMP.'); return hasil(); }
+    if (typeof b.format !== 'number' || b.format < 1) { galat.push('Versi format berkas tidak valid.'); return hasil(); }
+    if (b.format > FORMAT) { galat.push('Berkas dibuat oleh versi aplikasi yang lebih baru (format ' + b.format + '). Perbarui aplikasi ini lebih dulu.'); return hasil(); }
+    if (!Object.values(APP).includes(b.app)) { galat.push('Aplikasi asal berkas tidak dikenal.'); return hasil(); }
+    let cs; try { cs = await sha256(isi(b)); } catch (e) { cs = null; }
+    if (cs !== b.checksum) { galat.push('Checksum tidak cocok: berkas rusak atau sudah diubah.'); return hasil(); }
+    const sendiri = b.app === o.app;
+    if (o.aksi === 'restore' && !sendiri) galat.push('Ini backup ' + NAMA[b.app] + ', bukan backup ' + NAMA[o.app] + '. Restore hanya dari backup aplikasi sendiri; untuk mengambil data dari aplikasi lain gunakan Impor.');
+    if (o.aksi === 'impor' && sendiri) galat.push('Ini backup ' + NAMA[o.app] + ' sendiri. Gunakan Restore untuk mengembalikannya; Impor hanya untuk backup aplikasi lain.');
+    if (galat.length) return hasil();
+    if (o.aksi === 'impor' && o.bagian && b.milik && typeof b.milik === 'object' && !b.milik.enkripsi) {
+      const kurang = o.bagian.filter((k) => !(k in b.milik));
+      if (kurang.length) galat.push('Backup ' + NAMA[b.app] + ' tidak memuat bagian yang dibutuhkan: ' + kurang.join(', ') + '.');
+    }
+    if (galat.length) return hasil();
+    if (o.aksi === 'restore' && Number.isFinite(o.revLokal) && b.rev < o.revLokal) peringatan.push('Backup ini lebih lama dari data sekarang (revisi ' + b.rev + ' < ' + o.revLokal + '). Restore dapat menghilangkan transaksi yang lebih baru.');
+    if (o.aksi === 'impor') {
+      const sk = o.sekarang || new Date().toISOString(), u = hari(b.dibuat, sk), batas = o.batasHari || BATAS_HARI;
+      if (u > batas) peringatan.push('Backup ini dibuat ' + u + ' hari lalu. Minta berkas terbaru dari ' + NAMA[b.app] + ' bila perlu.');
+    }
+    return hasil(b);
+  }
+
+  /** Penyatuan transaksi berdasar id. 'tutup' = {tgl: ...} hari yang kasnya sudah ditutup; transaksi baru di hari itu ditolak. */
+  function gabungTransaksi(lokal, masuk, o) {
+    const tutup = (o && o.tutup) || {}, ada = new Map(lokal.map((t) => [t.id, t]));
+    const baru = [], beda = [], ditolak = []; let sama = 0;
+    for (const t of masuk) {
+      if (!t || !t.id) { ditolak.push({ id: null, alasan: 'tanpa id' }); continue; }
+      const l = ada.get(t.id);
+      if (l) { if (stabil(l) === stabil(t)) sama++; else beda.push({ id: t.id, lokal: l, masuk: t }); continue; }
+      if (t.tgl && tutup[t.tgl]) { ditolak.push({ id: t.id, alasan: 'hari ' + t.tgl + ' sudah ditutup' }); continue; }
+      baru.push(t); ada.set(t.id, t);
+    }
+    return { baru, sama, beda, ditolak };
+  }
+
+  function konflikAnggota(lokal, masuk) {
+    const per = new Map(lokal.map((a) => [String(a.no).toLowerCase(), a]));
+    const k = [];
+    for (const a of masuk) { const l = per.get(String(a.no).toLowerCase()); if (l && l.id !== a.id) k.push({ no: a.no, lokalId: l.id, masukId: a.id }); }
+    return k;
+  }
+
+  function ringkas(g, namaBaru) {
+    const p = [g.baru.length + ' ' + (namaBaru || 'transaksi') + ' baru'];
+    if (g.beda.length) p.push(g.beda.length + ' data berbeda');
+    if (g.ditolak.length) p.push(g.ditolak.length + ' ditolak');
+    if (g.sama) p.push(g.sama + ' sudah ada');
+    return p.join(', ');
+  }
+
+  return { PENANDA, FORMAT, BATAS_HARI, APP, NAMA, bangun, periksa, gabungTransaksi, konflikAnggota, ringkas, stabil, sha256 };
+});
+
+;
+/*
  * Aturan transaksi aplikasi USP: logika murni di atas objek data (tanpa tampilan, tanpa penyimpanan).
  * Setiap fungsi mengubah `data` hanya bila sah, dan mengembalikan {ok:true, ...} atau {ok:false, galat:'...'}.
  * Tidak ada penghapusan: kesalahan dikoreksi dengan transaksi pembalik.
@@ -937,10 +1037,10 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   const hariIni = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const $ = (s, r) => (r || document).querySelector(s);
   const angka = (v) => (v === '' || v == null ? 0 : Number(v));
-  const TABS = ['Slip', 'Anggota', 'Pinjaman', 'Kas Harian', 'Ekspor', 'Laporan', 'Impor', 'Pengaturan'];
+  const TABS = ['Slip', 'Anggota', 'Pinjaman', 'Kas Harian', 'Ekspor', 'Laporan', 'Impor', 'Pertukaran', 'Pengaturan'];
 
   function pesan(t, galat) { const e = $('#pesan'); e.textContent = t; e.style.background = galat ? '#b3261e' : '#15803d'; e.style.display = 'block'; clearTimeout(pesan.t); pesan.t = setTimeout(() => (e.style.display = 'none'), galat ? 6000 : 2500); }
-  async function simpan() { await SIMPAN.tulis(S.k, S.data); }
+  async function simpan() { S.data.rev = (S.data.rev | 0) + 1; await SIMPAN.tulis(S.k, S.data); }
   async function jalan(r, sukses) { if (!r.ok) { pesan(r.galat, true); return false; } await simpan(); pesan(sukses || 'Tersimpan'); render(); return true; }
   const ambil = (el) => { const k = el.closest('[data-f]'); const o = {}; k.querySelectorAll('[name]').forEach((i) => { o[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); return o; };
   const anggotaNama = (id) => { const a = D().anggota.find((x) => x.id === id); return a ? a.no + ' ' + a.nama : '?'; };
@@ -1183,10 +1283,23 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     <div class=k><h4>Daftar tunggakan untuk penagihan</h4><table><tr>${kolom(['Pinjaman', 'Anggota', 'Telepon', 'Tunggakan', 'Umur (hari)'])}</tr>${akt.filter((x) => x.r.tunggakan > 0).sort((x, y) => y.r.umur - x.r.umur).map(({ p, r }) => { const a = D().anggota.find((z) => z.id === p.anggotaId); return `<tr><td>${p.no}</td><td>${esc(a.nama)}</td><td>${esc(a.telepon)}</td><td class=n>${rp(r.tunggakan)}</td><td>${r.umur}</td></tr>`; }).join('') || '<tr><td colspan=5 class=c>Tidak ada tunggakan.</td></tr>'}</table></div>`;
   }
 
+  /** Memeriksa lalu memasang template (COA, pemetaan, saldo referensi); false bila ditolak. */
+  async function muatTemplate(T) {
+    if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) { pesan('Bukan template USP v1.', true); return false; }
+    const awas = L.periksaTemplat(D(), T, hariIni());
+    if (awas.length && !confirm('Perhatian sebelum memuat template:\n\n' + awas.join('\n\n') + '\n\nTetap muat template?')) return false;
+    D().template = T; return true;
+  }
+  function tabPertukaran() {
+    const T = D().acuan && D().acuan.akuntansi;
+    return `<div class=k><h4>Backup</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}). Berkas ini juga bahan kirim data; untuk mengembalikan data USP, gunakan Restore dari berkas ini.</p><button class=p data-a=backup>Unduh backup</button></div>
+    <div class=k><h4>Restore</h4><p class=c>Mengembalikan seluruh data USP dari backup USP sendiri. <b>Mengganti semua data di browser ini.</b> Backup aplikasi lain ditolak.</p><label>Berkas backup USP <input type=file accept=.json data-a=pulihkan></label></div>
+    <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup akuntansiApp (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
+  }
   function tabPengaturan() {
     const P = D().param;
     return `<div class=k data-f><h4>Parameter</h4><div class=baris>${inp('Provisi (% dari pokok)', 'provisiPersen', P.provisiPersen, 'number', 'step=0.01 min=0')}${inp('Dana CRK (% dari pokok)', 'crkPersen', P.crkPersen, 'number', 'step=0.01 min=0')}${inp('Jasa bawaan per bulan (%)', 'suku', P.sukuBawaan * 100, 'number', 'step=0.01 min=0')}<label>Denda<select name=dendaMode><option value="" ${!P.denda ? 'selected' : ''}>Tidak ada (nol)</option><option value=tetap ${P.denda && P.denda.mode === 'tetap' ? 'selected' : ''}>Nominal tetap</option><option value=persen ${P.denda && P.denda.mode === 'persen' ? 'selected' : ''}>Persen per hari dari tunggakan</option></select></label>${inp('Nilai denda (Rp atau %)', 'dendaNilai', P.denda ? (P.denda.mode === 'persen' ? P.denda.nilai * 100 : P.denda.nilai) : 0, 'number', 'step=0.01 min=0')}<label>Pembagian angsuran<select name=bagiAngsuran><option value=otomatis ${P.bagiAngsuran !== 'isian' ? 'selected' : ''}>Otomatis: jasa dulu, lalu pokok</option><option value=isian ${P.bagiAngsuran === 'isian' ? 'selected' : ''}>Mengikuti isian slip (pokok dan jasa diketik)</option></select></label><label>Anggota tidak aktif boleh bertransaksi <input type=checkbox name=izin ${P.izinkanTidakAktif ? 'checked' : ''}></label><button class=p data-a=param>Simpan parameter</button></div><p class=c>Denda bernilai nol sampai pengurus menetapkan kebijakannya. SIMAPAN bisa disetor dan ditarik lewat slip; potongan otomatis saat pencairan belum ada karena aturannya belum dipastikan.</p></div>
-    <div class=k><h4>Cadangan</h4><div class=baris><button class=p data-a=backup>Unduh cadangan terenkripsi</button><label>Pulihkan cadangan <input type=file accept=.json data-a=pulihkan></label></div><p class=c>Cadangan hanya bisa dibuka dengan kata sandi yang sama saat dibuat. Lakukan setiap hari kerja; menghapus data browser tanpa cadangan berarti kehilangan buku pembantu.</p></div>
+    <div class=k><h4>Cadangan</h4><p class=c>Backup, restore, dan impor dari aplikasi lain ada di tab Pertukaran.</p></div>
     <div class=k><h4>Log audit (50 terakhir)</h4><table><tr>${kolom(['Waktu', 'Oleh', 'Aksi', 'Rincian'])}</tr>${D().audit.slice(-50).reverse().map((a) => `<tr><td class=c>${esc(a.ts.slice(0, 19).replace('T', ' '))}</td><td>${esc(a.oleh)}</td><td>${esc(a.aksi)}</td><td class=c>${esc(a.detail)}</td></tr>`).join('')}</table></div>`;
   }
 
@@ -1217,7 +1330,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   }
 
   function render() {
-    const isi = { Slip: tabSlip, Anggota: tabAnggota, Pinjaman: tabPinjaman, 'Kas Harian': tabKas, Ekspor: tabEkspor, Laporan: tabLaporan, Impor: tabImpor, Pengaturan: tabPengaturan }[S.tab]();
+    const isi = { Slip: tabSlip, Anggota: tabAnggota, Pinjaman: tabPinjaman, 'Kas Harian': tabKas, Ekspor: tabEkspor, Laporan: tabLaporan, Impor: tabImpor, Pertukaran: tabPertukaran, Pengaturan: tabPengaturan }[S.tab]();
     $('#akar').innerHTML = `<header><b>USP · Koperasi Merah Putih</b><button data-a=keluar>Kunci</button></header><nav class=tdk>${TABS.map((t) => `<button data-a=tab data-id="${t}" class="${t === S.tab ? 'on' : ''}">${t}</button>`).join('')}</nav><main>${isi}</main>`;
     hiasKartu();
     const n = !S.aid && [...document.querySelectorAll('.namaAng')].find((x) => x.offsetParent); if (n) n.focus();
@@ -1371,10 +1484,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     async template(el) {
       const b = el.files[0]; el.value = ''; if (!b) return;
       let T; try { T = JSON.parse(await b.text()); } catch (e) { return pesan('Bukan JSON yang valid.', true); }
-      if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) return pesan('Bukan berkas template USP v1.', true);
-      const awas = L.periksaTemplat(D(), T, hariIni());
-      if (awas.length && !confirm('Perhatian sebelum memuat template:\n\n' + awas.join('\n\n') + '\n\nTetap muat template?')) return;
-      D().template = T; await simpan(); pesan('Template dimuat'); render();
+      if (await muatTemplate(T)) { await simpan(); pesan('Template dimuat'); render(); }
     },
     async ekspor(el) {
       const f = ambil(el);
@@ -1382,7 +1492,9 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
       if (!r.ok) return pesan(r.galat, true);
       const raw = await SIMPAN.mentah(); void raw; await simpan();
-      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', r.data);
+      // ASUMSI: varian "untuk dibagikan" = berkas pertukaran berisi data kontrak (milik.dataKontrak), menunggu keputusan pengurus
+      const bk = await PERT.bangun({ app: PERT.APP.usp, rev: D().rev | 0, milik: { dataKontrak: r.data }, acuan: D().acuan || {} });
+      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
       pesan('Berkas dibuat: ' + r.data.jurnal.length + ' baris jurnal'); render();
     },
     param(el) {
@@ -1391,12 +1503,30 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       P.denda = f.dendaMode ? { mode: f.dendaMode, nilai: f.dendaMode === 'persen' ? angka(f.dendaNilai) / 100 : angka(f.dendaNilai) } : null;
       return jalan({ ok: true }, 'Parameter disimpan');
     },
-    async backup() { unduh('KDMP_USP_cadangan_' + hariIni() + '.json', await SIMPAN.mentah()); },
+    async backup() {
+      const b = await PERT.bangun({ app: PERT.APP.usp, rev: D().rev | 0, milik: { enkripsi: true, rec: await SIMPAN.mentah() }, acuan: D().acuan || {} });
+      unduh('KDMP_USP_backup_' + hariIni() + '.json', b); pesan('Backup diunduh');
+    },
     async pulihkan(el) {
       const b = el.files[0]; el.value = ''; if (!b) return;
-      const sandi = prompt('Kata sandi cadangan itu:'); if (!sandi) return;
-      if (!confirm('Memulihkan akan MENGGANTI semua data di browser ini. Lanjutkan?')) return;
-      try { const r = await SIMPAN.pulihkan(JSON.parse(await b.text()), sandi); S.k = r.k; S.data = r.data; pesan('Data dipulihkan'); render(); } catch (e) { pesan('Gagal: kata sandi salah atau berkas rusak.', true); }
+      const r = await PERT.periksa(await b.text(), { aksi: 'restore', app: PERT.APP.usp, revLokal: D().rev | 0 });
+      if (!r.ok) return pesan(r.galat[0], true);
+      if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
+      const sandi = prompt('Kata sandi backup itu:'); if (!sandi) return;
+      if (!confirm('Restore akan MENGGANTI semua data di browser ini. Lanjutkan?')) return;
+      try { const x = await SIMPAN.pulihkan(r.berkas.milik.rec, sandi); S.k = x.k; S.data = x.data; pesan('Data dipulihkan'); render(); } catch (e) { pesan('Gagal: kata sandi salah atau berkas rusak.', true); }
+    },
+    async imporApp(el) {
+      const b = el.files[0]; el.value = ''; if (!b) return;
+      const r = await PERT.periksa(await b.text(), { aksi: 'impor', app: PERT.APP.usp, bagian: ['template'] });
+      if (!r.ok) return pesan(r.galat[0], true);
+      if (r.berkas.app !== PERT.APP.akuntansi) return pesan('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai USP.', true);
+      if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
+      const tp = r.berkas.milik.template && r.berkas.milik.template.usp;
+      if (!tp) return pesan('Backup akuntansiApp ini tidak memuat template USP (buka unit USP lalu buat backup).', true);
+      if (!(await muatTemplate(tp))) return;
+      D().acuan = Object.assign({}, D().acuan, { akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() } });
+      await simpan(); pesan('COA dan pemetaan dari akuntansiApp diimpor'); render();
     }
   };
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (el && el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && H[el.dataset.a]) H[el.dataset.a](el); });
