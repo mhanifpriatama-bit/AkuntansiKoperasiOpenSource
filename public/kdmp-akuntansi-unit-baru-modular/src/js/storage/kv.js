@@ -62,6 +62,20 @@
       return this.tx('readwrite', (s) => { for (const k in o) s.put({ k, v: o[k], t }); }).then(() => true);
     },
 
+    /** Mengganti SELURUH isi database dengan `o` dalam satu transaksi: bila gagal, data lama tetap utuh. */
+    gantiSemua(o) {
+      const t = Date.now();
+      return this.tx('readwrite', (s) => {
+        try {
+          s.clear();
+          for (const k in o) s.put({ k, v: o[k], t });
+        } catch (e) {
+          s.transaction.abort(); // tanpa ini penghapusan tetap tersimpan
+          throw e;
+        }
+      }).then(() => true);
+    },
+
     clear() { return this.tx('readwrite', (s) => s.clear()).then(() => true); }
   };
 

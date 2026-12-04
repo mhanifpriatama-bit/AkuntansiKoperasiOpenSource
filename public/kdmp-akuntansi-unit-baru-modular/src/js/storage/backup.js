@@ -57,8 +57,8 @@
     return { kv: b.kv, peringatan: r.peringatan };
   }
 
-  /** Menimpa seluruh data dengan isi backup. */
-  const pulihkan = (o) => kv.setAll(o.kv);
+  /** Mengganti seluruh data dengan isi backup; data yang tidak ada di backup ikut terhapus. */
+  const pulihkan = (o) => kv.gantiSemua(o.kv);
 
   KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan };
 })(globalThis.KDMP);
