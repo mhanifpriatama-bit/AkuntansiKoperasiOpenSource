@@ -37,15 +37,17 @@
       otomatis['2.1.9.01'] = -x;
     }
     const eliminasi = {};
-    Object.keys(Object.assign({}, otomatis, eliminasiManual)).forEach((c) => (eliminasi[c] = (otomatis[c] || 0) + (eliminasiManual[c] || 0)));
+    Object.keys(Object.assign({}, otomatis, eliminasiManual)).forEach(
+      (c) => (eliminasi[c] = (otomatis[c] || 0) + (eliminasiManual[c] || 0)),
+    );
     const hasilElim = susunLaporan(spekBaru, eliminasi, {});
 
     const cols = hasilUnit.map((e) => e.rows.map((r) => r.v));
     const n = cols.length;
     const jumlah = cols[0].map((_, i) => cols.reduce((t, c) => t + c[i], 0));
-    cols.push(jumlah);                                          // jumlah semua unit
-    cols.push(hasilElim.rows.map((r) => r.v));                  // eliminasi
-    cols.push(jumlah.map((v, i) => v + cols[n + 1][i]));        // konsolidasi
+    cols.push(jumlah); // jumlah semua unit
+    cols.push(hasilElim.rows.map((r) => r.v)); // eliminasi
+    cols.push(jumlah.map((v, i) => v + cols[n + 1][i])); // konsolidasi
     return { rows: hasilUnit[0].rows, cols, ds };
   }
 

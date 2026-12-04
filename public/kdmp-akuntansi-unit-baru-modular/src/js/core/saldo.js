@@ -58,14 +58,25 @@
       if (c.startsWith('1.1.1.') && (y < Y || /saldo awal/i.test(r.ket || ''))) o.open += p;
     });
 
-    KDMP.core.arusKas.komponenOtomatis(rows, Y, P, (kode) => !!NM[kode]).forEach(function (m) {
-      for (const l in m) o.kom[l] = (o.kom[l] || 0) - m[l];
-    });
+    KDMP.core.arusKas
+      .komponenOtomatis(rows, Y, P, (kode) => !!NM[kode])
+      .forEach(function (m) {
+        for (const l in m) o.kom[l] = (o.kom[l] || 0) - m[l];
+      });
 
     for (const c in o.cum) {
       const n = NM[c];
       const x = c[0];
-      o.M[c] = x == '1' ? (n == 'Debit' ? o.cum[c] : -o.cum[c]) : x == '2' || x == '3' ? (n == 'Kredit' ? o.cum[c] : -o.cum[c]) : 0;
+      o.M[c] =
+        x == '1'
+          ? n == 'Debit'
+            ? o.cum[c]
+            : -o.cum[c]
+          : x == '2' || x == '3'
+            ? n == 'Kredit'
+              ? o.cum[c]
+              : -o.cum[c]
+            : 0;
     }
     return o;
   }

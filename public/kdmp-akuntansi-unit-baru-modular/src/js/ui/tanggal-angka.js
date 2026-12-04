@@ -13,7 +13,16 @@
 
   function bukaKalender(tombol) {
     const p = tombol.parentNode.querySelector('.dtp');
-    try { p.showPicker(); } catch (e) { try { p.focus(); p.click(); } catch (e2) { /* browser lama: abaikan */ } }
+    try {
+      p.showPicker();
+    } catch (e) {
+      try {
+        p.focus();
+        p.click();
+      } catch (e2) {
+        /* browser lama: abaikan */
+      }
+    }
   }
 
   function simpanTanggal(el) {
@@ -27,7 +36,11 @@
     else if (!el.value.trim()) v = '';
     else {
       v = bacaTanggal(el.value);
-      if (!v) { KDMP.ui.pesan.toast('Format tanggal: dd/mm/yyyy'); tx.value = tanggalId(w.dataset.v); return; }
+      if (!v) {
+        KDMP.ui.pesan.toast('Format tanggal: dd/mm/yyyy');
+        tx.value = tanggalId(w.dataset.v);
+        return;
+      }
     }
     w.dataset.v = v;
     tx.value = tanggalId(v);
@@ -57,20 +70,30 @@
     const s = v.replace(/[^\d,]/g, '');
     const ci = s.indexOf(',');
     let a = ci < 0 ? s : s.slice(0, ci);
-    const b = ci < 0 ? null : s.slice(ci + 1).replace(/,/g, '').slice(0, 2);
+    const b =
+      ci < 0
+        ? null
+        : s
+            .slice(ci + 1)
+            .replace(/,/g, '')
+            .slice(0, 2);
     a = a.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const nv = a + (b === null ? '' : ',' + b);
     el.value = nv;
     let c = 0;
     let np = 0;
     for (; np < nv.length && c < k; np++) if (/[\d,]/.test(nv[np])) c++;
-    try { el.setSelectionRange(np, np); } catch (e) { /* tipe input tak mendukung */ }
+    try {
+      el.setSelectionRange(np, np);
+    } catch (e) {
+      /* tipe input tak mendukung */
+    }
   }
 
   KDMP.ui.aksi.daftar({
     'tanggal.set': (el) => simpanTanggal(el),
     'tanggal.pilih': (el) => bukaKalender(el),
-    'angka.ketik': (el) => formatSaatMengetik(el)
+    'angka.ketik': (el) => formatSaatMengetik(el),
   });
   KDMP.ui.tanggalAngka = { kolomTanggal, formatSaatMengetik };
 })(globalThis.KDMP);

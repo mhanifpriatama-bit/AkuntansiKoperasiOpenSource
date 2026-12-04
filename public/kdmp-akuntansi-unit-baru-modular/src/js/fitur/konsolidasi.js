@@ -17,7 +17,11 @@
     const ek = 'el' + mode;
     const manual = (app.data[ek] = app.data[ek] || {});
     const k = KDMP.core.konsolidasi.kolomKonsolidasi(spek, mode, {
-      unit: app.data.units || {}, tahun: app.data.tahun, bulan: KDMP.app.bulan(), eliminasiManual: manual, namaAkun: KDMP.core.coa.nama
+      unit: app.data.units || {},
+      tahun: app.data.tahun,
+      bulan: KDMP.app.bulan(),
+      eliminasiManual: manual,
+      namaAkun: KDMP.core.coa.nama,
     });
     k.ek = ek;
     return k;
@@ -25,7 +29,14 @@
 
   function renderNeraca() {
     const k = hitungKolom(app.konfig.LPK, 'nb');
-    KDMP.ui.dom.isi(kop('NERACA KONSOLIDASI') + tabelLaporan(k.rows, k.cols, [...UNIT, 'Jumlah', 'Eliminasi (isi manual)', 'KONSOLIDASI'], { j: UNIT.length + 1, k: k.ek }) + '<p class=c>Eliminasi RK Piutang Gerai Sembako (USP) vs Utang ke USP (Sembako) dihitung otomatis; kolom Eliminasi bisa ditambah manual (negatif = mengurangi); selisih antar-unit lain, termasuk unit tambahan, diisi manual. Semua akun yang bersaldo di neraca setiap unit ditampilkan per akun dengan nama sesuai Master COA.</p>');
+    KDMP.ui.dom.isi(
+      kop('NERACA KONSOLIDASI') +
+        tabelLaporan(k.rows, k.cols, [...UNIT, 'Jumlah', 'Eliminasi (isi manual)', 'KONSOLIDASI'], {
+          j: UNIT.length + 1,
+          k: k.ek,
+        }) +
+        '<p class=c>Eliminasi RK Piutang Gerai Sembako (USP) vs Utang ke USP (Sembako) dihitung otomatis; kolom Eliminasi bisa ditambah manual (negatif = mengurangi); selisih antar-unit lain, termasuk unit tambahan, diisi manual. Semua akun yang bersaldo di neraca setiap unit ditampilkan per akun dengan nama sesuai Master COA.</p>',
+    );
   }
 
   function renderLabaRugi() {
@@ -33,7 +44,15 @@
     const a = hitungKolom(app.konfig.LR, 'm');
     const b = hitungKolom(app.konfig.LR, 'y');
     const judul = [...UNIT, 'Jumlah', 'Eliminasi', 'KONSOLIDASI'];
-    KDMP.ui.dom.isi(kop('LABA RUGI KONSOLIDASI') + '<h4>Bulan ' + NAMA_BULAN[m - 1] + '</h4>' + tabelLaporan(a.rows, a.cols, judul, { j: UNIT.length + 1, k: a.ek }) + '<h4>s.d. bulan ini</h4>' + tabelLaporan(b.rows, b.cols, judul, { j: UNIT.length + 1, k: b.ek }));
+    KDMP.ui.dom.isi(
+      kop('LABA RUGI KONSOLIDASI') +
+        '<h4>Bulan ' +
+        NAMA_BULAN[m - 1] +
+        '</h4>' +
+        tabelLaporan(a.rows, a.cols, judul, { j: UNIT.length + 1, k: a.ek }) +
+        '<h4>s.d. bulan ini</h4>' +
+        tabelLaporan(b.rows, b.cols, judul, { j: UNIT.length + 1, k: b.ek }),
+    );
   }
 
   function statusUnit(k, sekarang) {
@@ -44,16 +63,35 @@
     if (!im) return u.rows.length + ' baris — terbaca langsung dari browser ini <span class=ok>(terbaru)</span>';
     const t = u.ts || u.impT || 0;
     const hari = Math.floor((sekarang - t) / 864e5);
-    return u.rows.length + ' baris — paket diekspor ' + (u.tgl || '') + (u.ts ? '' : ' (waktu ekspor tidak tercatat)') +
-      (sekarang - t > KADALUWARSA ? ' <b class=no>⚠ sudah ' + hari + ' hari, minta unit ekspor ulang</b>' : ' <span class=ok>(terbaru)</span>') +
-      ' <a href=# ' + klik('paket.hapusImpor', { u: k }) + '>[hapus impor]</a>';
+    return (
+      u.rows.length +
+      ' baris — paket diekspor ' +
+      (u.tgl || '') +
+      (u.ts ? '' : ' (waktu ekspor tidak tercatat)') +
+      (sekarang - t > KADALUWARSA
+        ? ' <b class=no>⚠ sudah ' + hari + ' hari, minta unit ekspor ulang</b>'
+        : ' <span class=ok>(terbaru)</span>') +
+      ' <a href=# ' +
+      klik('paket.hapusImpor', { u: k }) +
+      '>[hapus impor]</a>'
+    );
   }
 
   function renderDataUnit() {
     app.data.units = app.data.units || {};
     const sekarang = Date.now();
-    const L = UNIT.map((k) => '<tr><td><b>' + esc(k) + '</b><br><small>' + esc(KDMP.config.unit[k].name) + '</small></td><td>' + statusUnit(k, sekarang) + '</td></tr>').join('');
-    KDMP.ui.dom.isi(`<div class=bar>${isianIdentitas()}<button ${klik('backup.unduh')}>Unduh Backup Database (.json)</button><label>Pulihkan backup <input type=file accept=.json ${ubah('backup.pulihkan')}></label><button ${klik('sandi.gantiAdmin')}>Ganti sandi Admin</button><button ${klik('sandi.resetUnit')}>Reset sandi unit</button><button ${klik('sesi.keluar')}>Keluar</button></div>
+    const L = UNIT.map(
+      (k) =>
+        '<tr><td><b>' +
+        esc(k) +
+        '</b><br><small>' +
+        esc(KDMP.config.unit[k].name) +
+        '</small></td><td>' +
+        statusUnit(k, sekarang) +
+        '</td></tr>',
+    ).join('');
+    KDMP.ui.dom
+      .isi(`<div class=bar>${isianIdentitas()}<button ${klik('backup.unduh')}>Unduh Backup Database (.json)</button><label>Pulihkan backup <input type=file accept=.json ${ubah('backup.pulihkan')}></label><button ${klik('sandi.gantiAdmin')}>Ganti sandi Admin</button><button ${klik('sandi.resetUnit')}>Reset sandi unit</button><button ${klik('sesi.keluar')}>Keluar</button></div>
 <div id=dz style="border:2px dashed #1F3864;background:#fff;padding:16px;text-align:center;margin:10px 0" ${seret('paket.imporKonsol')}><b>Impor database unit</b><br>Pilih atau tarik file <b>Backup Database (.json)</b> atau paket <code>.kdmp.json</code> dari ${esc(UNIT.join(', '))} sekaligus (boleh sekali pilih beberapa file). Unit tambahan yang belum dikenal di komputer ini ikut dikenali otomatis dari berkasnya. Rumus tetap dihitung ulang otomatis dari jurnal tiap unit.<br><br><input type=file multiple accept=.json ${ubah('paket.imporKonsol')}></div>${KDMP.app.paket.ambilHasilImpor()}
 <table style=width:auto><tr><th>Unit</th><th>Status data</th></tr>${L}</table>
 <details style="background:#fff;padding:10px 14px;margin:10px 0;border-left:4px solid #1F3864"><summary><b>Tambah unit usaha baru</b></summary><p class=c>Unit baru langsung muncul di layar login, kolom konsolidasi, dan impor. Di komputer unit tersebut, tambahkan unit yang sama (kode sama) lewat tautan <i>+ Tambah unit usaha baru</i> di layar login, lalu ekspor paketnya untuk diimpor di sini.</p>${KDMP.app.unitBaru.formHtml(false)}</details>
@@ -71,10 +109,15 @@
       if (!u || (!im && !(u.rows && u.rows.length))) m.push(k + ': belum ada data');
       else if (im) {
         const t = u.ts || u.impT || 0;
-        if (Date.now() - t > KADALUWARSA) m.push(k + ': paket sudah ' + Math.floor((Date.now() - t) / 864e5) + ' hari — minta ekspor ulang');
+        if (Date.now() - t > KADALUWARSA)
+          m.push(k + ': paket sudah ' + Math.floor((Date.now() - t) / 864e5) + ' hari — minta ekspor ulang');
       }
     }
-    return m.length ? '<p class=c style="color:#A4161F;font-weight:bold">⚠ Konsolidasi belum lengkap/terbaru — ' + m.join('; ') + '. Buka tab Data Unit.</p>' : '';
+    return m.length
+      ? '<p class=c style="color:#A4161F;font-weight:bold">⚠ Konsolidasi belum lengkap/terbaru — ' +
+          m.join('; ') +
+          '. Buka tab Data Unit.</p>'
+      : '';
   }
 
   KDMP.ui.aksi.daftar({
@@ -82,7 +125,7 @@
       delete app.data.imp[arg(el, 'u')];
       KDMP.app.simpan.jadwalkan();
       setTimeout(() => location.reload(), 600);
-    }
+    },
   });
 
   KDMP.app.tab['Neraca Konsolidasi'] = { render: renderNeraca };

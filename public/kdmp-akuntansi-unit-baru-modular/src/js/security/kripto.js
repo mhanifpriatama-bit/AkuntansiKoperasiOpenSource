@@ -21,14 +21,23 @@
   function gabung(daftar) {
     const o = new Uint8Array(daftar.reduce((n, x) => n + x.length, 0));
     let p = 0;
-    daftar.forEach((x) => { o.set(x, p); p += x.length; });
+    daftar.forEach((x) => {
+      o.set(x, p);
+      p += x.length;
+    });
     return o;
   }
 
   /** Kunci AES dari sandi + salt. */
   async function turunkanKunci(sandi, salt) {
     const k = await subtle.importKey('raw', enkoder.encode(sandi), 'PBKDF2', false, ['deriveKey']);
-    return subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' },
+      k,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    );
   }
 
   /** Mengimpor 32 byte mentah sebagai kunci AES-GCM (kunci data unit). */
@@ -48,7 +57,19 @@
   const enkripsiJson = (kunci, obj) => enkripsi(kunci, enkoder.encode(JSON.stringify(obj)));
 
   /** Dekripsi ke objek JS, lalu migrasi data lama ke COA versi 3. */
-  const dekripsiJson = async (kunci, teks) => KDMP.core.coa.migrasiData(JSON.parse(new TextDecoder().decode(await dekripsi(kunci, teks))));
+  const dekripsiJson = async (kunci, teks) =>
+    KDMP.core.coa.migrasiData(JSON.parse(new TextDecoder().decode(await dekripsi(kunci, teks))));
 
-  KDMP.security.kripto = { acak, keBase64, dariBase64, gabung, turunkanKunci, kunciDariMentah, enkripsi, dekripsi, enkripsiJson, dekripsiJson };
+  KDMP.security.kripto = {
+    acak,
+    keBase64,
+    dariBase64,
+    gabung,
+    turunkanKunci,
+    kunciDariMentah,
+    enkripsi,
+    dekripsi,
+    enkripsiJson,
+    dekripsiJson,
+  };
 })(globalThis.KDMP);

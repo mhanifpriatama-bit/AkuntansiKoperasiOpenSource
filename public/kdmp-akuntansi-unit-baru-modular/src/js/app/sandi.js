@@ -20,13 +20,18 @@
     try {
       await KDMP.storage.kv.set('meta', k.META);
       alert('Sandi diganti');
-    } catch (e) { alert('Gagal menyimpan ke server: ' + ((e && e.message) || e)); }
+    } catch (e) {
+      alert('Gagal menyimpan ke server: ' + ((e && e.message) || e));
+    }
   }
 
   KDMP.ui.aksi.daftar({
     'sandi.gantiUnit': () => ganti(app.unit, prompt('Sandi baru (min. 6 karakter):') || ''),
     'sandi.gantiAdmin': () => ganti('Admin', prompt('Sandi Admin baru:') || ''),
-    'sandi.resetUnit': () => { const u = prompt('Unit (' + UNIT.join('/') + '):'); return ganti(u, prompt('Sandi baru unit:') || ''); }
+    'sandi.resetUnit': () => {
+      const u = prompt('Unit (' + UNIT.join('/') + '):');
+      return ganti(u, prompt('Sandi baru unit:') || '');
+    },
   });
   KDMP.app.sandi = { ganti };
 })(globalThis.KDMP);

@@ -11,7 +11,10 @@
   const app = KDMP.app.state;
   const P = () => globalThis.PERT;
   const kotak = () => document.getElementById('imporbox');
-  const tampil = (h) => { const e = kotak(); if (e) e.innerHTML = h; };
+  const tampil = (h) => {
+    const e = kotak();
+    if (e) e.innerHTML = h;
+  };
   const esc = KDMP.core.format.esc;
 
   function html() {
@@ -29,10 +32,16 @@
     const teks = await berkas.text();
     const r = await P().periksa(teks, { aksi: 'impor', app: P().APP.akuntansi, bagian: ['dataKontrak'] });
     if (!r.ok) return tampil(`<p class=no>${esc(r.galat[0])}</p>`);
-    const b = r.berkas, nama = P().NAMA[b.app];
-    if (b.app === P().APP.usp && app.unit !== 'USP') return tampil('<p class=no>Berkas dari USP hanya bisa diimpor di unit USP.</p>');
-    if (b.app === P().APP.pos && !KDMP.core.unit.punyaPersediaan(app.unit)) return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
-    if (!b.milik || !b.milik.dataKontrak) return tampil(`<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk akuntansiApp dari ${esc(nama)}.</p>`);
+    const b = r.berkas,
+      nama = P().NAMA[b.app];
+    if (b.app === P().APP.usp && app.unit !== 'USP')
+      return tampil('<p class=no>Berkas dari USP hanya bisa diimpor di unit USP.</p>');
+    if (b.app === P().APP.pos && !KDMP.core.unit.punyaPersediaan(app.unit))
+      return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
+    if (!b.milik || !b.milik.dataKontrak)
+      return tampil(
+        `<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk akuntansiApp dari ${esc(nama)}.</p>`,
+      );
     if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
     await (b.app === P().APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(b.milik.dataKontrak, berkas.name);
   }

@@ -12,9 +12,9 @@
   const legacy = KDMP.config.coaLegacy;
 
   const salin = (a) => JSON.parse(JSON.stringify(a));
-  const bawaan = salin(KDMP.config.coa);          // daftar bawaan (tidak pernah diubah)
-  let daftar = salin(KDMP.config.coa);            // daftar aktif: [[kode, nama, 'Debit'|'Kredit'], ...]
-  const saldoNormal = {};                         // kode -> 'Debit'|'Kredit'
+  const bawaan = salin(KDMP.config.coa); // daftar bawaan (tidak pernah diubah)
+  let daftar = salin(KDMP.config.coa); // daftar aktif: [[kode, nama, 'Debit'|'Kredit'], ...]
+  const saldoNormal = {}; // kode -> 'Debit'|'Kredit'
   const pendengar = [];
 
   /** 4 digit pertama kode yang dikenal laporan (golongan.kelompok.jenis). */
@@ -50,21 +50,44 @@
 
   /** Pesan kesalahan bila kode akun tidak boleh dipakai ("" bila boleh). `indeksSendiri` = baris yang sedang diedit. */
   function galatKode(kode, indeksSendiri) {
-    if (!POLA_KODE.test(kode)) return 'Format kode harus x.x.x.xx, misalnya 6.1.9.24 atau 7.1.1.01 / 8.1.1.01 (awalan 1-9).';
-    if (!KELOMPOK_VALID.has(kode.slice(0, 4)) && !/^[78]/.test(kode)) return 'Kelompok akun ' + kode.slice(0, 4) + ' tidak ada dalam struktur laporan.';
+    if (!POLA_KODE.test(kode))
+      return 'Format kode harus x.x.x.xx, misalnya 6.1.9.24 atau 7.1.1.01 / 8.1.1.01 (awalan 1-9).';
+    if (!KELOMPOK_VALID.has(kode.slice(0, 4)) && !/^[78]/.test(kode))
+      return 'Kelompok akun ' + kode.slice(0, 4) + ' tidak ada dalam struktur laporan.';
     if (daftar.some((a, i) => a[0] == kode && i !== indeksSendiri)) return 'Kode akun sudah ada.';
     return '';
   }
 
   /** Apakah baris impor COA berbentuk valid? */
   const barisImporValid = (a) =>
-    Array.isArray(a) && POLA_KODE.test(a[0]) && (KELOMPOK_VALID.has(a[0].slice(0, 4)) || /^[78]/.test(a[0])) && a[1] && (a[2] == 'Debit' || a[2] == 'Kredit');
+    Array.isArray(a) &&
+    POLA_KODE.test(a[0]) &&
+    (KELOMPOK_VALID.has(a[0].slice(0, 4)) || /^[78]/.test(a[0])) &&
+    a[1] &&
+    (a[2] == 'Debit' || a[2] == 'Kredit');
 
-  const tambah = (kode, namaAkun, saldo) => { daftar.push([kode, namaAkun, saldo]); urutkan(); segarkan(); };
-  const ubahNama = (i, v) => { daftar[i][1] = v; segarkan(); };
-  const ubahKode = (i, v) => { daftar[i][0] = v; urutkan(); segarkan(); };
-  const ubahSaldoNormal = (i, v) => { daftar[i][2] = v; segarkan(); };
-  const hapus = (i) => { daftar.splice(i, 1); segarkan(); };
+  const tambah = (kode, namaAkun, saldo) => {
+    daftar.push([kode, namaAkun, saldo]);
+    urutkan();
+    segarkan();
+  };
+  const ubahNama = (i, v) => {
+    daftar[i][1] = v;
+    segarkan();
+  };
+  const ubahKode = (i, v) => {
+    daftar[i][0] = v;
+    urutkan();
+    segarkan();
+  };
+  const ubahSaldoNormal = (i, v) => {
+    daftar[i][2] = v;
+    segarkan();
+  };
+  const hapus = (i) => {
+    daftar.splice(i, 1);
+    segarkan();
+  };
   const kembalikanBawaan = () => ganti(salin(bawaan));
 
   /**
@@ -140,12 +163,29 @@
   segarkan();
 
   KDMP.core.coa = {
-    POLA_KODE, KELOMPOK_VALID,
-    get daftar() { return daftar; },
-    saldoNormal, bawaan,
-    nama, saldoNormalBawaan, galatKode, barisImporValid,
-    ganti, urutkan, tambah, ubahNama, ubahKode, ubahSaldoNormal, hapus, kembalikanBawaan,
-    dariTersimpan, untukDisimpan, migrasiData, terapkanAkunLama,
-    saatBerubah: (f) => pendengar.push(f)
+    POLA_KODE,
+    KELOMPOK_VALID,
+    get daftar() {
+      return daftar;
+    },
+    saldoNormal,
+    bawaan,
+    nama,
+    saldoNormalBawaan,
+    galatKode,
+    barisImporValid,
+    ganti,
+    urutkan,
+    tambah,
+    ubahNama,
+    ubahKode,
+    ubahSaldoNormal,
+    hapus,
+    kembalikanBawaan,
+    dariTersimpan,
+    untukDisimpan,
+    migrasiData,
+    terapkanAkunLama,
+    saatBerubah: (f) => pendengar.push(f),
   };
 })(globalThis.KDMP);

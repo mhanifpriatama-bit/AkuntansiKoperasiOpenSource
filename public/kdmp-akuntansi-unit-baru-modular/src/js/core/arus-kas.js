@@ -53,7 +53,9 @@
       if (!g.kas.length || !total) continue;
       g.kas.forEach(function (x) {
         const m = {};
-        g.lawan.forEach((z) => { if (z.komponen) m[z.komponen] = (m[z.komponen] || 0) + (x.jumlah * z.bobot) / total; });
+        g.lawan.forEach((z) => {
+          if (z.komponen) m[z.komponen] = (m[z.komponen] || 0) + (x.jumlah * z.bobot) / total;
+        });
         if (Object.keys(m).length) hasil.set(x.r, m);
       });
     }

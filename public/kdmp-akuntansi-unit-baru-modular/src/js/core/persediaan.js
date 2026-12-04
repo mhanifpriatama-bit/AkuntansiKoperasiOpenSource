@@ -19,7 +19,9 @@
   function hitungStok(barang, mutasi, batas, metode) {
     if (metode === 'FIFO') return hitungStokFifo(barang, mutasi, batas);
     const m = {};
-    barang.forEach((x) => { if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0 }; });
+    barang.forEach((x) => {
+      if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0 };
+    });
     const bulanBatas = periodeDari(batas);
     const tidakDikenal = [];
     mutasi
@@ -28,34 +30,52 @@
       .sort(urutTanggal)
       .forEach(function ({ t }) {
         const r = m[t.k];
-        if (!r) { tidakDikenal.push(t); return; }
+        if (!r) {
+          tidakDikenal.push(t);
+          return;
+        }
         const q = angkaAman(t.q);
-        let nilai, masuk = 0, keluar = 0;
+        let nilai,
+          masuk = 0,
+          keluar = 0;
         if (t.j == 'Keluar') {
           const rata = r.q > 0 ? r.v / r.q : 0;
           nilai = q * rata;
-          r.q -= q; r.v -= nilai; keluar = q;
+          r.q -= q;
+          r.v -= nilai;
+          keluar = q;
         } else {
           nilai = q * angkaAman(t.h);
-          r.q += q; r.v += nilai; masuk = q;
+          r.q += q;
+          r.v += nilai;
+          masuk = q;
         }
         r.h.push({ t, iq: masuk, oq: keluar, cost: nilai, q: r.q, v: r.v });
         if (periodeDari(t.d) == bulanBatas) {
-          if (keluar) { r.out += keluar; r.vout += nilai; } else { r.in += masuk; r.vin += nilai; }
+          if (keluar) {
+            r.out += keluar;
+            r.vout += nilai;
+          } else {
+            r.in += masuk;
+            r.vin += nilai;
+          }
         }
       });
     return { m, tidakDikenal };
   }
 
-  const URUT_JENIS = { 'Saldo Awal': 0, 'Masuk': 1, 'Keluar': 2 };
+  const URUT_JENIS = { 'Saldo Awal': 0, Masuk: 1, Keluar: 2 };
 
   /** Urutan FIFO: tanggal, lalu Saldo Awal < Masuk < Keluar, lalu urutan input. */
-  const urutFifo = (a, b) => (a.t.d < b.t.d ? -1 : a.t.d > b.t.d ? 1 : (URUT_JENIS[a.t.j] ?? 1) - (URUT_JENIS[b.t.j] ?? 1) || a.i - b.i);
+  const urutFifo = (a, b) =>
+    a.t.d < b.t.d ? -1 : a.t.d > b.t.d ? 1 : (URUT_JENIS[a.t.j] ?? 1) - (URUT_JENIS[b.t.j] ?? 1) || a.i - b.i;
 
   /** Sama dengan hitungStok tetapi berlapis (FIFO). r.lapisan = sisa lapisan [{id, q, h}]; r.minus = true bila ada Keluar melebihi stok. */
   function hitungStokFifo(barang, mutasi, batas) {
     const m = {};
-    barang.forEach((x) => { if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0, minus: false, lapisan: [] }; });
+    barang.forEach((x) => {
+      if (x.k) m[x.k] = { it: x, q: 0, v: 0, h: [], in: 0, out: 0, vin: 0, vout: 0, minus: false, lapisan: [] };
+    });
     const bulanBatas = periodeDari(batas);
     const tidakDikenal = [];
     mutasi
@@ -64,29 +84,46 @@
       .sort(urutFifo)
       .forEach(function ({ t }) {
         const r = m[t.k];
-        if (!r) { tidakDikenal.push(t); return; }
+        if (!r) {
+          tidakDikenal.push(t);
+          return;
+        }
         const q = angkaAman(t.q);
-        let nilai = 0, masuk = 0, keluar = 0;
+        let nilai = 0,
+          masuk = 0,
+          keluar = 0;
         if (t.j == 'Keluar') {
           let sisa = q;
           const ambil = (l) => {
             const x = Math.min(sisa, l.q);
             if (x <= 0) return;
-            nilai += x * l.h; l.q -= x; sisa -= x;
+            nilai += x * l.h;
+            l.q -= x;
+            sisa -= x;
           };
           if (t.lot) r.lapisan.filter((l) => l.id === t.lot).forEach(ambil);
           r.lapisan.forEach(ambil);
           r.lapisan = r.lapisan.filter((l) => l.q > 1e-9);
           if (sisa > 1e-9) r.minus = true;
-          r.q -= q; r.v -= nilai; keluar = q;
+          r.q -= q;
+          r.v -= nilai;
+          keluar = q;
         } else {
           nilai = q * angkaAman(t.h);
           if (q > 0) r.lapisan.push({ id: t.no || '', q, h: angkaAman(t.h) });
-          r.q += q; r.v += nilai; masuk = q;
+          r.q += q;
+          r.v += nilai;
+          masuk = q;
         }
         r.h.push({ t, iq: masuk, oq: keluar, cost: nilai, q: r.q, v: r.v });
         if (periodeDari(t.d) == bulanBatas) {
-          if (keluar) { r.out += keluar; r.vout += nilai; } else { r.in += masuk; r.vin += nilai; }
+          if (keluar) {
+            r.out += keluar;
+            r.vout += nilai;
+          } else {
+            r.in += masuk;
+            r.vin += nilai;
+          }
         }
       });
     return { m, tidakDikenal };
