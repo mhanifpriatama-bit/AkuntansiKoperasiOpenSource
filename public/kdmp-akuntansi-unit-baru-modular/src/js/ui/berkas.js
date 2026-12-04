@@ -13,7 +13,9 @@
         await w.write(blob);
         await w.close();
         return;
-      } catch (e) { if (e.name == 'AbortError') return; }
+      } catch (e) {
+        if (e.name == 'AbortError') return;
+      }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -27,7 +29,8 @@
   function cetak() {
     const app = KDMP.app.state; // state dibaca saat dipanggil (modul app dimuat setelah ui)
     const st = document.createElement('style');
-    st.textContent = '@page{size:A4 ' + (app.konsol || /^BP /.test(app.tab) ? 'landscape' : 'portrait') + ';margin:12mm}';
+    st.textContent =
+      '@page{size:A4 ' + (app.konsol || /^BP /.test(app.tab) ? 'landscape' : 'portrait') + ';margin:12mm}';
     document.head.appendChild(st);
     window.print();
     setTimeout(() => st.remove(), 800);

@@ -15,10 +15,12 @@
   /** Jumlah baris jurnal per kode akun (semua unit pada mode Konsolidasi). */
   function akunDipakai() {
     const u = {};
-    (app.konsol ? Object.values(app.data.units || {}) : [app.data]).forEach((x) => (x.rows || []).forEach((r) => {
-      const c = kodeAkun(r.ak);
-      if (c) u[c] = (u[c] || 0) + 1;
-    }));
+    (app.konsol ? Object.values(app.data.units || {}) : [app.data]).forEach((x) =>
+      (x.rows || []).forEach((r) => {
+        const c = kodeAkun(r.ak);
+        if (c) u[c] = (u[c] || 0) + 1;
+      }),
+    );
     return u;
   }
 
@@ -29,7 +31,11 @@
     const e = coa.galatKode(k, -1);
     if (e) return alert(e);
     if (!n) return alert('Nama akun wajib diisi.');
-    if (m != coa.saldoNormalBawaan(k) && !confirm('Saldo normal berbeda dari kebiasaan golongan akun ini. Tetap lanjut?')) return;
+    if (
+      m != coa.saldoNormalBawaan(k) &&
+      !confirm('Saldo normal berbeda dari kebiasaan golongan akun ini. Tetap lanjut?')
+    )
+      return;
     coa.tambah(k, n, m);
     simpanCoa();
     gambarUlang();
@@ -40,11 +46,17 @@
     const a = coa.daftar[i];
     v = v.trim();
     if (jenis == 'n') {
-      if (!v) { alert('Nama akun wajib diisi.'); return gambarUlang(); }
+      if (!v) {
+        alert('Nama akun wajib diisi.');
+        return gambarUlang();
+      }
       coa.ubahNama(i, v);
     } else if (jenis == 'k') {
       const e = coa.galatKode(v, i);
-      if (e) { alert(e); return gambarUlang(); }
+      if (e) {
+        alert(e);
+        return gambarUlang();
+      }
       coa.ubahKode(i, v);
     } else coa.ubahSaldoNormal(i, v);
     simpanCoa();
@@ -63,14 +75,20 @@
     const u = akunDipakai();
     const bawaan = new Set(coa.bawaan.map((a) => a[0]));
     const bad = Object.keys(u).filter((c) => !bawaan.has(c));
-    if (bad.length) return alert('Tidak bisa dikembalikan: akun tambahan berikut masih dipakai di jurnal: ' + bad.join(', '));
+    if (bad.length)
+      return alert('Tidak bisa dikembalikan: akun tambahan berikut masih dipakai di jurnal: ' + bad.join(', '));
     if (!confirm('Kembalikan seluruh akun ke daftar bawaan? Akun tambahan dan perubahan nama akan hilang.')) return;
     coa.kembalikanBawaan();
     KDMP.storage.coaDb.hapus();
     gambarUlang();
   }
 
-  const ekspor = () => KDMP.ui.berkas.simpanJson('KDMP_COA.json', { app: KDMP.config.aplikasi.idTeknis.coa, tgl: new Date().toLocaleString('id-ID'), coa: coa.daftar });
+  const ekspor = () =>
+    KDMP.ui.berkas.simpanJson('KDMP_COA.json', {
+      app: KDMP.config.aplikasi.idTeknis.coa,
+      tgl: new Date().toLocaleString('id-ID'),
+      coa: coa.daftar,
+    });
 
   function impor(berkas) {
     if (!berkas) return;
@@ -85,13 +103,20 @@
         const m = {};
         baru.forEach((a) => (m[a[0]] = a[2]));
         const bad = Object.keys(u).filter((c) => m[c] !== coa.saldoNormal[c]);
-        if (bad.length) return alert('COA ditolak: akun yang sudah dipakai di jurnal harus tetap ada dengan saldo normal sama (' + bad.slice(0, 6).join(', ') + ').');
+        if (bad.length)
+          return alert(
+            'COA ditolak: akun yang sudah dipakai di jurnal harus tetap ada dengan saldo normal sama (' +
+              bad.slice(0, 6).join(', ') +
+              ').',
+          );
         if (!confirm('Ganti daftar akun dengan ' + baru.length + ' akun dari file ini?')) return;
         coa.ganti(baru);
         simpanCoa();
         gambarUlang();
         KDMP.ui.pesan.toast('COA diimpor');
-      } catch (e) { alert('File bukan ekspor COA KDMP yang valid.'); }
+      } catch (e) {
+        alert('File bukan ekspor COA KDMP yang valid.');
+      }
     };
     r.readAsText(berkas);
   }
@@ -107,17 +132,21 @@
   }
 
   KDMP.ui.aksi.daftar({
-    'coa.kodeBaru': (el) => { if (coa.POLA_KODE.test(el.value)) $('#nm').value = coa.saldoNormalBawaan(el.value); },
+    'coa.kodeBaru': (el) => {
+      if (coa.POLA_KODE.test(el.value)) $('#nm').value = coa.saldoNormalBawaan(el.value);
+    },
     'coa.tambah': () => tambah(),
     'coa.cari': (el) => {
       const q = el.value.toLowerCase();
-      document.querySelectorAll('#ct tr[data-t]').forEach((r) => (r.style.display = r.dataset.t.includes(q) ? '' : 'none'));
+      document
+        .querySelectorAll('#ct tr[data-t]')
+        .forEach((r) => (r.style.display = r.dataset.t.includes(q) ? '' : 'none'));
     },
     'coa.ubah': (el) => ubahBaris(+arg(el, 'i'), arg(el, 'fl'), el.value),
     'coa.hapus': (el) => hapus(+arg(el, 'i')),
     'coa.reset': () => kembalikanBawaan(),
     'coa.ekspor': () => ekspor(),
-    'coa.impor': (el) => impor(el.files[0])
+    'coa.impor': (el) => impor(el.files[0]),
   });
   KDMP.app.tab['Master COA'] = { render };
 })(globalThis.KDMP);

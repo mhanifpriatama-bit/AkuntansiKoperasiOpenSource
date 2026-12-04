@@ -5,21 +5,32 @@
 (function (POS) {
   'use strict';
   const NAMA = 'kdmp_pos_sembako';
-  let db = null, timer = null;
+  let db = null,
+    timer = null;
 
-  const buka = () => new Promise((ok, gagal) => {
-    const r = indexedDB.open(NAMA, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('s');
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => gagal(r.error);
-  });
+  const buka = () =>
+    new Promise((ok, gagal) => {
+      const r = indexedDB.open(NAMA, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('s');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => gagal(r.error);
+    });
   const tx = (mode) => db.transaction('s', mode).objectStore('s');
-  const req = (r) => new Promise((ok, gagal) => { r.onsuccess = () => ok(r.result); r.onerror = () => gagal(r.error); });
+  const req = (r) =>
+    new Promise((ok, gagal) => {
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => gagal(r.error);
+    });
 
   const kosong = () => ({ tpl: null, barang: [], pelanggan: [], pemasok: [], tx: [], seq: 0, versi: 1, rev: 0 });
 
   async function muat() {
-    try { db = await buka(); } catch (e) { db = null; return kosong(); }
+    try {
+      db = await buka();
+    } catch (e) {
+      db = null;
+      return kosong();
+    }
     return (await req(tx('readonly').get('state'))) || kosong();
   }
   async function simpanSekarang(S) {
@@ -41,12 +52,18 @@
     timer = setTimeout(() => simpanSekarang(S), 300);
   }
   // Tab ditutup atau aplikasi pindah ke latar sebelum jeda 300 ms: simpan segera
-  const tuntaskan = () => { if (timer && POS.S) simpanSekarang(POS.S); };
+  const tuntaskan = () => {
+    if (timer && POS.S) simpanSekarang(POS.S);
+  };
   if (globalThis.addEventListener) {
     globalThis.addEventListener('pagehide', tuntaskan);
-    globalThis.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tuntaskan(); });
+    globalThis.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') tuntaskan();
+    });
   }
-  async function hapusSemua() { if (db) await req(tx('readwrite').delete('state')); }
+  async function hapusSemua() {
+    if (db) await req(tx('readwrite').delete('state'));
+  }
 
   POS.simpan = { muat, simpanSekarang, jadwalkan, kosong, hapusSemua, tersedia: () => !!db };
-})(globalThis.POS = globalThis.POS || {});
+})((globalThis.POS = globalThis.POS || {}));

@@ -15,7 +15,14 @@
     if (!el) return;
     const ks = await tp.daftar(app.unit);
     el.innerHTML = ks.length
-      ? '<table style=width:auto><tr><th>Waktu</th><th>Keterangan</th><th></th></tr>' + ks.map((s) => `<tr><td>${new Date(s.t).toLocaleString('id-ID')}</td><td>${esc(s.l)}</td><td><button ${klik('titikPulih.pulihkan', { k: s.kunci })}>Pulihkan</button> <button ${klik('titikPulih.hapus', { k: s.kunci })}>Hapus</button></td></tr>`).join('') + '</table>'
+      ? '<table style=width:auto><tr><th>Waktu</th><th>Keterangan</th><th></th></tr>' +
+        ks
+          .map(
+            (s) =>
+              `<tr><td>${new Date(s.t).toLocaleString('id-ID')}</td><td>${esc(s.l)}</td><td><button ${klik('titikPulih.pulihkan', { k: s.kunci })}>Pulihkan</button> <button ${klik('titikPulih.hapus', { k: s.kunci })}>Hapus</button></td></tr>`,
+          )
+          .join('') +
+        '</table>'
       : '<p class=c>Belum ada titik pulih.</p>';
   }
 
@@ -24,8 +31,12 @@
     setTimeout(gambarDaftar, 0);
     const kb = Math.round(JSON.stringify(Object.assign({}, app.data, { units: 0 })).length / 1024);
     const terakhir = KDMP.app.simpan.waktuTerakhir();
-    return `<h4>Database aplikasi</h4><div class=bar><button class=p ${klik('simpan.manual')}>Simpan sekarang</button><button ${klik('titikPulih.buat')}>Buat titik pulih</button><span class=c>Terakhir tersimpan: ${terakhir || 'belum ada perubahan pada sesi ini'} · ukuran data ±${kb} KB · setiap perubahan otomatis tersimpan; Ctrl+S untuk simpan manual</span></div><div id=snl></div>` +
-      (app.konsol ? '' : `<h4>Master akun (COA)</h4><div class=bar><button ${klik('coa.ekspor')}>Ekspor COA</button><label class=btn>Impor COA dari Admin<input type=file accept=.json style=display:none ${ubah('coa.impor')}></label><span class=c>${KDMP.core.coa.daftar.length} akun dipakai unit ini. Perubahan COA dilakukan Admin di tab Master COA.</span></div>`);
+    return (
+      `<h4>Database aplikasi</h4><div class=bar><button class=p ${klik('simpan.manual')}>Simpan sekarang</button><button ${klik('titikPulih.buat')}>Buat titik pulih</button><span class=c>Terakhir tersimpan: ${terakhir || 'belum ada perubahan pada sesi ini'} · ukuran data ±${kb} KB · setiap perubahan otomatis tersimpan; Ctrl+S untuk simpan manual</span></div><div id=snl></div>` +
+      (app.konsol
+        ? ''
+        : `<h4>Master akun (COA)</h4><div class=bar><button ${klik('coa.ekspor')}>Ekspor COA</button><label class=btn>Impor COA dari Admin<input type=file accept=.json style=display:none ${ubah('coa.impor')}></label><span class=c>${KDMP.core.coa.daftar.length} akun dipakai unit ini. Perubahan COA dilakukan Admin di tab Master COA.</span></div>`)
+    );
   }
 
   async function buatManual() {
@@ -52,13 +63,20 @@
       await KDMP.app.simpan.saatIni();
       KDMP.ui.pesan.toast('Data dipulihkan');
       KDMP.app.navigasi.pergi(app.tabs[0]);
-    } catch (e) { alert('Titik pulih tidak dapat dibuka dengan sandi saat ini.'); }
+    } catch (e) {
+      alert('Titik pulih tidak dapat dibuka dengan sandi saat ini.');
+    }
   }
 
   KDMP.ui.aksi.daftar({
     'titikPulih.buat': () => buatManual(),
-    'titikPulih.hapus': async (el) => { if (confirm('Hapus titik pulih ini?')) { await tp.hapus(arg(el, 'k')); gambarDaftar(); } },
-    'titikPulih.pulihkan': (el) => pulihkan(arg(el, 'k'))
+    'titikPulih.hapus': async (el) => {
+      if (confirm('Hapus titik pulih ini?')) {
+        await tp.hapus(arg(el, 'k'));
+        gambarDaftar();
+      }
+    },
+    'titikPulih.pulihkan': (el) => pulihkan(arg(el, 'k')),
   });
   KDMP.app.panelDb = { html };
 })(globalThis.KDMP);

@@ -8,18 +8,30 @@
   const app = KDMP.app.state;
 
   /** Tab yang diberi kolom tanda tangan di bawahnya. */
-  const TAB_LAPORAN = ['Neraca Saldo', 'Laba Rugi', 'Neraca', 'Arus Kas', 'Neraca Konsolidasi', 'Laba Rugi Konsolidasi'];
+  const TAB_LAPORAN = [
+    'Neraca Saldo',
+    'Laba Rugi',
+    'Neraca',
+    'Arus Kas',
+    'Neraca Konsolidasi',
+    'Laba Rugi Konsolidasi',
+  ];
 
   /** Tab yang tersedia untuk sesi `unit` (kode unit mana pun, atau KONSOL). BP Persediaan hanya bila unit memakainya. */
   function daftarTab(unit) {
     if (unit == 'KONSOL') return ['Neraca Konsolidasi', 'Laba Rugi Konsolidasi', 'Master COA', 'Data Unit'];
-    return ['Jurnal', 'Buku Besar', 'Neraca Saldo', 'Laba Rugi', 'Neraca', 'Arus Kas'].concat(KDMP.core.unit.punyaPersediaan(unit) ? ['BP Aset', 'BP Persediaan'] : ['BP Aset'], ['Data']);
+    return ['Jurnal', 'Buku Besar', 'Neraca Saldo', 'Laba Rugi', 'Neraca', 'Arus Kas'].concat(
+      KDMP.core.unit.punyaPersediaan(unit) ? ['BP Aset', 'BP Persediaan'] : ['BP Aset'],
+      ['Data'],
+    );
   }
 
   /** Membuka tab `nama` (atau menggambar ulang tab aktif bila nama kosong). */
   function pergi(nama) {
     if (nama) app.tab = nama;
-    $('#nav').innerHTML = app.tabs.map((x) => `<button class="${x == app.tab ? 'on' : ''}" ${klik('nav.tab', { tab: x })}>${x}</button>`).join('');
+    $('#nav').innerHTML = app.tabs
+      .map((x) => `<button class="${x == app.tab ? 'on' : ''}" ${klik('nav.tab', { tab: x })}>${x}</button>`)
+      .join('');
     KDMP.ui.header.status();
     KDMP.ui.header.statusSimpan(KDMP.app.simpan.adaPerubahan(), KDMP.app.simpan.waktuTerakhir());
     KDMP.app.tab[app.tab].render();

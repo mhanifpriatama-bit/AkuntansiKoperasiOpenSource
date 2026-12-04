@@ -28,12 +28,18 @@
 
   /** Mengubah teks Indonesia ("1.250.000,50") menjadi angka. */
   function bacaAngka(s) {
-    s = String(s == null ? '' : s).replace(/\./g, '').replace(',', '.');
+    s = String(s == null ? '' : s)
+      .replace(/\./g, '')
+      .replace(',', '.');
     return +s.replace(/[^0-9.\-]/g, '') || 0;
   }
 
   /** Escape HTML untuk nilai yang disisipkan ke template. */
-  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const esc = (s) =>
+    String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;');
 
   const angkaAman = (x) => +x || 0;
 
@@ -52,7 +58,9 @@
   /** [tahun, bulan, hari] -> "yyyy-mm-dd" bila tanggal valid, selain itu "". */
   function susunTanggal(a) {
     const d = new Date(a[0], a[1] - 1, a[2]);
-    return d.getFullYear() == a[0] && d.getMonth() == a[1] - 1 && d.getDate() == a[2] ? a[0] + '-' + pad2(a[1]) + '-' + pad2(a[2]) : '';
+    return d.getFullYear() == a[0] && d.getMonth() == a[1] - 1 && d.getDate() == a[2]
+      ? a[0] + '-' + pad2(a[1]) + '-' + pad2(a[2])
+      : '';
   }
 
   /** Membaca ketikan pengguna (yyyy-mm-dd, dd/mm/yyyy, dd-mm-yy, ddmmyyyy) menjadi "yyyy-mm-dd"; salah -> "". */
@@ -81,13 +89,30 @@
   }
 
   /** "31 Oktober 2026" */
-  const tanggalPanjang = (tahun, bulan) => new Date(tahun, bulan, 0).getDate() + ' ' + NAMA_BULAN[bulan - 1] + ' ' + tahun;
+  const tanggalPanjang = (tahun, bulan) =>
+    new Date(tahun, bulan, 0).getDate() + ' ' + NAMA_BULAN[bulan - 1] + ' ' + tahun;
 
   /** Pembanding untuk sort kronologis yang stabil: [{t:{d}, i}] */
   const urutTanggal = (a, b) => (a.t.d < b.t.d ? -1 : a.t.d > b.t.d ? 1 : a.i - b.i);
 
   KDMP.core.format = {
-    NAMA_BULAN, pad2, kodeAkun, rupiah, angka, angkaInput, bacaAngka, esc, angkaAman, periodeDari, tanggalId,
-    susunTanggal, bacaTanggal, hariIni, akhirBulan, akhirBulanSebelumnya, tanggalPanjang, urutTanggal
+    NAMA_BULAN,
+    pad2,
+    kodeAkun,
+    rupiah,
+    angka,
+    angkaInput,
+    bacaAngka,
+    esc,
+    angkaAman,
+    periodeDari,
+    tanggalId,
+    susunTanggal,
+    bacaTanggal,
+    hariIni,
+    akhirBulan,
+    akhirBulanSebelumnya,
+    tanggalPanjang,
+    urutTanggal,
   };
 })(globalThis.KDMP);

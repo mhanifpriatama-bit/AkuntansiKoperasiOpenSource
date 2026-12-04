@@ -36,13 +36,20 @@
       const kini = ak ? Math.round(akumulasiPada(a, P)) : 0;
       const bln = kini - sebelum;
       return {
-        a, ak,
+        a,
+        ak,
         cost: ak ? angkaAman(a.hp) : 0,
         akum: sebelum + bln,
         bln,
         ytd: ak ? sebelum - Math.round(akumulasiPada(a, Pawal)) : 0,
         nb: ak ? angkaAman(a.hp) - kini : 0,
-        st: !a.tgl ? '-' : periodeDari(a.tgl) > P ? 'Belum diperoleh' : a.lepas && periodeDari(a.lepas) < P ? 'Dilepas' : 'Aktif'
+        st: !a.tgl
+          ? '-'
+          : periodeDari(a.tgl) > P
+            ? 'Belum diperoleh'
+            : a.lepas && periodeDari(a.lepas) < P
+              ? 'Dilepas'
+              : 'Aktif',
       };
     });
   }

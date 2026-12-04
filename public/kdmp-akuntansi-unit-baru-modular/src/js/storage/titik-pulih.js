@@ -11,12 +11,18 @@
   /** @returns {Promise<Array<{kunci:string,t:number,l:string,d:string}>>} urut baru -> lama */
   async function daftar(unit) {
     const semua = await kv.all(awalan(unit));
-    return Object.keys(semua).filter((x) => x.startsWith(awalan(unit))).sort().reverse().map((kunci) => ({ kunci, ...semua[kunci] }));
+    return Object.keys(semua)
+      .filter((x) => x.startsWith(awalan(unit)))
+      .sort()
+      .reverse()
+      .map((kunci) => ({ kunci, ...semua[kunci] }));
   }
 
   async function pangkas(unit) {
     const semua = await kv.all(awalan(unit));
-    const ks = Object.keys(semua).filter((x) => x.startsWith(awalan(unit))).sort();
+    const ks = Object.keys(semua)
+      .filter((x) => x.startsWith(awalan(unit)))
+      .sort();
     while (ks.length > MAKS) await kv.del(ks.shift());
   }
 

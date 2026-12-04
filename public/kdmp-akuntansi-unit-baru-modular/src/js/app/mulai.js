@@ -15,14 +15,26 @@
     KDMP.ui.aksi.pasang();
 
     addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key == 's' || e.key == 'S')) { e.preventDefault(); if (app.data) KDMP.app.simpan.manual(); }
+      if ((e.ctrlKey || e.metaKey) && (e.key == 's' || e.key == 'S')) {
+        e.preventDefault();
+        if (app.data) KDMP.app.simpan.manual();
+      }
     });
-    addEventListener('beforeunload', (e) => { if (KDMP.app.simpan.adaPerubahan()) { e.preventDefault(); e.returnValue = ''; } });
+    addEventListener('beforeunload', (e) => {
+      if (KDMP.app.simpan.adaPerubahan()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     try {
       KDMP.app.sesi.kotak('<p>Membuka database lokal…</p>');
       await KDMP.storage.kv.open();
-      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* tidak wajib */ }
+      try {
+        navigator.storage && navigator.storage.persist && navigator.storage.persist();
+      } catch (e) {
+        /* tidak wajib */
+      }
       app.kunci.META = await KDMP.storage.kv.get('meta');
       await KDMP.app.unitBaru.muat(); // unit tambahan harus terdaftar sebelum layar login
       window.__ok = 2;

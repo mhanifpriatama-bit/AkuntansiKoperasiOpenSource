@@ -38,13 +38,19 @@
   async function muat() {
     const a = await kv.get(KUNCI_DB);
     (Array.isArray(a) ? a : []).forEach((d) => {
-      try { U.daftarkan(d); } catch (e) { console.warn('Unit tambahan dilewati:', d && d.kode, e.message); }
+      try {
+        U.daftarkan(d);
+      } catch (e) {
+        console.warn('Unit tambahan dilewati:', d && d.kode, e.message);
+      }
     });
   }
 
   /** Formulir tambah unit. `denganSandiAdmin` = true di layar login (belum ada kunci Admin di memori). */
   function formHtml(denganSandiAdmin) {
-    const templat = Object.keys(U.TEMPLAT).map((k) => `<option value="${k}">${esc(U.TEMPLAT[k])}</option>`).join('');
+    const templat = Object.keys(U.TEMPLAT)
+      .map((k) => `<option value="${k}">${esc(U.TEMPLAT[k])}</option>`)
+      .join('');
     return `<div class=nu style="text-align:left">
 <label>Kode unit (huruf/angka, tanpa spasi — mis. Klinik)<br><input id=nu_kode maxlength=16 autocomplete=off style=width:100%></label><br>
 <label>Nama unit<br><input id=nu_nama maxlength=60 autocomplete=off style=width:100%></label><br>
@@ -58,14 +64,25 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
 
   /** Layar "Tambah unit" di atas halaman login. */
   function tampilkanForm() {
-    KDMP.app.sesi.kotak('<p><b>Tambah unit usaha baru</b></p>' + formHtml(true) + '<p class=c><a href=# ' + klik('unit.kembali') + '>Kembali ke login</a></p>');
+    KDMP.app.sesi.kotak(
+      '<p><b>Tambah unit usaha baru</b></p>' +
+        formHtml(true) +
+        '<p class=c><a href=# ' +
+        klik('unit.kembali') +
+        '>Kembali ke login</a></p>',
+    );
   }
 
   async function tambah() {
-    const err = (m) => { $('#nu_err').textContent = m; };
+    const err = (m) => {
+      $('#nu_err').textContent = m;
+    };
     const def = {
-      kode: $('#nu_kode').value, nama: $('#nu_nama').value, warna: $('#nu_warna').value,
-      templat: $('#nu_templat').value, persediaan: $('#nu_persediaan').checked
+      kode: $('#nu_kode').value,
+      nama: $('#nu_nama').value,
+      warna: $('#nu_warna').value,
+      templat: $('#nu_templat').value,
+      persediaan: $('#nu_persediaan').checked,
     };
     const galat = U.validasi(def);
     if (galat) return err(galat);
@@ -76,7 +93,11 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
       let kunciAdmin;
       if (sesiAdmin) kunciAdmin = app.kunci.DK;
       else {
-        try { kunciAdmin = await kunci.kunciAdmin(app.kunci.META, $('#nu_admin').value); } catch (e) { return err('Sandi Admin salah.'); }
+        try {
+          kunciAdmin = await kunci.kunciAdmin(app.kunci.META, $('#nu_admin').value);
+        } catch (e) {
+          return err('Sandi Admin salah.');
+        }
       }
       const d = U.normal(def);
       const meta = salin(app.kunci.META);
@@ -96,7 +117,9 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
         $('#er').className = 'ok';
         $('#er').textContent = 'Unit ' + d.kode + ' ditambahkan. Masuk dengan sandi unit tersebut.';
       }
-    } catch (e) { err('Gagal menambah unit: ' + ((e && e.message) || e)); }
+    } catch (e) {
+      err('Gagal menambah unit: ' + ((e && e.message) || e));
+    }
   }
 
   /**
@@ -105,7 +128,14 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
    * `mentah` = kunci data unit yang sudah berhasil dibuka dengan sandi Admin dari berkas.
    */
   async function terima(kode, s, wU, mentah) {
-    if (!app.konsol || !app.kunci.DK || app.kunci.META.units[kode] || !KDMP.config.unit[kode] || !KDMP.config.unit[kode].kustom) return;
+    if (
+      !app.konsol ||
+      !app.kunci.DK ||
+      app.kunci.META.units[kode] ||
+      !KDMP.config.unit[kode] ||
+      !KDMP.config.unit[kode].kustom
+    )
+      return;
     const meta = salin(app.kunci.META);
     meta.units[kode] = { s, wU, wA: await kripto.enkripsi(app.kunci.DK, mentah) };
     await kv.setAll({ meta, [KUNCI_DB]: U.daftarKustom() });
@@ -117,19 +147,26 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
   function kenali(def, kode) {
     if (KDMP.config.unit[kode]) return true;
     if (!def || def.kode !== kode) return false;
-    try { U.daftarkan(def); return true; } catch (e) { return false; }
+    try {
+      U.daftarkan(def);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   /** Membatalkan pendaftaran unit impor yang akhirnya tidak berhasil dibuka (tidak punya kunci di meta). */
   function rapikan() {
-    U.daftarKustom().filter((d) => !app.kunci.META.units[d.kode]).forEach((d) => U.batalDaftar(d.kode));
+    U.daftarKustom()
+      .filter((d) => !app.kunci.META.units[d.kode])
+      .forEach((d) => U.batalDaftar(d.kode));
     segarkanJudul(); // unit baru dari impor ikut tampil di judul
   }
 
   KDMP.ui.aksi.daftar({
     'unit.formLogin': () => tampilkanForm(),
     'unit.kembali': () => KDMP.app.sesi.tampilkanLogin(),
-    'unit.tambah': () => tambah()
+    'unit.tambah': () => tambah(),
   });
   KDMP.app.unitBaru = { muat, formHtml, tampilkanForm, terima, kenali, rapikan };
 })(globalThis.KDMP);

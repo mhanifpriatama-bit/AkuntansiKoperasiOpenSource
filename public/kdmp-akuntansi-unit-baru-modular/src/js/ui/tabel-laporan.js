@@ -26,11 +26,20 @@
       const it = r.it;
       const t = it[0];
       if (t == 'O' && cols.every((c) => Math.abs(c[i]) < 0.5)) return;
-      const cl = t == 'H' ? 'h' + it[1] : t == 'S' || t == 'T' ? (uraian(it) == uraian(it).toUpperCase() ? 'g' : 't') : '';
-      h += `<tr class="${cl}"><td class=c>${t == 'A' ? it[1] : ''}</td><td>${uraian(it)}</td>` +
-        cols.map((c, j) => t == 'H' ? '<td></td>'
-          : inp && j == inp.j && t == 'A' ? `<td class=n><input class="i n" data-k="${it[1]}" value="${d[inp.k][it[1]] || ''}" ${ubah('eliminasi.set', { ek: inp.k })}></td>`
-          : `<td class=n>${rupiah(c[i])}</td>`).join('') + '</tr>';
+      const cl =
+        t == 'H' ? 'h' + it[1] : t == 'S' || t == 'T' ? (uraian(it) == uraian(it).toUpperCase() ? 'g' : 't') : '';
+      h +=
+        `<tr class="${cl}"><td class=c>${t == 'A' ? it[1] : ''}</td><td>${uraian(it)}</td>` +
+        cols
+          .map((c, j) =>
+            t == 'H'
+              ? '<td></td>'
+              : inp && j == inp.j && t == 'A'
+                ? `<td class=n><input class="i n" data-k="${it[1]}" value="${d[inp.k][it[1]] || ''}" ${ubah('eliminasi.set', { ek: inp.k })}></td>`
+                : `<td class=n>${rupiah(c[i])}</td>`,
+          )
+          .join('') +
+        '</tr>';
     });
     return h + '</table>';
   }
@@ -40,7 +49,7 @@
       KDMP.app.state.data[KDMP.ui.aksi.arg(el, 'ek')][el.dataset.k] = +el.value || 0;
       KDMP.app.simpan.jadwalkan();
       KDMP.app.navigasi.pergi();
-    }
+    },
   });
 
   KDMP.ui.tabelLaporan = { uraian, tabelLaporan };

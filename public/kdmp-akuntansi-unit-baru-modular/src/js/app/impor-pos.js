@@ -13,14 +13,29 @@
 
   const aktif = () => !app.konsol && KDMP.core.unit.punyaPersediaan(app.unit);
   const kotak = () => document.getElementById('posbox');
-  const tampil = (h) => { const e = kotak(); if (e) e.innerHTML = h; };
-  const ctxData = (extra) => Object.assign({
-    unit: app.unit, rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
-    impor: app.data.imporPos || {}, templatDikenal: app.data.templatPos || [],
-    coaAda: (k) => !!KDMP.core.coa.saldoNormal[k], komponen: KDMP.config.komponenArusKas
-  }, extra || {});
+  const tampil = (h) => {
+    const e = kotak();
+    if (e) e.innerHTML = h;
+  };
+  const ctxData = (extra) =>
+    Object.assign(
+      {
+        unit: app.unit,
+        rows: app.data.rows,
+        barang: KDMP.app.sub('pb'),
+        mutasi: KDMP.app.sub('pm'),
+        impor: app.data.imporPos || {},
+        templatDikenal: app.data.templatPos || [],
+        coaAda: (k) => !!KDMP.core.coa.saldoNormal[k],
+        komponen: KDMP.config.komponenArusKas,
+      },
+      extra || {},
+    );
   const fifo = () => KDMP.core.persediaan.metodeUnit(app.data) === 'FIFO';
-  const wajibFifo = () => alert('Pertukaran data POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".');
+  const wajibFifo = () =>
+    alert(
+      'Pertukaran data POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".',
+    );
 
   function html() {
     if (!aktif()) return '';
@@ -30,29 +45,56 @@
   /** Template untuk POS (dikirim lewat backup akuntansiApp). null bila unit tidak memakai POS; melempar bila belum FIFO. */
   async function buatTemplat() {
     if (!aktif()) return null;
-    if (!fifo()) throw new Error('POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".');
+    if (!fifo())
+      throw new Error(
+        'POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".',
+      );
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
     const t = K().bangunTemplat({
-      unit: app.unit, tahun: +app.data.tahun, bulan: KDMP.app.bulan(), rows: app.data.rows, barang: KDMP.app.sub('pb'), mutasi: KDMP.app.sub('pm'),
-      coaDaftar: KDMP.core.coa.daftar, komponen: KDMP.config.komponenArusKas, koperasi: KDMP.config.aplikasi.namaLengkap,
-      now: new Date().toISOString(), idTemplat: id
+      unit: app.unit,
+      tahun: +app.data.tahun,
+      bulan: KDMP.app.bulan(),
+      rows: app.data.rows,
+      barang: KDMP.app.sub('pb'),
+      mutasi: KDMP.app.sub('pm'),
+      coaDaftar: KDMP.core.coa.daftar,
+      komponen: KDMP.config.komponenArusKas,
+      koperasi: KDMP.config.aplikasi.namaLengkap,
+      now: new Date().toISOString(),
+      idTemplat: id,
     });
     app.data.templatPos = (app.data.templatPos || []).concat(id);
     KDMP.app.simpan.jadwalkan();
     return t;
   }
 
-  const daftar = (a, kelas) => a.length ? `<ul class=${kelas}>${a.slice(0, 50).map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`).join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>` : '';
+  const daftar = (a, kelas) =>
+    a.length
+      ? `<ul class=${kelas}>${a
+          .slice(0, 50)
+          .map((x) => `<li>${esc(x.pesan)}${x.baris ? ' <span class=c>(baris ' + x.baris + ')</span>' : ''}</li>`)
+          .join('')}${a.length > 50 ? `<li>… dan ${a.length - 50} lainnya</li>` : ''}</ul>`
+      : '';
 
   function pratinjau(pos, v, r, nama) {
     const s = r.ringkasan;
     let h = `<h4>Pratinjau impor: ${esc(nama)}</h4><p class=c>Batch ${esc(pos.idBatch)} · rentang ${tanggalId(pos.periode.dari)} s.d. ${tanggalId(pos.periode.sampai)}</p>`;
     if (v.galat.length) h += `<p class=no><b>${v.galat.length} galat — impor ditolak:</b></p>` + daftar(v.galat, 'no');
-    if (v.peringatan.length) h += `<p><b>${v.peringatan.length} peringatan</b> (tidak menghalangi impor):</p>` + daftar(v.peringatan, 'c');
+    if (v.peringatan.length)
+      h += `<p><b>${v.peringatan.length} peringatan</b> (tidak menghalangi impor):</p>` + daftar(v.peringatan, 'c');
     if (!v.galat.length) {
       h += `<table><tr><th>Baris jurnal baru</th><th>Diganti</th><th>Dihapus</th><th>Mutasi stok baru</th><th>Mutasi POS lama dihapus</th><th>Total debit</th><th>Total kredit</th></tr><tr><td class=n>${s.jurnalBaru}</td><td class=n>${s.jurnalDiganti}</td><td class=n>${s.jurnalDihapus}</td><td class=n>${s.mutasiBaru}</td><td class=n>${s.mutasiDihapus}</td><td class=n>${rupiah(s.totalDebit)}</td><td class=n>${rupiah(s.totalKredit)}</td></tr></table>`;
-      h += '<table><tr><th>Jenis transaksi</th><th>Baris</th><th>Debit</th><th>Kredit</th></tr>' + Object.keys(s.perJenis).map((j) => `<tr><td>${esc(j)}</td><td class=n>${s.perJenis[j].baris}</td><td class=n>${rupiah(s.perJenis[j].debit)}</td><td class=n>${rupiah(s.perJenis[j].kredit)}</td></tr>`).join('') + '</table>';
-      if (s.barangBaru.length) h += `<p>Barang baru ditambahkan ke Master Barang: <b>${s.barangBaru.map(esc).join(', ')}</b>. Periksa akun persediaannya.</p>`;
+      h +=
+        '<table><tr><th>Jenis transaksi</th><th>Baris</th><th>Debit</th><th>Kredit</th></tr>' +
+        Object.keys(s.perJenis)
+          .map(
+            (j) =>
+              `<tr><td>${esc(j)}</td><td class=n>${s.perJenis[j].baris}</td><td class=n>${rupiah(s.perJenis[j].debit)}</td><td class=n>${rupiah(s.perJenis[j].kredit)}</td></tr>`,
+          )
+          .join('') +
+        '</table>';
+      if (s.barangBaru.length)
+        h += `<p>Barang baru ditambahkan ke Master Barang: <b>${s.barangBaru.map(esc).join(', ')}</b>. Periksa akun persediaannya.</p>`;
       h += `<div class=bar><button class=p ${klik('pos.terapkan')}>Terapkan impor</button><button ${klik('pos.batal')}>Batal</button></div><p class=c>Sebelum diterapkan, titik pulih otomatis dibuat ("Sebelum impor POS ${esc(pos.idBatch)}").</p>`;
     }
     tampil(h);
@@ -65,7 +107,11 @@
     if (!berkas) return;
     if (!fifo()) return wajibFifo();
     let pos;
-    try { pos = JSON.parse(await berkas.text()); } catch (e) { return tampil('<p class=no>Berkas bukan JSON yang valid.</p>'); }
+    try {
+      pos = JSON.parse(await berkas.text());
+    } catch (e) {
+      return tampil('<p class=no>Berkas bukan JSON yang valid.</p>');
+    }
     return proses(pos, berkas.name);
   }
 
@@ -93,16 +139,27 @@
     app.data.sub.pm = r.mutasi;
     app.data.sub.pb = r.barang;
     app.data.imporPos = app.data.imporPos || {};
-    app.data.imporPos[pos.idBatch] = { ts: Date.now(), dari: pos.periode.dari, sampai: pos.periode.sampai, dibuat: pos.dibuat, namaBerkas };
+    app.data.imporPos[pos.idBatch] = {
+      ts: Date.now(),
+      dari: pos.periode.dari,
+      sampai: pos.periode.sampai,
+      dibuat: pos.dibuat,
+      namaBerkas,
+    };
     KDMP.app.simpan.jadwalkan();
     const s = r.ringkasan;
-    tampil(`<p class=ok><b>Impor selesai.</b> ${s.jurnalBaru + s.jurnalDiganti} baris jurnal dan ${s.mutasiBaru} mutasi stok dari batch ${esc(pos.idBatch)} diterapkan. Buka tab Jurnal, BP Persediaan, dan Neraca untuk memeriksa.</p>`);
+    tampil(
+      `<p class=ok><b>Impor selesai.</b> ${s.jurnalBaru + s.jurnalDiganti} baris jurnal dan ${s.mutasiBaru} mutasi stok dari batch ${esc(pos.idBatch)} diterapkan. Buka tab Jurnal, BP Persediaan, dan Neraca untuk memeriksa.</p>`,
+    );
   }
 
   KDMP.ui.aksi.daftar({
-        'pos.impor': (el) => impor(el),
+    'pos.impor': (el) => impor(el),
     'pos.terapkan': () => terapkan(),
-    'pos.batal': () => { tertunda = null; tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>'); }
+    'pos.batal': () => {
+      tertunda = null;
+      tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>');
+    },
   });
 
   KDMP.app.imporPos = { html, buatTemplat, proses };

@@ -20,19 +20,31 @@
     const key = {};
     let awalBlok = 0;
     let blok = [];
-    const jumlahAwalan = (p) => Object.keys(peta).filter((c) => c.startsWith(p)).reduce((a, c) => a + peta[c], 0);
+    const jumlahAwalan = (p) =>
+      Object.keys(peta)
+        .filter((c) => c.startsWith(p))
+        .reduce((a, c) => a + peta[c], 0);
 
     spec.forEach(function (it) {
       const t = it[0];
-      if (t == 'B') { awalBlok = rows.length; blok = []; return; }
+      if (t == 'B') {
+        awalBlok = rows.length;
+        blok = [];
+        return;
+      }
       const r = { it, v: 0 };
       if (t == 'A') {
         r.v = peta[it[1]] || 0;
-      } else if (t == 'O') { // akun lain berawalan tertentu yang belum tampil di blok ini
+      } else if (t == 'O') {
+        // akun lain berawalan tertentu yang belum tampil di blok ini
         r.v = it[2].reduce((a, p) => a + jumlahAwalan(p), 0);
-        if (!it[5]) blok.forEach((x) => { if (x.it[0] == 'A' && it[2].some((p) => x.it[1].startsWith(p))) r.v -= x.v; });
+        if (!it[5])
+          blok.forEach((x) => {
+            if (x.it[0] == 'A' && it[2].some((p) => x.it[1].startsWith(p))) r.v -= x.v;
+          });
         it[3].forEach((e) => (r.v -= peta[e] || 0));
-      } else if (t == 'S') { // subtotal blok
+      } else if (t == 'S') {
+        // subtotal blok
         for (let j = awalBlok; j < rows.length; j++) r.v += rows[j].v;
       } else if (t == 'T') {
         r.v = hitungRumus(it[3], (k) => key[k] || 0);
@@ -61,13 +73,25 @@
       if (it[0] == 'O') {
         const kecuali = new Set(it[3]);
         const calon = new Set();
-        petaUnit.forEach((m) => Object.keys(m).forEach((c) => {
-          if (!sudahAda.has(c) && !kecuali.has(c) && Math.abs(m[c]) >= 0.5 && it[2].some((p) => c.startsWith(p))) calon.add(c);
-        }));
+        petaUnit.forEach((m) =>
+          Object.keys(m).forEach((c) => {
+            if (!sudahAda.has(c) && !kecuali.has(c) && Math.abs(m[c]) >= 0.5 && it[2].some((p) => c.startsWith(p)))
+              calon.add(c);
+          }),
+        );
         if (calon.size) {
-          const A = [...calon].sort().map((c) => { sudahAda.add(c); return ['A', c, namaAkun(c) || c]; });
+          const A = [...calon].sort().map((c) => {
+            sudahAda.add(c);
+            return ['A', c, namaAkun(c) || c];
+          });
           if (it[5] === true) {
-            out.push(['H', 2, 'Aset Lain-lain'], ['B'], ...A, ['O', 'Aset lain-lain lainnya', it[2], it[3], null, false], ['S', it[4], 'Total Aset Lain-lain']);
+            out.push(
+              ['H', 2, 'Aset Lain-lain'],
+              ['B'],
+              ...A,
+              ['O', 'Aset lain-lain lainnya', it[2], it[3], null, false],
+              ['S', it[4], 'Total Aset Lain-lain'],
+            );
             return;
           }
           out.push(...A);
