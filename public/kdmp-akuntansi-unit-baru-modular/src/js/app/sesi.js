@@ -115,7 +115,13 @@
       return ($('#er').textContent = 'Sandi salah.');
     }
     app.kunci.PIN = p;
-    await mulai(u);
+    try {
+      await mulai(u);
+    } catch (e) {
+      app.data = null; // tanpa data, simpan otomatis tidak menulis apa pun
+      $('#er').textContent =
+        'Gagal membuka: ' + ((e && e.message) || e) + ' Data tidak diubah. Jangan hapus data; pulihkan dari backup.';
+    }
   }
 
   /** Menyiapkan state untuk sesi `u` lalu menampilkan tab pertama. */
@@ -128,15 +134,7 @@
     const c = app.konsol ? KDMP.config.konsolidasi : KDMP.config.unit[u];
     app.konfig = { name: c.name, color: c.color, LPK: c.LPK, LR: c.LR };
 
-    const muat = async (k, kunci) => {
-      const v = await kv.get(k);
-      if (!v) return null;
-      try {
-        return await kripto.dekripsiJson(kunci, v);
-      } catch (e) {
-        return null;
-      }
-    };
+    const muat = (k, kunci) => kv.bacaTerbuka(k, (v) => kripto.dekripsiJson(kunci, v));
     app.data = (await muat(app.kunci.KEY, app.kunci.DK)) || {
       bulan: new Date().getMonth() + 1,
       tahun: new Date().getFullYear(),
@@ -153,11 +151,12 @@
       app.data.units = {};
       for (const k of UNIT) {
         if (!app.kunci.RAW[k]) continue; // unit belum punya kunci di komputer ini
+        if (app.data.imp[k]) {
+          app.data.units[k] = app.data.imp[k]; // paket impor dipakai, data lokal tidak perlu dibaca
+          continue;
+        }
         const d = await muat('d_' + k, await kripto.kunciDariMentah(app.kunci.RAW[k]));
-        app.data.units[k] = app.data.imp[k] || {
-          rows: d ? d.rows : [],
-          tgl: d ? 'lokal (browser ini)' : 'belum ada data',
-        };
+        app.data.units[k] = { rows: d ? d.rows : [], tgl: d ? 'lokal (browser ini)' : 'belum ada data' };
       }
     }
     app.tabs = KDMP.app.navigasi.daftarTab(u);
