@@ -1,7 +1,7 @@
 # KDMP Akuntansi — Sistem Keuangan Koperasi Terbuka
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Framework](https://img.shields.io/badge/Architecture-Modular_ES6_%2B_React_19-emerald.svg)](https://react.dev/)
+[![Framework](https://img.shields.io/badge/Architecture-Modular_Vanilla_JS-emerald.svg)](#-struktur-repositori)
 [![Offline First](https://img.shields.io/badge/Database-IndexedDB_Local--First-purple.svg)](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
 [![Compliance](https://img.shields.io/badge/Standar-Permenkop_%26_SAK--EP-red.svg)](https://kemenkopukm.go.id/)
 
@@ -87,12 +87,11 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 ├── docs/                               # Fungsi aplikasi, kontrak dan rancangan USP (mulai dari docs/README.md)
 ├── build-semua.sh                      # Membangun ketiga aplikasi sekaligus
 ├── .github/workflows/build-semua.yaml  # Build otomatis saat folder sumber berubah di main
-├── public/
-│   ├── kdmp-akuntansi-unit-baru-modular/   # sumber akuntansiApp (src/, alat/, build.py)
-│   ├── kdmp-pos-sembako/                   # sumber POS Sembako
-│   ├── kdmp-usp/                           # sumber aplikasi USP
-│   └── *.html                              # hasil build, siap dibagikan
-└── src/                                # Versi React 19 + TypeScript (jalur terpisah)
+└── public/
+    ├── kdmp-akuntansi-unit-baru-modular/   # sumber akuntansiApp (src/, alat/, build.py)
+    ├── kdmp-pos-sembako/                   # sumber POS Sembako
+    ├── kdmp-usp/                           # sumber aplikasi USP
+    └── *.html                              # hasil build, siap dibagikan
 ```
 
 ---
@@ -109,12 +108,6 @@ cd public/kdmp-usp && python3 build.py    # atau satu per satu
 node alat/uji-inti.js && node alat/uji-layanan.js
 ```
 Uji tiap folder dijelaskan di README folder itu.
-
-### 3. Menjalankan Versi React + TypeScript
-```bash
-npm install
-npm run dev     # http://localhost:3000
-```
 
 ---
 

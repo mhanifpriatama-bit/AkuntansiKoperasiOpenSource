@@ -56,7 +56,6 @@ Alur kerja (*workflow*) kontribusi kode dilakukan menggunakan standar **Fork & P
 
 4. **Lakukan Perubahan & Uji Coba**:
    - Untuk tiga aplikasi HTML, ubah folder sumbernya lalu jalankan uji dan `./build-semua.sh` sesuai [CLAUDE.md](CLAUDE.md). Jangan ikut mengomit hasil build.
-   - Untuk versi React, jalankan `npm run dev` dan pastikan `npm run lint` serta `npm run build` berhasil tanpa error.
 
 5. **Commit Perubahan**:
    Tuliskan pesan komit yang jelas dalam Bahasa Indonesia atau Inggris:

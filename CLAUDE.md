@@ -15,7 +15,6 @@ Tiga aplikasi offline satu berkas HTML. Edit **folder sumber**; berkas HTML hasi
 | `public/kdmp-usp/` | Aplikasi USP (anggota, simpanan, pinjaman, kas harian) | `public/kdmp-usp.html` |
 
 - `public/akuntansiApp.html` adalah akuntansiApp versi lama. **Jangan ditimpa oleh build** (pernah tertimpa aplikasi USP; sudah dipulihkan).
-- `src/` di akar adalah versi React + TypeScript, jalur terpisah dari tiga aplikasi di atas.
 - Jangan mengedit berkas `dist/` atau `public/*.html` dengan tangan. Ubah sumbernya, lalu jalankan build.
 
 ## Perintah

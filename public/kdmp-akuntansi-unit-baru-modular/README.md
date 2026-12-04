@@ -297,30 +297,25 @@ Aplikasi ini menyediakan dua jalur implementasi yang dapat disesuaikan dengan ke
 ├── NOTICE                              # Dokumen atribusi resmi KDMP & Mahasiswa PKN STAN
 ├── README.md                           # Dokumentasi komprehensif proyek
 │
-├── public/
-│   └── kdmp-modular/                   # PILIHAN A: Versi Murni Vanilla ES Modules (Zero Build Step)
-│       ├── index.html                  # Shell HTML mandiri (dapat dibuka langsung di browser)
-│       ├── LICENSE                     # Salinan lisensi Apache-2.0
-│       ├── css/
-│       │   └── style.css               # Styling original akuntansi & media print A4
-│       └── js/
-│           ├── state.js                # State reaktif terpusat & sinkronisasi window
-│           ├── config.js               # Konfigurasi spesifikasi LPK/LR, COA, & Logo Base64
-│           ├── crypto.js               # Web Crypto: PBKDF2, AES-GCM, SHA-256 tokens
-│           ├── db.js                   # Adapter IndexedDB & snapshot manager
-│           ├── accounting-engine.js    # Mesin hitung saldo, penyusutan aset, & kartu stok
-│           ├── export.js               # Formatter Rupiah, tanggal ID, ekspor XLS, CSV, PDF
-│           ├── ui-renderers.js         # Renderer tabel ke-13 tab laporan keuangan
-│           ├── auth.js                 # Autentikasi multi-unit & background sync
-│           └── main.js                 # Entry point bootstrapper
-│
-└── src/                                # PILIHAN B: Versi Modern React 19 + TypeScript + Tailwind
-    ├── components/                     # Komponen UI modern, dashboard analitik, & blueprint open source
-    ├── services/                       # Accounting engine TypeScript modern
-    └── types/                          # TypeScript definitions untuk model data akuntansi
+└── public/
+    └── kdmp-modular/                   # PILIHAN A: Versi Murni Vanilla ES Modules (Zero Build Step)
+        ├── index.html                  # Shell HTML mandiri (dapat dibuka langsung di browser)
+        ├── LICENSE                     # Salinan lisensi Apache-2.0
+        ├── css/
+        │   └── style.css               # Styling original akuntansi & media print A4
+        └── js/
+            ├── state.js                # State reaktif terpusat & sinkronisasi window
+            ├── config.js               # Konfigurasi spesifikasi LPK/LR, COA, & Logo Base64
+            ├── crypto.js               # Web Crypto: PBKDF2, AES-GCM, SHA-256 tokens
+            ├── db.js                   # Adapter IndexedDB & snapshot manager
+            ├── accounting-engine.js    # Mesin hitung saldo, penyusutan aset, & kartu stok
+            ├── export.js               # Formatter Rupiah, tanggal ID, ekspor XLS, CSV, PDF
+            ├── ui-renderers.js         # Renderer tabel ke-13 tab laporan keuangan
+            ├── auth.js                 # Autentikasi multi-unit & background sync
+            └── main.js                 # Entry point bootstrapper
 ```
 
-> **Catatan:** `README.md` dan `PANDUAN-HTML-TUNGGAL.md` merujuk pada jalur **vanilla modular → satu berkas HTML** (`src/` dengan `build.py`/`build.js` menghasilkan `dist/kdmp-akuntansi.html`). Bagian `public/kdmp-modular/` dan `src/` React di atas adalah varian implementasi alternatif yang juga tersedia di repositori.
+> **Catatan:** `README.md` dan `PANDUAN-HTML-TUNGGAL.md` merujuk pada jalur **vanilla modular → satu berkas HTML** (`src/` dengan `build.py`/`build.js` menghasilkan `dist/kdmp-akuntansi.html`). Bagian `public/kdmp-modular/` di atas adalah varian implementasi lama.
 
 ---
 
