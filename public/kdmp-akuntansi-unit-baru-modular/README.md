@@ -272,7 +272,7 @@ Urutan penanda adalah urutan muat. Modul harus dimuat setelah modul yang dipakai
 ### 4.4 Catatan teknis
 
 - `src/js/config/aplikasi.js` memuat logo dalam bentuk base64 (±23 KB). Bila ingin dipisah, jadikan modul sendiri.
-- Komentar di beberapa modul menyebut `docs/struktur-data.md` dan `docs/format-laporan.md`; berkas itu belum ada.
+- Format spesifikasi laporan dijelaskan di `docs/format-laporan.md` (folder `docs/` di akar repo).
 - Modul dimuat sebagai skrip biasa (bukan ES module) agar tetap berjalan bila dibuka langsung dari folder (`file://`).
 
 ### 4.5 Membuat berkas HTML tunggal sendiri

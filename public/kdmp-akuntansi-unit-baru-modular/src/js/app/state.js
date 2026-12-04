@@ -6,7 +6,7 @@
   'use strict';
 
   const state = {
-    data: null,        // data unit/konsolidasi yang sedang dibuka (dulu: S). Lihat docs/struktur-data.md
+    data: null,        // data unit/konsolidasi yang sedang dibuka (dulu: S).
     konsol: false,     // true bila login sebagai Konsolidasi (dulu: K)
     unit: null,        // 'USP' | 'Sembako' | 'KONSOL' (dulu: CFG.unit)
     konfig: null,      // konfigurasi laporan unit aktif {name, color, LPK, LR} (dulu: CFG.name/LPK/LR)
