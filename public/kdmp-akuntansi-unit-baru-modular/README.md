@@ -37,8 +37,8 @@ Perangkat lunak ini memiliki nilai sejarah pengabdian masyarakat yang istimewa:
 
 ### 1.3 Asistensi Teknologi & Pemodelan Kecerdasan Buatan
 
-- **Claude (Anthropic)** — Asistensi pemrograman awal single-file HTML & refraktorisasi modularisasi sistem: `public/kdmp-akuntansi-A` dan `public/kdmp-akuntansi-B`
-- **Aistudio (Gemini)** — Refraktorisasi modularisasi sistem: `public/kdmp-modular`
+- **Claude (Anthropic)** — Asistensi pemrograman awal single-file HTML & refraktorisasi modularisasi sistem
+- **Aistudio (Gemini)** — Refraktorisasi modularisasi sistem
 
 ### 1.4 Status Lisensi & Hak Penggunaan
 
