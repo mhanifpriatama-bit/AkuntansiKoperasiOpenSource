@@ -15,5 +15,46 @@ const PERT = require('../src/js/core/pertukaran.js');
   as.ok(!(await PERT.periksa(teks, { aksi: 'restore', app: PERT.APP.pos })).ok, 'restore backup aplikasi lain harus ditolak');
   as.ok((await PERT.periksa(teks, { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] })).ok, 'POS mengambil bagian template');
   as.ok(!(await PERT.periksa(teks.replace('Sembako', 'Lain'), { aksi: 'impor', app: PERT.APP.pos })).ok, 'checksum harus menolak berkas yang diubah');
+  await ujiRestore();
   console.log('uji pertukaran akuntansiApp lolos');
 })();
+
+// Restore harus mengganti seluruh isi database, dan tidak mengubah apa pun bila gagal di tengah jalan.
+async function ujiRestore() {
+  require('../src/js/namespace.js');
+  const KDMP = globalThis.KDMP;
+  KDMP.config.aplikasi = { idTeknis: { database: 'uji', backup: 'kdmp-full' } };
+  require('../src/js/storage/kv.js');
+  require('../src/js/storage/backup.js');
+  const { kv, backup } = KDMP.storage;
+  let isi = new Map();
+  // Tiruan IndexedDB seperlunya: perubahan baru berlaku bila transaksi tidak dibatalkan.
+  kv.db = {
+    transaction() {
+      const draf = new Map(isi);
+      let batal = false;
+      const t = { abort: () => (batal = true) };
+      t.objectStore = () => ({
+        transaction: t,
+        clear: () => draf.clear(),
+        put: (r) => {
+          if (r.v === undefined) throw new Error('nilai tidak bisa disimpan');
+          draf.set(r.k, r);
+        },
+      });
+      setTimeout(() => {
+        if (batal) return t.onabort && t.onabort();
+        isi = draf;
+        t.oncomplete();
+      });
+      return t;
+    },
+  };
+  const lama = () => new Map(['meta', 'd_USP', 'snap_USP_1', 'coa'].map((k) => [k, { k, v: 'lama' }]));
+  isi = lama();
+  await backup.pulihkan({ kv: { meta: 'baru', d_Sembako: 'baru' } });
+  as.deepStrictEqual([...isi.keys()].sort(), ['d_Sembako', 'meta'], 'sisa data lama harus terhapus');
+  isi = lama();
+  await as.rejects(backup.pulihkan({ kv: { meta: 'baru', rusak: undefined } }));
+  as.deepStrictEqual(isi, lama(), 'restore gagal tidak boleh mengubah data');
+}
