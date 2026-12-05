@@ -135,7 +135,12 @@
     app.konfig = { name: c.name, color: c.color, LPK: c.LPK, LR: c.LR };
 
     const muat = (k, kunci) => kv.bacaTerbuka(k, (v) => kripto.dekripsiJson(kunci, v));
-    app.data = (await muat(app.kunci.KEY, app.kunci.DK)) || {
+    const dibaca = await kv.bacaTerbuka(app.kunci.KEY, async (v) => ({
+      v,
+      data: await kripto.dekripsiJson(app.kunci.DK, v),
+    }));
+    KDMP.app.simpan.catatDasar(dibaca ? dibaca.v : undefined);
+    app.data = (dibaca && dibaca.data) || {
       bulan: new Date().getMonth() + 1,
       tahun: new Date().getFullYear(),
       kop: apl.singkatan,
