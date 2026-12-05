@@ -48,6 +48,22 @@
       }
     },
 
+    /**
+     * Menulis `v` hanya bila nilai tersimpan masih sama dengan `lama` (undefined = belum ada). Baca dan tulis dalam
+     * satu transaksi, jadi tab lain tidak bisa menyela. @returns {Promise<boolean>} false = sudah diubah pihak lain
+     */
+    async setJikaSama(k, lama, v) {
+      let cocok = false;
+      await this.tx('readwrite', (s) => {
+        const r = s.get(k);
+        r.onsuccess = () => {
+          cocok = (r.result ? r.result.v : undefined) === lama;
+          if (cocok) s.put({ k, v, t: Date.now() });
+        };
+      });
+      return cocok;
+    },
+
     set(k, v) { return this.tx('readwrite', (s) => s.put({ k, v, t: Date.now() })).then(() => true); },
     del(k) { return this.tx('readwrite', (s) => s.delete(k)).then(() => true); },
 

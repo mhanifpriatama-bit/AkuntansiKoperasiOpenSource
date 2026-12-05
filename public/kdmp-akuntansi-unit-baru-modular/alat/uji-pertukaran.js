@@ -17,6 +17,7 @@ const PERT = require('../src/js/core/pertukaran.js');
   as.ok(!(await PERT.periksa(teks.replace('Sembako', 'Lain'), { aksi: 'impor', app: PERT.APP.pos })).ok, 'checksum harus menolak berkas yang diubah');
   await ujiRestore();
   await ujiBacaData();
+  await ujiSimpanBersyarat();
   console.log('uji pertukaran akuntansiApp lolos');
 })();
 
@@ -77,4 +78,34 @@ async function ujiBacaData() {
   await as.rejects(kv.bacaTerbuka('d_USP', rusak), /tidak bisa dibaca/);
   kv.get = async () => '';
   await as.rejects(kv.bacaTerbuka('d_USP', rusak), /tidak bisa dibaca/);
+}
+
+// Tab yang datanya sudah usang tidak boleh menimpa simpanan tab lain.
+async function ujiSimpanBersyarat() {
+  const { kv } = globalThis.KDMP.storage;
+  const isi = new Map();
+  kv.db = {
+    transaction() {
+      const t = {};
+      t.objectStore = () => ({
+        get: (k) => {
+          const r = {};
+          queueMicrotask(() => {
+            r.result = isi.get(k);
+            r.onsuccess();
+          });
+          return r;
+        },
+        put: (x) => isi.set(x.k, x),
+      });
+      setTimeout(() => t.oncomplete());
+      return t;
+    },
+  };
+  as.strictEqual(await kv.setJikaSama('d_USP', undefined, 'tabA'), true);
+  as.strictEqual(await kv.setJikaSama('d_USP', undefined, 'tabB'), false);
+  as.strictEqual(isi.get('d_USP').v, 'tabA');
+  as.strictEqual(await kv.setJikaSama('d_USP', 'tabA', 'tabA2'), true);
+  isi.clear();
+  as.strictEqual(await kv.setJikaSama('d_USP', 'tabA2', 'x'), false, 'data terhapus tidak boleh ditulis ulang');
 }
