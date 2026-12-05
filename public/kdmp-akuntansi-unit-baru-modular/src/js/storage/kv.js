@@ -37,6 +37,17 @@
     },
 
     async get(k) { const r = await this.tx('readonly', (s) => s.get(k)); return r ? r.v : undefined; },
+    /** Membaca lalu membuka nilai. null HANYA bila kunci belum ada; data yang ada tetapi gagal dibuka = galat. */
+    async bacaTerbuka(k, buka) {
+      const v = await this.get(k);
+      if (v === undefined) return null;
+      try {
+        return await buka(v);
+      } catch (e) {
+        throw new Error('Data "' + k + '" ada di database tetapi tidak bisa dibaca.');
+      }
+    },
+
     set(k, v) { return this.tx('readwrite', (s) => s.put({ k, v, t: Date.now() })).then(() => true); },
     del(k) { return this.tx('readwrite', (s) => s.delete(k)).then(() => true); },
 

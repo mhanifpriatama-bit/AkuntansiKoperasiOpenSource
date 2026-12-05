@@ -16,6 +16,7 @@ const PERT = require('../src/js/core/pertukaran.js');
   as.ok((await PERT.periksa(teks, { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] })).ok, 'POS mengambil bagian template');
   as.ok(!(await PERT.periksa(teks.replace('Sembako', 'Lain'), { aksi: 'impor', app: PERT.APP.pos })).ok, 'checksum harus menolak berkas yang diubah');
   await ujiRestore();
+  await ujiBacaData();
   console.log('uji pertukaran akuntansiApp lolos');
 })();
 
@@ -57,4 +58,23 @@ async function ujiRestore() {
   isi = lama();
   await as.rejects(backup.pulihkan({ kv: { meta: 'baru', rusak: undefined } }));
   as.deepStrictEqual(isi, lama(), 'restore gagal tidak boleh mengubah data');
+}
+
+// Data yang belum ada boleh kosong; data yang ada tetapi rusak tidak boleh dianggap kosong.
+async function ujiBacaData() {
+  require('../src/js/namespace.js');
+  const KDMP = globalThis.KDMP;
+  KDMP.config.aplikasi = { idTeknis: { database: 'uji' } };
+  require('../src/js/storage/kv.js');
+  const { kv } = KDMP.storage;
+  const rusak = () => {
+    throw new Error('dekripsi gagal');
+  };
+  kv.get = async () => undefined;
+  as.strictEqual(await kv.bacaTerbuka('d_USP', rusak), null);
+  kv.get = async () => 'isi';
+  as.strictEqual(await kv.bacaTerbuka('d_USP', (v) => v), 'isi');
+  await as.rejects(kv.bacaTerbuka('d_USP', rusak), /tidak bisa dibaca/);
+  kv.get = async () => '';
+  await as.rejects(kv.bacaTerbuka('d_USP', rusak), /tidak bisa dibaca/);
 }
