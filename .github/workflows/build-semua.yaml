@@ -7,6 +7,7 @@ on:
       - 'public/kdmp-akuntansi-unit-baru-modular/**'
       - 'public/kdmp-pos-sembako/**'
       - 'public/kdmp-usp/**'
+      - 'public/index.html'
   workflow_dispatch: # Tombol jalankan manual di tab Actions
 
 permissions:
@@ -69,3 +70,35 @@ jobs:
           git add public/
           git commit -m "Auto-build dan perbarui 3 HTML utama" || exit 0
           git push
+
+  deploy-pages:
+    # Menerbitkan index.html dan tiga aplikasi ke GitHub Pages (hasil build terbaru di main)
+    needs: build-dan-timpa
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout main terbaru (termasuk komit hasil build)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Kumpulkan berkas situs
+        run: |
+          mkdir _site
+          cp public/index.html public/kdmp-akuntansi-unit-baru.html public/kdmp-pos-sembako.html public/kdmp-usp.html _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Terbitkan
+        id: deployment
+        uses: actions/deploy-pages@v4
