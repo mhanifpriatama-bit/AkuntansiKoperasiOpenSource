@@ -4,7 +4,7 @@ Status: **usulan**, belum dikodekan. Menggantikan alur template → berkas data 
 
 ## Tujuan
 
-Alur sekarang rumit: akuntansiApp mengekspor template, aplikasi unit mencatat lalu mengekspor berkas data berformat berbeda, akuntansiApp mengimpor. Rancangan ini menyatukannya: satu format berkas yang berfungsi sebagai backup sekaligus bahan tukar data, tanpa server dan tanpa izin folder.
+Alur sekarang rumit: KDMP Akuntansi mengekspor template, aplikasi unit mencatat lalu mengekspor berkas data berformat berbeda, KDMP Akuntansi mengimpor. Rancangan ini menyatukannya: satu format berkas yang berfungsi sebagai backup sekaligus bahan tukar data, tanpa server dan tanpa izin folder.
 
 ## Aksi di setiap aplikasi
 
@@ -31,16 +31,16 @@ Pemakaian bagian oleh aplikasi lain:
 
 | Pengimpor | Dari | Bagian yang dibaca |
 | --- | --- | --- |
-| akuntansiApp | USP, POS | transaksi, atau jurnal ringkas turunannya (`USP-`, `POS-`) |
-| USP, POS | akuntansiApp | COA, komponen arus kas, pemetaan akun (isi template sekarang) |
+| KDMP Akuntansi | USP, POS | transaksi, atau jurnal ringkas turunannya (`USP-`, `POS-`) |
+| USP, POS | KDMP Akuntansi | COA, komponen arus kas, pemetaan akun (isi template sekarang) |
 | POS | USP | daftar anggota |
 
-Jurnal berawalan `USP-` dan `POS-` tetap ada, kini disusun oleh akuntansiApp dari transaksi yang diimpor. Impor tetap idempoten: baris berawalan itu dalam rentang tanggal berkas menimpa yang lama; jurnal manual tidak disentuh.
+Jurnal berawalan `USP-` dan `POS-` tetap ada, kini disusun oleh KDMP Akuntansi dari transaksi yang diimpor. Impor tetap idempoten: baris berawalan itu dalam rentang tanggal berkas menimpa yang lama; jurnal manual tidak disentuh.
 
 ## Pemilik data
 
 - **Daftar anggota dimiliki USP**; POS hanya membaca. Nomor anggota diisi manual di USP, unik tanpa membedakan huruf besar kecil, tidak berubah, dan tidak dipakai ulang (aturan CLAUDE.md tetap).
-- COA dan pemetaan dimiliki akuntansiApp.
+- COA dan pemetaan dimiliki KDMP Akuntansi.
 - Transaksi dimiliki aplikasi yang mencatatnya.
 
 ## Pemeriksaan otomatis (filter berkas keliru)
@@ -69,9 +69,9 @@ Berkas yang dibagikan memuat seluruh data aplikasi pemiliknya. Bagian USP selalu
 
 1. ID unik transaksi dan penanda `rev` di ketiga aplikasi.
 2. Format berkas, checksum, dan pemeriksaan otomatis sebagai modul murni yang diuji di Node.
-3. USP: Backup, Restore, Impor (acuan COA dari akuntansiApp).
+3. USP: Backup, Restore, Impor (acuan COA dari KDMP Akuntansi).
 4. POS: Backup, Restore, Impor (acuan COA dan anggota).
-5. akuntansiApp: Impor transaksi USP dan POS; menu template dan impor lama dihapus.
+5. KDMP Akuntansi: Impor transaksi USP dan POS; menu template dan impor lama dihapus.
 6. Perbarui `kontrak-usp.md`, kontrak POS, contoh data, checksum, dan uji bersama-sama.
 
 ## Keputusan terbuka

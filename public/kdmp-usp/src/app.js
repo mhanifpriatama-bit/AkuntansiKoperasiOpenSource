@@ -604,7 +604,7 @@
     D().template = T;
     return true;
   }
-  /** Rentang berkas "untuk dibagikan": satu bulan penuh sesuai template (acuan dari akuntansiApp). */
+  /** Rentang berkas "untuk dibagikan": satu bulan penuh sesuai template (acuan dari KDMP Akuntansi). */
   function rentangBulan() {
     const T = D().template;
     if (!T) return null;
@@ -614,15 +614,15 @@
   function kotakBagikan() {
     const T = D().template,
       r = rentangBulan();
-    let h = '<div class=k><h4>Backup untuk dibagikan (jurnal saja, ke akuntansiApp)</h4>';
+    let h = '<div class=k><h4>Backup untuk dibagikan (jurnal saja, ke KDMP Akuntansi)</h4>';
     if (!T)
       return (
         h +
-        '<p class=no>Belum ada acuan dari akuntansiApp. Impor backup akuntansiApp di bagian "Impor dari aplikasi lain" di bawah.</p></div>'
+        '<p class=no>Belum ada acuan dari KDMP Akuntansi. Impor backup KDMP Akuntansi di bagian "Impor dari aplikasi lain" di bawah.</p></div>'
       );
     const buka = L.hariBelumTutup(D(), r.dari, r.sampai);
     h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${r.dari.slice(0, 7)} · posisi saldo ${T.posisiSaldo}</p>
-<p class=c>Berisi jurnal ringkas dan total kontrol bulan ${r.dari.slice(0, 7)}, <b>tanpa data per anggota dan tidak terenkripsi</b>. Dibuat dari transaksi, tidak diketik. Impor di akuntansiApp idempoten dan tidak menyentuh jurnal manual.</p>
+<p class=c>Berisi jurnal ringkas dan total kontrol bulan ${r.dari.slice(0, 7)}, <b>tanpa data per anggota dan tidak terenkripsi</b>. Dibuat dari transaksi, tidak diketik. Impor di KDMP Akuntansi idempoten dan tidak menyentuh jurnal manual.</p>
 ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup kas hari itu dulu di tab Kas Harian.</p>` : '<p class=ok>Semua hari bertransaksi sudah ditutup.</p>'}
 <button class=p data-a=ekspor ${buka.length ? 'disabled' : ''}>Unduh backup untuk dibagikan</button>`;
     h += `<h5>Riwayat berkas yang dibuat</h5><table><tr>${kolom(['Batch', 'Rentang', 'Dibuat', 'Checksum'])}</tr>${
@@ -639,10 +639,10 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
   }
   function tabPertukaran() {
     const T = D().acuan && D().acuan.akuntansi;
-    return `<div class=k><h4>Backup lengkap</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor akuntansiApp; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
+    return `<div class=k><h4>Backup lengkap</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor KDMP Akuntansi; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
     ${kotakBagikan()}
     <div class=k><h4>Restore</h4><p class=c>Mengembalikan seluruh data USP dari backup USP sendiri. <b>Mengganti semua data di browser ini.</b> Backup aplikasi lain ditolak.</p><label>Berkas backup USP <input type=file accept=.json data-a=pulihkan></label></div>
-    <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup akuntansiApp (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
+    <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup KDMP Akuntansi (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
   }
   function tabPengaturan() {
     const P = D().param;
@@ -799,7 +799,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
           ' lebih lama dari akhir bulan lalu. Semua transaksi sesudah tanggal itu harus dicatat di aplikasi, atau pakai kartu bulan yang lebih baru.',
       );
     if (!D().template)
-      peringatan.push('Template akuntansiApp belum dimuat, jadi saldo belum bisa dicocokkan dengan Buku Besar.');
+      peringatan.push('Template KDMP Akuntansi belum dimuat, jadi saldo belum bisa dicocokkan dengan Buku Besar.');
     else if (posisi && x.tgl && posisi !== x.tgl)
       peringatan.push(
         'Posisi saldo template ' + posisi + ' berbeda dari posisi impor ' + x.tgl + '. Keduanya sebaiknya sama.',
@@ -807,7 +807,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     return `<div class=baris>${inp('Posisi saldo per tanggal', 'tgl', x.tgl, 'date', 'data-a=opsiKartu')}<label>Rupiah pecahan<select name=pembulatan data-a=opsiKartu><option value=dekat ${x.pembulatan === 'dekat' ? 'selected' : ''}>Bulatkan ke terdekat</option><option value=bawah ${x.pembulatan === 'bawah' ? 'selected' : ''}>Bulatkan ke bawah</option></select></label></div>
       ${r.galat.map((g) => `<p class=no><b>${esc(g)}</b></p>`).join('')}${peringatan.map((g) => `<p class=no>${esc(g)}</p>`).join('')}
       <p><b>${r.daftar.length}</b> anggota (${J.baru} baru, ${J.cocok} sudah ada) · <b>${J.pinjaman}</b> pinjaman berjalan · selisih pembulatan ${r.selisihBulat.toLocaleString('id-ID')} rupiah</p>
-      <div style="overflow-x:auto"><table><tr><th>Akun</th><th class=n>Akan diimpor</th><th class=n>Baris JUMLAH di Excel</th><th class=n>Template akuntansiApp</th></tr>${r.banding.map((b) => `<tr><td>${b.label}</td><td class=n>${rp(b.impor)}</td><td class=n>${nol(b.berkas)}${beda(b.impor, b.berkas)}</td><td class=n>${nol(b.acuan)}${beda(b.impor, b.acuan)}</td></tr>`).join('')}</table></div>
+      <div style="overflow-x:auto"><table><tr><th>Akun</th><th class=n>Akan diimpor</th><th class=n>Baris JUMLAH di Excel</th><th class=n>Template KDMP Akuntansi</th></tr>${r.banding.map((b) => `<tr><td>${b.label}</td><td class=n>${rp(b.impor)}</td><td class=n>${nol(b.berkas)}${beda(b.impor, b.berkas)}</td><td class=n>${nol(b.acuan)}${beda(b.impor, b.acuan)}</td></tr>`).join('')}</table></div>
       <p class=c>Jadwal pinjaman: ${J.perkiraan} diperkirakan dari tanggal cair dan tenor, ${J['lewat tempo']} sudah lewat tempo, ${J['tidak diketahui']} tanpa tanggal atau tenor (tidak dihitung menunggak). Jadwal hanya memuat sisa pokok; jasa diketik kasir saat angsuran.</p>
       ${r.bagiHasil ? `<p class=c>Kolom jasa SIMAPAN di kartu (${rp(r.bagiHasil)}) tidak diimpor: aplikasi belum punya rekening bagi hasil.</p>` : ''}
       <p class=c>Semua anggota baru berstatus "aktif". Ubah status di tab Anggota bila perlu.</p>
@@ -1055,7 +1055,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     },
     async ekspor(el) {
       const f = rentangBulan();
-      if (!f) return pesan('Impor acuan dari akuntansiApp dulu.', true);
+      if (!f) return pesan('Impor acuan dari KDMP Akuntansi dulu.', true);
       if (!confirm('Buat berkas data USP untuk ' + f.dari + ' s.d. ' + f.sampai + '?')) return;
       const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
       if (!r.ok) return pesan(r.galat, true);
@@ -1127,13 +1127,13 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
       const tp = r.berkas.milik.template && r.berkas.milik.template.usp;
       if (!tp)
-        return pesan('Backup akuntansiApp ini tidak memuat template USP (buka unit USP lalu buat backup).', true);
+        return pesan('Backup KDMP Akuntansi ini tidak memuat template USP (buka unit USP lalu buat backup).', true);
       if (!(await muatTemplate(tp))) return;
       D().acuan = Object.assign({}, D().acuan, {
         akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() },
       });
       await simpan();
-      pesan('COA dan pemetaan dari akuntansiApp diimpor');
+      pesan('COA dan pemetaan dari KDMP Akuntansi diimpor');
       render();
     },
   };

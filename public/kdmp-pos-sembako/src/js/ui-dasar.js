@@ -112,7 +112,7 @@
   };
   U.perlu = () => {
     if (S.tpl) return '';
-    return '<div class=info>Belum ada template. Buka <b>Pengaturan › Sinkron & Backup</b> dan impor template dari akuntansiApp dulu. <button class=x data-a="tab" data-t="Sinkron & Backup">Buka Sinkron & Backup</button></div>';
+    return '<div class=info>Belum ada template. Buka <b>Pengaturan › Sinkron & Backup</b> dan impor template dari KDMP Akuntansi dulu. <button class=x data-a="tab" data-t="Sinkron & Backup">Buka Sinkron & Backup</button></div>';
   };
   // Angka gaya Indonesia: "1.500" = 1500 (titik ribuan), "2,5" = 2,5, "2.5" = 2,5 (titik diikuti bukan tiga angka)
   U.ubahBilangan = (v) => {

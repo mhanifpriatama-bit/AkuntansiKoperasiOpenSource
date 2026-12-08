@@ -5,14 +5,14 @@ Dokumen panduan dan rancangan untuk tiga aplikasi KDMP. Untuk perintah, peta fol
 | Dokumen | Isi |
 | --- | --- |
 | [panduan-penggunaan.md](panduan-penggunaan.md) | Cara memakai ketiga aplikasi, untuk petugas lapangan; ganti template bulan baru |
-| [fungsi-aplikasi.md](fungsi-aplikasi.md) | Fungsi akuntansiApp, POS Sembako, dan USP; alur data antar-aplikasi |
-| [kontrak-usp.md](kontrak-usp.md) | Kontrak berkas JSON USP ↔ akuntansiApp (template, data, pemetaan jurnal, validasi, impor) |
+| [fungsi-aplikasi.md](fungsi-aplikasi.md) | Fungsi KDMP Akuntansi, POS Sembako, dan USP; alur data antar-aplikasi |
+| [kontrak-usp.md](kontrak-usp.md) | Kontrak berkas JSON USP ↔ KDMP Akuntansi (template, data, pemetaan jurnal, validasi, impor) |
 | [rancangan-usp.md](rancangan-usp.md) | Rancangan aplikasi USP: peran, aturan, model data, hitungan pinjaman, keamanan |
 | [panduan-perubahan.md](panduan-perubahan.md) | **Mulai di sini untuk perbaikan**: mau ubah apa, buka apa, pola kode, jebakan |
 | [format-laporan.md](format-laporan.md) | Format baris spesifikasi laporan (`config/laporan-*.js`) |
 | [peta-kode.md](peta-kode.md) | Daftar semua modul (tujuan, API, aksi); dibuat otomatis oleh `node alat/peta-kode.cjs` |
 | [rancangan-pertukaran-data.md](rancangan-pertukaran-data.md) | Usulan satu format berkas (backup, restore, impor) pengganti alur template |
-| [../public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – akuntansiApp (v1.1).md](../public/kdmp-akuntansi-unit-baru-modular/) | Kontrak POS (v1.1) |
+| [../public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – KDMP Akuntansi (v1.1).md](../public/kdmp-akuntansi-unit-baru-modular/) | Kontrak POS (v1.1) |
 
 Dokumen USP di sini adalah ringkasan dari dokumen asli (Claude Docs, Nov 2026). Sumber kebenaran untuk perilaku adalah **kode dan ujinya**; bila dokumen dan kode berbeda, kode yang berlaku dan dokumen perlu diperbaiki. Contoh JSON lengkap ada di `public/kdmp-akuntansi-unit-baru-modular/alat/contoh/usp-data-contoh.json`.
 

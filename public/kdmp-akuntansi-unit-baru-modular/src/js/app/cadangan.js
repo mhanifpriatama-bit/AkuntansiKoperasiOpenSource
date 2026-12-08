@@ -34,7 +34,7 @@
     try {
       r = await backup.bacaBerkas(await berkas.text());
     } catch (e) {
-      return alert(e.message || 'File bukan backup akuntansiApp.');
+      return alert(e.message || 'File bukan backup KDMP Akuntansi.');
     }
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
     if ((await kv.get('meta')) && !confirm('Data di database browser ini akan DITIMPA oleh file backup. Lanjut?'))

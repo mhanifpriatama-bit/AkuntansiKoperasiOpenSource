@@ -18,7 +18,7 @@
     FORMAT = 1,
     BATAS_HARI = 7;
   const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
-  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
+  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'KDMP Akuntansi' };
 
   /** SHA-256 heksadesimal dari teks (Web Crypto). */
   async function sha256(teks) {

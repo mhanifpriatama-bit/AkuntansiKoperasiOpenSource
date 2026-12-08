@@ -1,4 +1,4 @@
-// Uji UI POS di Chrome headless + lintas-validasi akuntansiApp (Node 22 dan Google Chrome):
+// Uji UI POS di Chrome headless + lintas-validasi KDMP Akuntansi (Node 22 dan Google Chrome):
 //   node alat/uji-ui.js file://$PWD/dist/kdmp-pos-sembako.html 9361
 const { spawn } = require('child_process');
 const [, , url, port] = process.argv;
@@ -37,7 +37,7 @@ const K = globalThis.KDMP;
     const toast = () => js(`(document.getElementById('toast')||{}).textContent||''`);
     const tab = (n) => js(`POS.u.pergi(${JSON.stringify(n)}); 'ok'`);
 
-    // Data awal akuntansiApp + template
+    // Data awal KDMP Akuntansi + template
     const R = (d, no, ak, db, kr) => ({ d, no, ak, db, kr, ket: 'Saldo awal', kom: '' });
     const rows = [R('2026-12-31', 'SA-1', '1.1.1.01 Kas Tunai', 15000000, 0), R('2026-12-31', 'SA-1', '1.1.1.02 Kas di Bank BRI', 5000000, 0), R('2026-12-31', 'SA-1', '1.1.2.01 Piutang Usaha', 400000, 0),
       R('2026-12-31', 'SA-1', '1.1.4.02 Persediaan Barang dari Bulog', 3760000, 0), R('2026-12-31', 'SA-1', '2.1.3.01 Utang Usaha', 0, 800000), R('2026-12-31', 'SA-1', '3.1.1.01 Simpanan Pokok', 0, 23360000)];
@@ -192,7 +192,7 @@ const K = globalThis.KDMP;
     const bungkus = JSON.parse(await js(`window.__blob.text()`));
     as.strictEqual(bungkus.penanda, 'kdmp-pertukaran'); as.strictEqual(bungkus.app, 'kdmp-pos');
     const berkas = bungkus.milik.dataKontrak;
-    // Lintas-validasi dengan akuntansiApp
+    // Lintas-validasi dengan KDMP Akuntansi
     const ctx = { unit: 'Sembako', rows, barang: barangA, mutasi: mutasiA, impor: {}, templatDikenal: ['T-UI'], coaAda: (k) => !!K.core.coa.saldoNormal[k], komponen };
     const v = await K.core.posKontrak.validasiData(berkas, ctx);
     as.deepStrictEqual(v.galat, [], JSON.stringify(v.galat));
@@ -232,7 +232,7 @@ const K = globalThis.KDMP;
     await ok(tab('Sinkron & Backup'));
     await ok(pilihBerkas('x.templat', 'window.__tpl', 'template-feb.json')); await tidur(600);
     as.ok((await js(`window.__tanya||''`)).includes('Saldo awal piutang dan utang'), 'konfirmasi harus menyebut saldo awal');
-    as.ok(!(await js(`window.__tanya||''`)).includes('di akuntansiApp Rp'), 'total per pihak harus cocok: ' + await js(`window.__tanya`));
+    as.ok(!(await js(`window.__tanya||''`)).includes('di KDMP Akuntansi Rp'), 'total per pihak harus cocok: ' + await js(`window.__tanya`));
     as.strictEqual(await js(`POS.S.tpl.idTemplat+'|'+POS.S.tx.length`), 'T-FEB|1');
     as.strictEqual(await saldo(), sebelumRetur);
     as.deepStrictEqual(await js(`POS.u.hasil().galat`), []);
@@ -262,7 +262,7 @@ const K = globalThis.KDMP;
     await ok(klik('opname.simpan')); as.ok((await toast()).includes('minimal satu'), 'kolom dikosongkan bukan stok 0: ' + await toast());
     await ok(tab('Piutang & Utang')); await ok(set('[data-f="bayar.pelanggan"]', 'Pak Budi')); await ok(set('[data-f="bayar.tunai"]', '999999999')); await ok(klik('bayar.terima'));
     as.ok((await toast()).includes('melebihi piutang'), await toast());
-    // Pertukaran: backup berformat baru, restore hanya dari backup POS sendiri, impor template dari backup akuntansiApp
+    // Pertukaran: backup berformat baru, restore hanya dari backup POS sendiri, impor template dari backup KDMP Akuntansi
     await ok(tab('Sinkron & Backup'));
     await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(){return true}; PERT.bangun({app:PERT.APP.pos,rev:POS.S.rev,milik:JSON.parse(JSON.stringify(POS.S)),acuan:{}}).then(function(b){window.__bk=b}); PERT.bangun({app:PERT.APP.akuntansi,rev:4,milik:{template:{pos:window.__tpl}}}).then(function(b){window.__akt=b}); PERT.bangun({app:PERT.APP.usp,rev:2,milik:{enkripsi:true}}).then(function(b){window.__usp=b}); 1`); await tidur(500);
     as.ok((await js(`POS.S.rev`)) > 0, 'rev harus naik setiap perubahan');
@@ -273,7 +273,7 @@ const K = globalThis.KDMP;
     await ok(pilihBerkas('x.imporApp', 'window.__usp', 'usp.json')); await tidur(400);
     as.ok((await toast()).includes('terenkripsi') || (await toast()).includes('belum memuat') || (await toast()).includes('bagian yang dibutuhkan'), 'impor backup USP: ' + await toast());
     await ok(pilihBerkas('x.imporApp', 'window.__akt', 'akt.json')); await tidur(600);
-    as.strictEqual(await js(`(POS.S.acuan&&POS.S.acuan.akuntansi||{}).rev`), 4, 'impor template dari akuntansiApp: ' + await toast());
+    as.strictEqual(await js(`(POS.S.acuan&&POS.S.acuan.akuntansi||{}).rev`), 4, 'impor template dari KDMP Akuntansi: ' + await toast());
     const txSebelum = await js(`POS.S.tx.length`);
     await ok(pilihBerkas('x.pulih', 'window.__bk', 'pos.json')); await tidur(600);
     as.ok((await toast()).includes('dipulihkan'), await toast());

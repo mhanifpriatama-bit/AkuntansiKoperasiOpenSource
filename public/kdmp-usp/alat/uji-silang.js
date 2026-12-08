@@ -1,4 +1,4 @@
-// Silang: berkas ekspor aplikasi USP (dibuat alat/asap.py) harus lolos validasi akuntansiApp. Jalankan asap.py lebih dulu.
+// Silang: berkas ekspor aplikasi USP (dibuat alat/asap.py) harus lolos validasi KDMP Akuntansi. Jalankan asap.py lebih dulu.
 const fs=require('fs'),path=require('path'),as=require('assert');
 globalThis.window=globalThis;
 const dasar=path.join(__dirname,"..","..","kdmp-akuntansi-unit-baru-modular","src");

@@ -1,4 +1,4 @@
-// Memastikan salinan modul pertukaran di akuntansiApp sama dengan salinan di POS (dan USP, bila ada di cabang ini).
+// Memastikan salinan modul pertukaran di KDMP Akuntansi sama dengan salinan di POS (dan USP, bila ada di cabang ini).
 const fs = require('fs'), path = require('path'), as = require('assert');
 const akar = path.join(__dirname, '..', '..');
 const ini = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'core', 'pertukaran.js'), 'utf8');
@@ -18,7 +18,7 @@ const PERT = require('../src/js/core/pertukaran.js');
   await ujiRestore();
   await ujiBacaData();
   await ujiSimpanBersyarat();
-  console.log('uji pertukaran akuntansiApp lolos');
+  console.log('uji pertukaran KDMP Akuntansi lolos');
 })();
 
 // Restore harus mengganti seluruh isi database, dan tidak mengubah apa pun bila gagal di tengah jalan.

@@ -11,7 +11,7 @@
 const fs = require('fs'), path = require('path');
 const akar = path.join(__dirname, '..');
 const APPS = [
-  { nama: 'akuntansiApp', dir: 'public/kdmp-akuntansi-unit-baru-modular', src: 'src', urut: (d) => [...fs.readFileSync(path.join(d, 'src/kerangka.html'), 'utf8').matchAll(/<!--@js (\S+?)-->/g)].map((m) => m[1]) },
+  { nama: 'KDMP Akuntansi', dir: 'public/kdmp-akuntansi-unit-baru-modular', src: 'src', urut: (d) => [...fs.readFileSync(path.join(d, 'src/kerangka.html'), 'utf8').matchAll(/<!--@js (\S+?)-->/g)].map((m) => m[1]) },
   { nama: 'POS Sembako', dir: 'public/kdmp-pos-sembako', src: 'src/js', urut: (d) => daftarBuild(d, 'build.py') },
   { nama: 'USP', dir: 'public/kdmp-usp', src: 'src', urut: (d) => daftarBuild(d, 'build.js') }
 ];

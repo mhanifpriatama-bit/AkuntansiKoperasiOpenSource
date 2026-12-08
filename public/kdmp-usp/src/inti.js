@@ -1,6 +1,6 @@
 /*
  * Inti hitung aplikasi USP: logika murni tanpa tampilan dan tanpa penyimpanan, dapat diuji di Node.
- * Rupiah = bilangan bulat. Tanggal = 'YYYY-MM-DD'. Kontrak ke akuntansiApp: Spesifikasi Kontrak USP v1.
+ * Rupiah = bilangan bulat. Tanggal = 'YYYY-MM-DD'. Kontrak ke KDMP Akuntansi: Spesifikasi Kontrak USP v1.
  *
  *   jadwal(p)                    jadwal angsuran flat | efektif | anuitas
  *   alokasi(jadwal, bayar, jml)  pembagian satu pembayaran: denda -> jasa -> pokok, angsuran tertua dulu
@@ -143,7 +143,7 @@
       .reduce((s, t) => s + tanda(t) * (t.jenis === 'tarik' ? -t.jumlah : t.jumlah), 0);
   }
 
-  // ---------- Ekspor jurnal ke akuntansiApp ----------
+  // ---------- Ekspor jurnal ke KDMP Akuntansi ----------
   const URUT = ['SIMPAN', 'TARIK', 'CAIR', 'ANGSUR', 'ADMIN', 'SETOR'];
   const JENIS_TRX = {
     simpan: 'SIMPAN',
@@ -160,7 +160,7 @@
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   }
-  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom (kom dihilangkan bila kosong). Harus sama dengan sisi akuntansiApp. */
+  /** SHA-256 atas JSON.stringify([jurnal]) dengan urutan kunci d,no,ak,db,kr,ket,kom (kom dihilangkan bila kosong). Harus sama dengan sisi KDMP Akuntansi. */
   async function checksum(jurnal) {
     const J = jurnal.map((r) => ({
       d: r.d,

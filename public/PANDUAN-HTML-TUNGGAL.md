@@ -1,7 +1,7 @@
 # KDMP Akuntansi — Panduan Versi HTML Tunggal
 
 Aplikasi akuntansi koperasi yang berjalan **offline di browser**. Versi HTML tunggal adalah **satu berkas**
-(`kdmp-akuntansi-unit-baru.html`) yang sudah memuat semua kode dan logo. Tidak perlu install, server, atau internet.
+(`kdmp-akuntansi.html`) yang sudah memuat semua kode dan logo. Tidak perlu install, server, atau internet.
 
 Data disimpan terenkripsi (AES-GCM) di browser perangkat Anda (IndexedDB). Tidak ada data yang dikirim ke server.
 
@@ -9,7 +9,7 @@ Data disimpan terenkripsi (AES-GCM) di browser perangkat Anda (IndexedDB). Tidak
 
 ## 1. Membuka aplikasi
 
-1. Simpan berkas `kdmp-akuntansi-unit-baru.html` di perangkat (komputer atau HP).
+1. Simpan berkas `kdmp-akuntansi.html` di perangkat (komputer atau HP).
 2. Buka berkas itu dengan **Chrome, Edge, atau Firefox** terbaru.
    - Komputer: klik dua kali berkas, atau seret ke jendela browser.
    - Android: buka lewat Chrome (menu **Buka berkas** atau dari aplikasi pengelola berkas).

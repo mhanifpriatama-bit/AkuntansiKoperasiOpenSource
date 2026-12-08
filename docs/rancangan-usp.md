@@ -1,11 +1,11 @@
 # Rancangan aplikasi USP (v1), ringkasan
 
-Satu berkas HTML offline yang memegang buku pembantu per anggota (simpanan, pinjaman, angsuran) lalu mengirim jurnal harian ringkas ke akuntansiApp lewat berkas JSON. Kontrak berkas ada di [kontrak-usp.md](kontrak-usp.md). Kode: `public/kdmp-usp/` (`src/inti.js` hitungan murni, `src/layanan.js` aturan transaksi, `src/simpan.js` penyimpanan, `src/app.js` + `src/app.html` tampilan).
+Satu berkas HTML offline yang memegang buku pembantu per anggota (simpanan, pinjaman, angsuran) lalu mengirim jurnal harian ringkas ke KDMP Akuntansi lewat berkas JSON. Kontrak berkas ada di [kontrak-usp.md](kontrak-usp.md). Kode: `public/kdmp-usp/` (`src/inti.js` hitungan murni, `src/layanan.js` aturan transaksi, `src/simpan.js` penyimpanan, `src/app.js` + `src/app.html` tampilan).
 
 ## Prinsip
 
 - Offline-first; data di IndexedDB terenkripsi AES-GCM (kunci dari kata sandi, PBKDF2-SHA256 200k iterasi). Tanpa server di v1 (±1.400 anggota, ±470 aktif).
-- Buku pembantu per anggota adalah sumber kebenaran; jurnal ke akuntansiApp selalu diturunkan darinya, tidak pernah diketik terpisah.
+- Buku pembantu per anggota adalah sumber kebenaran; jurnal ke KDMP Akuntansi selalu diturunkan darinya, tidak pernah diketik terpisah.
 - Logika murni dipisah dari tampilan agar diuji di Node.
 - Rupiah bilangan bulat; setiap catatan ber-ID UUID.
 
@@ -18,7 +18,7 @@ Peran dipisah agar orang yang memegang kas tidak bisa menyetujui pinjaman atau m
 | Kasir | Mencatat setoran, penarikan, angsuran; tutup kas harian | Menyetujui atau mencairkan pinjaman; mengubah data anggota; mengekspor jurnal |
 | Petugas pinjaman | Mendaftar anggota; membuat pengajuan; menyusun jadwal angsuran | Mencatat penerimaan kas; menyetujui pengajuan sendiri |
 | Komite pinjaman (pengurus) | Menyetujui atau menolak pengajuan; menyetujui pencairan | Mencatat transaksi kas |
-| Bendahara | Memeriksa kas harian; mengekspor jurnal ke akuntansiApp; mengunci periode | Mengubah transaksi yang sudah dikunci |
+| Bendahara | Memeriksa kas harian; mengekspor jurnal ke KDMP Akuntansi; mengunci periode | Mengubah transaksi yang sudah dikunci |
 | Pengawas | Melihat semua data dan laporan | Mengubah apa pun |
 
 Aturan untuk semua peran:

@@ -1,6 +1,6 @@
 # README.md — KDMP POS Sembako
 
-Aplikasi kasir (POS) sederhana untuk gerai sembako koperasi (KDMP), berjalan sepenuhnya di peramban sebagai satu berkas HTML. Data disimpan lokal di IndexedDB, dan hasil transaksi dapat diekspor sebagai berkas JSON untuk diimpor ke aplikasi akuntansi (`akuntansiApp`) sesuai kontrak v1.1.
+Aplikasi kasir (POS) sederhana untuk gerai sembako koperasi (KDMP), berjalan sepenuhnya di peramban sebagai satu berkas HTML. Data disimpan lokal di IndexedDB, dan hasil transaksi dapat diekspor sebagai berkas JSON untuk diimpor ke aplikasi akuntansi (`KDMP Akuntansi`) sesuai kontrak v1.1.
 
 ---
 
@@ -8,7 +8,7 @@ Aplikasi kasir (POS) sederhana untuk gerai sembako koperasi (KDMP), berjalan sep
 
 - [Fitur](#fitur)
 - [Arsitektur](#arsitektur)
-- [Kontrak Data dengan akuntansiApp](#kontrak-data-dengan-akuntansiapp)
+- [Kontrak Data dengan KDMP Akuntansi](#kontrak-data-dengan-kdmp-akuntansi)
 - [Cara Pakai](#cara-pakai)
 - [Struktur State](#struktur-state)
 - [Jenis Transaksi](#jenis-transaksi)
@@ -34,7 +34,7 @@ Aplikasi kasir (POS) sederhana untuk gerai sembako koperasi (KDMP), berjalan sep
 | **Kas** | Setoran kas ke bank |
 | **Master** | Barang, pelanggan (anggota/non-anggota), pemasok |
 | **Riwayat** | Daftar transaksi dan jurnal |
-| **Ekspor/Impor** | Impor template dari akuntansiApp, ekspor data POS (JSON + checksum) |
+| **Ekspor/Impor** | Impor template dari KDMP Akuntansi, ekspor data POS (JSON + checksum) |
 
 ---
 
@@ -56,9 +56,9 @@ Prinsip penting: **`POS.mesin.hitung(state)` adalah fungsi murni tanpa DOM**. Ia
 
 ---
 
-## Kontrak Data dengan akuntansiApp
+## Kontrak Data dengan KDMP Akuntansi
 
-### Template (input dari akuntansiApp)
+### Template (input dari KDMP Akuntansi)
 
 Berkas template harus memiliki:
 
@@ -83,7 +83,7 @@ Berkas template harus memiliki:
 
 Validasi dilakukan oleh `POS.kontrak.periksaTemplat()`.
 
-### Berkas data POS (output ke akuntansiApp)
+### Berkas data POS (output ke KDMP Akuntansi)
 
 ```json
 {
@@ -114,17 +114,17 @@ Validasi dilakukan oleh `POS.kontrak.periksaTemplat()`.
 - Mutasi: `d, no, k, j, q, h, nilai, ket, lot`
 - Barang baru: `k, n, akun`
 
-Nilai ini **harus identik** dengan yang dihitung oleh `akuntansiApp` saat impor.
+Nilai ini **harus identik** dengan yang dihitung oleh `KDMP Akuntansi` saat impor.
 
 ---
 
 ## Cara Pakai
 
 1. Buka berkas HTML di peramban modern (Chrome/Edge/Firefox). Untuk kamera barcode, gunakan `https://` atau `localhost`.
-2. Buka **Menu › Ekspor/Impor**, impor template dari akuntansiApp.
+2. Buka **Menu › Ekspor/Impor**, impor template dari KDMP Akuntansi.
 3. Lengkapi **Master** (barang, pelanggan, pemasok) atau tambahkan langsung saat transaksi (popup otomatis).
 4. Mulai transaksi di tab **Kasir**.
-5. Di akhir periode, buka **Ekspor/Impor**, pilih rentang tanggal, unduh berkas JSON, impor ke akuntansiApp.
+5. Di akhir periode, buka **Ekspor/Impor**, pilih rentang tanggal, unduh berkas JSON, impor ke KDMP Akuntansi.
 
 ---
 
@@ -132,7 +132,7 @@ Nilai ini **harus identik** dengan yang dihitung oleh `akuntansiApp` saat impor.
 
 ```js
 {
-  tpl: null,          // template dari akuntansiApp
+  tpl: null,          // template dari KDMP Akuntansi
   barang: [],         // { k, n, akun, harga, hargaBeli, barcode? }
   pelanggan: [],      // { id, nama, anggota, noAnggota, saldoAwal }
   pemasok: [],        // { id, nama, akun, saldoAwal }
@@ -254,7 +254,7 @@ Setiap barang memiliki `akun` persediaan (biasanya awalan `1.1.4.`). Pemasok dap
 - **Kredit butuh pelanggan terdaftar**: penjualan kredit tidak boleh untuk "Umum".
 - **Kembalian hanya dari tunai**: kelebihan bayar non-tunai ditolak.
 - **Opname butuh harga beli** untuk menilai selisih lebih; jika tidak ada, muncul galat.
-- **Checksum wajib cocok** saat impor ke akuntansiApp; jika tidak, impor ditolak.
+- **Checksum wajib cocok** saat impor ke KDMP Akuntansi; jika tidak, impor ditolak.
 
 ---
 

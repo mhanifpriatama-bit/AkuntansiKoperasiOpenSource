@@ -1,4 +1,4 @@
-# akuntansiApp (sumber modular)
+# KDMP Akuntansi (sumber modular)
 
 Baca `/CLAUDE.md` (akar) dan `README.md` folder ini (dokumentasi lengkap, 330+ baris) lebih dulu.
 

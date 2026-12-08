@@ -1,10 +1,10 @@
 /*
- * Kontrak pertukaran dengan akuntansiApp (spesifikasi v1.1): baca template, bangun berkas data POS (JSON) beserta total kontrol.
+ * Kontrak pertukaran dengan KDMP Akuntansi (spesifikasi v1.1): baca template, bangun berkas data POS (JSON) beserta total kontrol.
  */
 (function (POS) {
   'use strict';
 
-  /** SHA-256 heksadesimal dari JSON.stringify([jurnal, mutasiStok, barangBaru]) dengan urutan kunci tetap. Harus sama dengan akuntansiApp. */
+  /** SHA-256 heksadesimal dari JSON.stringify([jurnal, mutasiStok, barangBaru]) dengan urutan kunci tetap. Harus sama dengan KDMP Akuntansi. */
   async function hitungChecksum(jurnal, mutasi, barangBaru) {
     const J = jurnal.map((r) => ({ d: r.d, no: r.no, ak: r.ak, db: r.db, kr: r.kr, ket: r.ket, kom: r.kom }));
     const M = mutasi.map((r) => ({

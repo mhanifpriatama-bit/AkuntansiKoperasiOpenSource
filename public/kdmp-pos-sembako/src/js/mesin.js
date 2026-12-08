@@ -25,7 +25,7 @@
   const PERINGKAT = { 'Saldo Awal': 0, Masuk: 1, Keluar: 2 };
   const tglNo = (d) => d.replace(/-/g, '');
 
-  /** FIFO murni (sama dengan akuntansiApp). m: [{d,no,k,j,q,h,lot}], batas: ISO inklusif (opsional). */
+  /** FIFO murni (sama dengan KDMP Akuntansi). m: [{d,no,k,j,q,h,lot}], batas: ISO inklusif (opsional). */
   function fifo(m, batas) {
     const urut = m
       .map((t, i) => ({ t, i }))
@@ -619,7 +619,7 @@
             nama +
             ' di POS Rp' +
             rp(pos) +
-            ', di akuntansiApp Rp' +
+            ', di KDMP Akuntansi Rp' +
             rp(akt) +
             ' (posisi ' +
             tglId(t.posisiStok) +
@@ -636,7 +636,7 @@
   }
 
   /**
-   * Rencana memuat template baru: transaksi sampai t.posisiStok dibuang (sudah masuk akuntansiApp), sehingga
+   * Rencana memuat template baru: transaksi sampai t.posisiStok dibuang (sudah masuk KDMP Akuntansi), sehingga
    * saldo awal tiap pelanggan dan pemasok harus digeser ke tanggal itu. Retur sesudah tanggal itu atas transaksi
    * yang dibuang diberi salinan transaksi asalnya. Tidak mengubah S.
    * @returns {{ok:true, dibuang:number, saldo:?{piutang:Object, utang:Object}, asal:Object, peringatan:string[]} | {ok:false, galat:string}}

@@ -1,17 +1,17 @@
-# Spesifikasi Kontrak POS Sembako – akuntansiApp (v1.1)
+# Spesifikasi Kontrak POS Sembako – KDMP Akuntansi (v1.1)
 
 Nov 21, 2026 · @Hanif
 
 ## Tujuan dan keputusan
 
-Kontrak ini menetapkan cara POS Sembako dan akuntansiApp bertukar data lewat dua berkas JSON, sehingga jurnal penjualan, pembelian, dan persediaan unit Sembako masuk tanpa diketik ulang.
+Kontrak ini menetapkan cara POS Sembako dan KDMP Akuntansi bertukar data lewat dua berkas JSON, sehingga jurnal penjualan, pembelian, dan persediaan unit Sembako masuk tanpa diketik ulang.
 
 Keputusan yang sudah disepakati:
 
-- Dua berkas: **template** (akuntansiApp ke POS) dan **data POS** (POS ke akuntansiApp). Tidak ada server atau sinkronisasi online.
-- POS berupa satu berkas HTML offline dengan IndexedDB, seperti akuntansiApp.
-- POS menghitung stok dan HPP dengan **FIFO** (Opsi A). akuntansiApp menghitung ulang FIFO sebagai pemeriksaan silang.
-- akuntansiApp dipakai sebagai aplikasi baru setelah tutup buku: saldo awal dan stok awal diisi lebih dulu, tanpa migrasi riwayat.
+- Dua berkas: **template** (KDMP Akuntansi ke POS) dan **data POS** (POS ke KDMP Akuntansi). Tidak ada server atau sinkronisasi online.
+- POS berupa satu berkas HTML offline dengan IndexedDB, seperti KDMP Akuntansi.
+- POS menghitung stok dan HPP dengan **FIFO** (Opsi A). KDMP Akuntansi menghitung ulang FIFO sebagai pemeriksaan silang.
+- KDMP Akuntansi dipakai sebagai aplikasi baru setelah tutup buku: saldo awal dan stok awal diisi lebih dulu, tanpa migrasi riwayat.
 - Pencatatan perpetual: pembelian didebit ke Persediaan (1.1.4.xx), dan penjualan menghasilkan jurnal HPP.
 - Cakupan v1: penjualan (tunai, bank/QRIS, kredit), pelunasan piutang, pembelian (tunai, kredit), pembayaran utang pemasok, retur penjualan dan pembelian, stok opname, setoran kas ke bank.
 
@@ -21,13 +21,13 @@ Di luar v1: PPN, banyak cabang, sinkronisasi online, dan tanda tangan kriptograf
 
 ## Alur kerja
 
-Data bergerak lewat berkas, satu langkah pada satu waktu: akuntansiApp memberi template, POS mengisinya selama operasi harian, dan akuntansiApp memasukkan hasilnya ke jurnal hanya setelah validasi dan pratinjau yang Anda setujui.
+Data bergerak lewat berkas, satu langkah pada satu waktu: KDMP Akuntansi memberi template, POS mengisinya selama operasi harian, dan KDMP Akuntansi memasukkan hasilnya ke jurnal hanya setelah validasi dan pratinjau yang Anda setujui.
 
 &#91;embedded content: alur kerja · 6 langkah, 2 pihak\]
 
 Alur ini berulang setiap kali data POS perlu masuk ke pembukuan (harian, mingguan, atau bulanan). Template cukup diekspor ulang bila COA atau Master Barang berubah.
 
-## Berkas template (akuntansiApp ke POS)
+## Berkas template (KDMP Akuntansi ke POS)
 
 Template memberi POS daftar akun, barang, stok awal, dan pemetaan akun, sehingga operator POS tidak mengetik kode akun. Nama berkas: `KDMP_POS_TEMPLATE_<unit>_<yyyy-mm-dd>.json`, dibuat dari tab Data unit Sembako lewat tombol **Ekspor template POS**.
 
@@ -39,7 +39,7 @@ Template memberi POS daftar akun, barang, stok awal, dan pemetaan akun, sehingga
 | `dibuat` | teks ISO | Waktu ekspor, dengan zona waktu |
 | `unit` | teks | Kode unit, mis. `Sembako` |
 | `koperasi` | teks | Nama koperasi (kop laporan) |
-| `periode` | `{tahun, bulan}` | Periode aktif di akuntansiApp saat ekspor |
+| `periode` | `{tahun, bulan}` | Periode aktif di KDMP Akuntansi saat ekspor |
 | `metodeHpp` | teks | `FIFO` |
 | `posisiStok` | tanggal ISO | Tanggal posisi `stokAwal` dan `saldoReferensi` |
 | `coa` | `[[kode, nama, saldoNormal]]` | Seluruh COA aktif, termasuk akun tambahan Admin |
@@ -52,12 +52,12 @@ Template memberi POS daftar akun, barang, stok awal, dan pemetaan akun, sehingga
 Aturan:
 
 - POS menolak berkas yang `app`-nya salah atau `versi`-nya belum dikenal.
-- Template yang lebih baru menggantikan yang lama. Bila COA atau Master Barang berubah di akuntansiApp, ekspor template baru; POS menyimpan `idTemplat` terbaru dan memakainya pada ekspor berikutnya.
+- Template yang lebih baru menggantikan yang lama. Bila COA atau Master Barang berubah di KDMP Akuntansi, ekspor template baru; POS menyimpan `idTemplat` terbaru dan memakainya pada ekspor berikutnya.
 - Saldo awal piutang per pelanggan diisi di POS, dan totalnya harus sama dengan `saldoReferensi` akun piutang.
 - Saat template dengan `posisiStok` lebih baru dimuat, POS membuang transaksi sampai tanggal itu dan menggeser saldo awal piutang/utang tiap pihak ke posisi yang sama. Retur sesudah tanggal itu atas transaksi yang dibuang tetap dihitung dari salinan transaksi asalnya.
 - POS menolak transaksi baru bertanggal sampai `posisiStok`, menolak template yang `posisiStok`-nya lebih lama daripada saldo awal yang sudah digeser, dan memperingatkan bila total piutang/utang per pihak berbeda dari `saldoReferensi`.
 
-## Berkas data POS (POS ke akuntansiApp)
+## Berkas data POS (POS ke KDMP Akuntansi)
 
 Berkas ini membawa jurnal dan mutasi stok satu rentang tanggal. Nama berkas: `KDMP_POS_DATA_<unit>_<dari>_<sampai>.json`. Rupiah ditulis sebagai bilangan bulat; jumlah barang (`q`) boleh memakai sampai 3 desimal.
 
@@ -67,7 +67,7 @@ Berkas ini membawa jurnal dan mutasi stok satu rentang tanggal. Nama berkas: `KD
 | `versi` | angka bulat | `1` |
 | `idBatch` | teks (UUID) | Dibuat baru pada setiap ekspor |
 | `idTemplat` | teks | `idTemplat` dari template yang dipakai POS |
-| `unit` | teks | Harus sama dengan unit yang sedang login di akuntansiApp |
+| `unit` | teks | Harus sama dengan unit yang sedang login di KDMP Akuntansi |
 | `dibuat` | teks ISO | Waktu ekspor, dengan zona waktu |
 | `periode` | `{dari, sampai}` | Rentang tanggal, inklusif, ISO `yyyy-mm-dd` |
 | `jurnal` | `[{d, no, ak, db, kr, ket, kom}]` | Baris jurnal, bentuknya sama dengan baris di tab Jurnal |
@@ -121,7 +121,7 @@ Akun persediaan tidak ada di `pemetaan`: tiap barang membawa akunnya sendiri (`b
 | `OPNAME` | Selisih stok opname | Kurang: beban selisih. Lebih: Persediaan | Kurang: Persediaan. Lebih: pendapatan selisih | Tidak ada |
 | `SETOR` | Setoran kas ke bank | Bank | Kas Tunai | Tidak ada |
 
-Aturan arus kas (mengikuti perilaku akuntansiApp saat ini):
+Aturan arus kas (mengikuti perilaku KDMP Akuntansi saat ini):
 
 - Komponen arus kas diturunkan otomatis hanya untuk **kas keluar** yang `kom`-nya kosong. Untuk **kas masuk**, POS wajib mengisi `kom`; bila tidak, laporan Arus Kas menunjukkan selisih terhadap Kas di Neraca.
 - Retur penjualan tunai tidak punya aturan otomatis (akun lawannya pendapatan), jadi `kom` diisi eksplisit pada baris kas keluar.
@@ -130,7 +130,7 @@ Aturan arus kas (mengikuti perilaku akuntansiApp saat ini):
 
 ## Aturan FIFO dan mutasi stok
 
-POS dan akuntansiApp harus menghasilkan HPP yang sama dari data yang sama, jadi aturan FIFO di bawah berlaku untuk keduanya.
+POS dan KDMP Akuntansi harus menghasilkan HPP yang sama dari data yang sama, jadi aturan FIFO di bawah berlaku untuk keduanya.
 
 1. **Lapisan.** Setiap stok awal dan setiap mutasi `Masuk` membentuk satu lapisan (tanggal, sisa jumlah, harga satuan). Mutasi `Keluar` mengambil dari lapisan tertua lebih dulu.
 2. **Urutan pemrosesan.** Diurutkan menurut tanggal. Pada tanggal yang sama: stok awal, lalu semua `Masuk`, lalu semua `Keluar`; di dalam kelompok yang sama mengikuti urutan array. Aturan ini berbeda dari metode rata-rata yang sekarang dipakai BP Persediaan, yang hanya mengikuti urutan input.
@@ -139,14 +139,14 @@ POS dan akuntansiApp harus menghasilkan HPP yang sama dari data yang sama, jadi 
 5. **Retur penjualan.** Barang kembali sebagai `Masuk` dengan `h` = HPP per satuan pada penjualan asal, dan membentuk lapisan baru pada tanggal retur.
 6. **Retur pembelian.** `Keluar` dengan `lot` = No Bukti `Masuk` asal. Lapisan itu dikurangi lebih dulu, bukan lapisan tertua.
 7. **Stok opname.** Selisih kurang menjadi `Keluar` (nilai FIFO biasa). Selisih lebih menjadi `Masuk` dengan harga lapisan terakhir barang itu.
-8. **Stok awal.** POS tidak mengirim `Saldo Awal`. Lapisan awal berasal dari `stokAwal` di template; di akuntansiApp, dari mutasi `Saldo Awal` di Mutasi Stok (beberapa baris untuk satu barang = beberapa lapisan).
+8. **Stok awal.** POS tidak mengirim `Saldo Awal`. Lapisan awal berasal dari `stokAwal` di template; di KDMP Akuntansi, dari mutasi `Saldo Awal` di Mutasi Stok (beberapa baris untuk satu barang = beberapa lapisan).
 9. **Stok minus.** Tidak boleh. `Keluar` yang melebihi stok pada tanggalnya ditolak saat impor.
 
-**Pemeriksaan silang.** Saat impor, akuntansiApp menghitung ulang FIFO dari lapisan awal dan semua mutasi, lalu membandingkan `nilai` setiap baris `Keluar`. Selisih lebih dari Rp 1 per baris ditampilkan sebagai peringatan di pratinjau.
+**Pemeriksaan silang.** Saat impor, KDMP Akuntansi menghitung ulang FIFO dari lapisan awal dan semua mutasi, lalu membandingkan `nilai` setiap baris `Keluar`. Selisih lebih dari Rp 1 per baris ditampilkan sebagai peringatan di pratinjau.
 
 ## Validasi, pratinjau, dan impor
 
-Impor di akuntansiApp berjalan dalam satu urutan dan tidak mengubah data sebelum Anda mengonfirmasi.
+Impor di KDMP Akuntansi berjalan dalam satu urutan dan tidak mengubah data sebelum Anda mengonfirmasi.
 
 1. Baca berkas: JSON valid, `app` = `kdmp-pos-data`, `versi` didukung.
 2. Cocokkan konteks: `unit` sama dengan unit yang login, dan `idTemplat` dikenal.
@@ -169,7 +169,7 @@ Impor di akuntansiApp berjalan dalam satu urutan dan tidak mengubah data sebelum
 | Galat | `Keluar` melebihi stok pada tanggalnya, atau `lot` tidak ditemukan |
 | Galat | Checksum atau total kontrol jumlah dan debit/kredit tidak cocok |
 | Peringatan | `idTemplat` tidak dikenal, atau COA berubah sejak template diekspor |
-| Peringatan | `nilai` baris `Keluar` berbeda lebih dari Rp 1 dari hitungan FIFO akuntansiApp |
+| Peringatan | `nilai` baris `Keluar` berbeda lebih dari Rp 1 dari hitungan FIFO KDMP Akuntansi |
 | Peringatan | Saldo akhir menurut POS berbeda dari Buku Besar (lihat bagian kontrol) |
 | Peringatan | Rentang tumpang tindih dengan batch yang diimpor lebih baru (`dibuat` lebih lama) |
 
@@ -181,7 +181,7 @@ Impor di akuntansiApp berjalan dalam satu urutan dan tidak mengubah data sebelum
 
 ## Total kontrol dan integritas
 
-Objek `kontrol` di data POS memungkinkan akuntansiApp memeriksa bahwa berkas utuh dan angkanya cocok dengan buku besar.
+Objek `kontrol` di data POS memungkinkan KDMP Akuntansi memeriksa bahwa berkas utuh dan angkanya cocok dengan buku besar.
 
 | Field | Isi |
 | --- | --- |
@@ -291,7 +291,7 @@ Contoh berikut dipersingkat (berkas asli memuat seluruh COA dan 21 komponen arus
 
 Catatan contoh: nilai `checksum` di atas hanya ilustrasi; nilai sebenarnya dihitung dari isi berkas. HPP 1.736.000 berasal dari 28 sak × Rp 62.000 (lapisan tertua), dan Utang Usaha 2.780.000 = saldo referensi 800.000 + pembelian 1.980.000.
 
-## Perubahan di akuntansiApp
+## Perubahan di KDMP Akuntansi
 
 Perubahan mengikuti struktur modul yang sudah ada (namespace `KDMP`, logika murni di `core`, tampilan di `app` dan `fitur`).
 
@@ -316,8 +316,8 @@ Sembilan hal yang tadinya terbuka sudah ditetapkan mengikuti rekomendasi (21 Nov
 
 - [ ] **Retur pembelian dan `lot`.** Retur pembelian dinilai pada lapisan pembelian asal (`lot`), sehingga HPP dan stok tetap akurat.
 - [ ] **Akun selisih opname.** Kurang memakai 6.1.9.12, lebih memakai 4.1.9.02.
-- [ ] **Anggota atau non-anggota.** Anggota dicatat di POS, bukan di akuntansiApp. POS mengirim status pelanggan di data, dan itu menentukan `kom` penerimaan kas.
-- [ ] **Piutang per pelanggan.** Satu akun 1.1.2.01 di akuntansiApp. Rincian per pelanggan dipegang POS.
+- [ ] **Anggota atau non-anggota.** Anggota dicatat di POS, bukan di KDMP Akuntansi. POS mengirim status pelanggan di data, dan itu menentukan `kom` penerimaan kas.
+- [ ] **Piutang per pelanggan.** Satu akun 1.1.2.01 di KDMP Akuntansi. Rincian per pelanggan dipegang POS.
 - [ ] **Akun utang per pemasok.** Satu akun per pemasok (2.1.3.xx), dikirim lewat `pemetaan` di template.
 - [ ] **Stok minus.** Ditolak. POS tidak boleh menjual melebihi stok, dan impor menolak data yang membuat stok negatif.
 - [ ] **Keamanan berkas.** Checksum SHA-256 cukup untuk v1 (hanya integritas). HMAC ditunda ke versi berikutnya.
@@ -327,4 +327,4 @@ Sembilan hal yang tadinya terbuka sudah ditetapkan mengikuti rekomendasi (21 Nov
 
 ## Catatan tahap 5: pembungkus pertukaran
 
-Berkas data POS untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-pos', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: POS mengambilnya dari backup akuntansiApp (`milik.template.pos`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.
+Berkas data POS untuk KDMP Akuntansi kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-pos', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: POS mengambilnya dari backup KDMP Akuntansi (`milik.template.pos`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.

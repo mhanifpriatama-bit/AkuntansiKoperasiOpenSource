@@ -50,7 +50,7 @@
         t.tgl +
         ' sudah termasuk saldo template (posisi ' +
         posisi +
-        '), jadi transaksi baru tidak bisa dicatat. Bila transaksinya belum masuk akuntansiApp, muat dulu template bulan itu atau hubungi bendahara.'
+        '), jadi transaksi baru tidak bisa dicatat. Bila transaksinya belum masuk KDMP Akuntansi, muat dulu template bulan itu atau hubungi bendahara.'
       );
     if (data.saldoAwal && t.tgl <= data.saldoAwal.tgl)
       return 'Tanggal ' + t.tgl + ' sudah termasuk saldo awal hasil impor (posisi ' + data.saldoAwal.tgl + ').';
@@ -528,7 +528,7 @@
           posisi +
           ' belum ada di berkas data mana pun (tanggal ' +
           [...new Set(belum.map((t) => t.tgl))].sort().join(', ') +
-          '). Template menganggapnya sudah masuk akuntansiApp. Sebaiknya ekspor dan impor dulu, lalu minta template baru.',
+          '). Template menganggapnya sudah masuk KDMP Akuntansi. Sebaiknya ekspor dan impor dulu, lalu minta template baru.',
       );
     return pesan;
   }
@@ -546,10 +546,10 @@
       .sort();
   }
 
-  /** Periksa dan buat berkas data USP untuk akuntansiApp. */
+  /** Periksa dan buat berkas data USP untuk KDMP Akuntansi. */
   async function ekspor(data, f) {
     const T = data.template;
-    if (!T) return gagal('Impor acuan dari akuntansiApp dulu (tab Pertukaran).');
+    if (!T) return gagal('Impor acuan dari KDMP Akuntansi dulu (tab Pertukaran).');
     if (!f.dari || !f.sampai || f.dari > f.sampai) return gagal('Rentang tanggal tidak valid.');
     const per = T.periode,
       awal = per.tahun + '-' + String(per.bulan).padStart(2, '0');

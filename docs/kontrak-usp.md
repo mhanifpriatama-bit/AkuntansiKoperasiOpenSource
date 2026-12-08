@@ -1,6 +1,6 @@
-# Kontrak USP ↔ akuntansiApp (v1), ringkasan
+# Kontrak USP ↔ KDMP Akuntansi (v1), ringkasan
 
-Dua berkas JSON, tanpa server. Pola mengikuti kontrak POS v1.1; bedanya jenis transaksi, akun, dan tidak ada stok. Rincian per anggota (saldo simpanan, kartu pinjaman, jadwal) dipegang aplikasi USP; akuntansiApp hanya menerima jurnal harian ringkas per jenis transaksi dengan saldo per akun sebagai pemeriksa.
+Dua berkas JSON, tanpa server. Pola mengikuti kontrak POS v1.1; bedanya jenis transaksi, akun, dan tidak ada stok. Rincian per anggota (saldo simpanan, kartu pinjaman, jadwal) dipegang aplikasi USP; KDMP Akuntansi hanya menerima jurnal harian ringkas per jenis transaksi dengan saldo per akun sebagai pemeriksa.
 
 Kode: `public/kdmp-akuntansi-unit-baru-modular/src/js/core/usp-kontrak.js` (murni, diuji di Node), `src/js/app/impor-usp.js` (alur tampilan), sisi USP `public/kdmp-usp/src/inti.js` (`bangunDataUsp`). Uji: `alat/uji-usp-kontrak.js` dan `public/kdmp-usp/alat/uji-inti.js`, keduanya memakai contoh `alat/contoh/usp-data-contoh.json`.
 
@@ -8,22 +8,22 @@ Kode: `public/kdmp-akuntansi-unit-baru-modular/src/js/core/usp-kontrak.js` (murn
 
 - Jasa pinjaman diakui saat kas diterima (dasar kas); belum ada akun piutang jasa.
 - Jasa pinjaman (flat/menurun) dihitung di USP; kontrak hanya membawa hasil.
-- akuntansiApp dipakai sebagai aplikasi baru setelah tutup buku: saldo awal diisi lebih dulu, tanpa migrasi riwayat.
+- KDMP Akuntansi dipakai sebagai aplikasi baru setelah tutup buku: saldo awal diisi lebih dulu, tanpa migrasi riwayat.
 - Cakupan v1: setoran dan penarikan simpanan, pencairan per orang dengan potongan provisi dan Dana CRK 1%, angsuran pokok+jasa (termasuk denda dan pelunasan dipercepat), administrasi, setoran kas ke bank. Satu slip boleh dibayar satu orang untuk beberapa anggota; di kontrak tetap baris harian ringkas.
 - Di luar v1: biaya operasional dan pembayaran ke Dinas (jurnal manual), pembagian SHU, rekening koran dengan gerai Sembako, hapus buku pinjaman, PPN, banyak cabang, sinkronisasi online, tanda tangan HMAC.
 
-## Berkas template (akuntansiApp → USP)
+## Berkas template (KDMP Akuntansi → USP)
 
 Nama: `KDMP_USP_TEMPLATE_<unit>_<yyyy-mm-dd>.json`. Dibuat dari tab Data unit USP (tombol Ekspor template USP).
 
 Bidang: `app` (`kdmp-usp-template`), `versi` (1), `idTemplat` (UUID, dikirim balik di tiap data USP), `dibuat`, `unit` (`USP`), `koperasi`, `periode {tahun,bulan}`, `dasarJasa` (`KAS`), `posisiSaldo`, `coa` (`[[kode,nama,saldoNormal]]`), `komponenArusKas`, `saldoReferensi {kode: nilai}`, `pemetaan {peran: kode}`.
 
-- USP menolak berkas dengan `app`/`versi` tak dikenal. Template lebih baru menggantikan yang lama; bila COA berubah di akuntansiApp, ekspor template baru.
+- USP menolak berkas dengan `app`/`versi` tak dikenal. Template lebih baru menggantikan yang lama; bila COA berubah di KDMP Akuntansi, ekspor template baru.
 - Saldo awal simpanan dan pinjaman per anggota diisi di USP; total tiap akun harus sama dengan `saldoReferensi` (simpanan pokok, wajib, sukarela, dan Kredit Anggota).
 - Saldo kas tunai di USP = `saldoReferensi` kas pada `posisiSaldo` ditambah transaksi tunai sesudah tanggal itu (tanggal sebelumnya dihitung mundur). Transaksi sampai `posisiSaldo` sudah dianggap masuk Buku Besar, jadi impor data bulan lalu dulu, baru ekspor template baru.
 - USP menolak transaksi baru (termasuk pembalik) bertanggal sampai `posisiSaldo`; tutup kas tetap boleh. Sebelum memuat template, USP memperingatkan bila `posisiSaldo` belum lewat atau ada transaksi sampai tanggal itu yang belum ada di berkas data mana pun.
 
-## Berkas data (USP → akuntansiApp)
+## Berkas data (USP → KDMP Akuntansi)
 
 Nama: `KDMP_USP_DATA_<unit>_<dari>_<sampai>.json`. Rupiah bilangan bulat. Tidak ada `mutasiStok`/`barangBaru`.
 
@@ -31,7 +31,7 @@ Bidang: `app` (`kdmp-usp-data`), `versi` (1), `idBatch` (UUID), `idTemplat`, `un
 
 Baris jurnal: `d` tanggal ISO; `no` No Bukti berawalan `USP-`; `ak` kode akun diikuti nama (impor memakai kodenya saja); `db`/`kr` bilangan bulat ≥ 0, hanya satu yang terisi; `kom` komponen arus kas hanya pada baris kas/bank (1.1.1.*), dihilangkan bila kosong, **wajib pada setiap baris kas/bank kecuali pemindahan antar-kas (`SETOR`)**.
 
-Pemetaan otomatis di akuntansiApp hanya mengenal akun lawan persediaan, utang usaha, beban, dsb.; akun lawan Kredit Anggota (1.1.2.06) dan simpanan (2.1.1.*) tidak dipetakan, sehingga kas keluar tanpa `kom` akan muncul sebagai selisih di Laporan Arus Kas. Karena itu USP mengisi `kom` sendiri.
+Pemetaan otomatis di KDMP Akuntansi hanya mengenal akun lawan persediaan, utang usaha, beban, dsb.; akun lawan Kredit Anggota (1.1.2.06) dan simpanan (2.1.1.*) tidak dipetakan, sehingga kas keluar tanpa `kom` akan muncul sebagai selisih di Laporan Arus Kas. Karena itu USP mengisi `kom` sendiri.
 
 ## Peran akun
 
@@ -86,7 +86,7 @@ Objek `kontrol`: `jumlahJurnal`, `totalDebit`, `totalKredit`, `saldoAkhir {kode:
 
 USP menolak ekspor bila: ada kasir pada rentang itu belum tutup kas; ada No Bukti tak seimbang; saldo anggota tak cocok dengan `saldoAkhir`; ada `kom` yang tak dikenal template.
 
-## Perubahan di akuntansiApp (sudah dikerjakan)
+## Perubahan di KDMP Akuntansi (sudah dikerjakan)
 
 `core/usp-kontrak.js` (bangunTemplat, validasiData, rencanaImpor, hitungChecksum), `app/impor-usp.js`, tombol Ekspor template USP dan Impor data USP di tab Data hanya untuk unit USP (`config/laporan-usp.js`), penanda baris `USP-` di tab Jurnal, `data.imporUsp` dan `data.templatUsp` ikut tersimpan terenkripsi dan masuk backup, modul didaftarkan di `src/kerangka.html`.
 
@@ -101,4 +101,4 @@ Simapan 2%; sifat akuntansi Dana CRK (saldo Rp 73,9 juta terhadap kredit Rp 2,35
 
 ## Catatan tahap 5: pembungkus pertukaran
 
-Berkas data USP untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-usp', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: USP mengambilnya dari backup akuntansiApp (`milik.template.usp`). Berkas ini adalah varian "Backup untuk dibagikan" di tab Pertukaran USP (menggantikan tab Ekspor): hanya jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, dan hanya bisa dibuat bila semua hari bertransaksi sudah tutup kas.
+Berkas data USP untuk KDMP Akuntansi kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-usp', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: USP mengambilnya dari backup KDMP Akuntansi (`milik.template.usp`). Berkas ini adalah varian "Backup untuk dibagikan" di tab Pertukaran USP (menggantikan tab Ekspor): hanya jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, dan hanya bisa dibuat bila semua hari bertransaksi sudah tutup kas.

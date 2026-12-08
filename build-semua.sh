@@ -26,7 +26,7 @@ FOLDERS=(
 # Nama berkas hasil di public/ (sama dengan .github/workflows/build-semua.yaml),
 # urutannya mengikuti FOLDERS.
 HASIL=(
-  "kdmp-akuntansi-unit-baru.html"
+  "kdmp-akuntansi.html"
   "kdmp-pos-sembako.html"
   "kdmp-usp.html"
 )

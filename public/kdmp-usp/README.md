@@ -1,6 +1,6 @@
 # Aplikasi USP (Koperasi Merah Putih)
 
-Satu berkas HTML offline: anggota, simpanan, pinjaman, angsuran, kas harian, ekspor jurnal ke akuntansiApp.
+Satu berkas HTML offline: anggota, simpanan, pinjaman, angsuran, kas harian, ekspor jurnal ke KDMP Akuntansi.
 Data di IndexedDB terenkripsi (AES-GCM, kunci dari kata sandi). Kontrak: Spesifikasi Kontrak USP v1.
 
 - `src/inti.js` perhitungan (jadwal, alokasi, tunggakan, ekspor jurnal); `src/layanan.js` aturan transaksi; `src/simpan.js`, `src/app.js` penyimpanan dan tampilan

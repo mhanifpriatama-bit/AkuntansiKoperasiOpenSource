@@ -40,7 +40,7 @@ ${S.barang
   )
   .join('')}</table>
 <div class=bar><button class=x data-a="m.tambahB">+ Barang baru</button></div>
-<p class=c>Barcode hanya ada di POS (tidak dikirim ke akuntansiApp). Pemindai fisik cukup diarahkan ke kolom Barcode lalu scan. Barang dari template tidak bisa dihapus atau diganti kodenya. Barang baru dikirim ke akuntansiApp sebagai barangBaru — pastikan akun persediaannya terisi.</p></div>
+<p class=c>Barcode hanya ada di POS (tidak dikirim ke KDMP Akuntansi). Pemindai fisik cukup diarahkan ke kolom Barcode lalu scan. Barang dari template tidak bisa dihapus atau diganti kodenya. Barang baru dikirim ke KDMP Akuntansi sebagai barangBaru — pastikan akun persediaannya terisi.</p></div>
 <div class=card><h3>Pelanggan</h3><table><tr><th>No. anggota</th><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
 ${S.pelanggan
   .map(
@@ -229,9 +229,9 @@ ${S.pemasok
     const S = U.s(),
       t = S.tpl;
     let h = '<h2>Sinkron &amp; Backup</h2>';
-    h += `<div class=card><h3>1. Template dari akuntansiApp</h3>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
+    h += `<div class=card><h3>1. Template dari KDMP Akuntansi</h3>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
 <label>Impor template (.json)<input type=file accept=.json data-b="x.templat"></label>
-<p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk akuntansiApp dan dibuang dari POS.</p></div>`;
+<p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk KDMP Akuntansi dan dibuang dari POS.</p></div>`;
     if (t) {
       const f = F.ekspor,
         [d0, d1] = bulanTpl();
@@ -241,15 +241,15 @@ ${S.pemasok
       const dalam = (r) => r.d >= f.dari && r.d <= f.sampai;
       const J = H.jurnal.filter(dalam),
         M = H.mutasi.filter(dalam);
-      h += `<div class=card><h3>2. Data POS untuk akuntansiApp</h3><div class=bar><label>Dari<input type=date value="${f.dari}" data-f="ekspor.dari" data-r="x.segar"></label><label>Sampai<input type=date value="${f.sampai}" data-f="ekspor.sampai" data-r="x.segar"></label></div>
+      h += `<div class=card><h3>2. Data POS untuk KDMP Akuntansi</h3><div class=bar><label>Dari<input type=date value="${f.dari}" data-f="ekspor.dari" data-r="x.segar"></label><label>Sampai<input type=date value="${f.sampai}" data-f="ekspor.sampai" data-r="x.segar"></label></div>
 <p>${J.length} baris jurnal, ${M.length} mutasi stok. Total debit ${rp(J.reduce((s, r) => s + r.db, 0))}, kredit ${rp(J.reduce((s, r) => s + r.kr, 0))}.</p>
 ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
 <button class=p data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh data POS (.json)</button>
-<p class=c>Impor di akuntansiApp: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;
+<p class=c>Impor di KDMP Akuntansi: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;
     }
     const ac = S.acuan && S.acuan.akuntansi;
     h += `<div class=card><h3>3. Backup, Restore, dan Impor (format pertukaran)</h3>
-<p class=c>Backup = seluruh data POS dalam satu berkas (revisi ${S.rev | 0}). Restore hanya dari backup POS sendiri dan mengganti semua data di perangkat ini. Impor mengambil bagian tertentu dari backup aplikasi lain (template dari akuntansiApp).${ac ? ' Terakhir diimpor: revisi ' + ac.rev + ', ' + ac.waktu.slice(0, 10) + '.' : ''}</p>
+<p class=c>Backup = seluruh data POS dalam satu berkas (revisi ${S.rev | 0}). Restore hanya dari backup POS sendiri dan mengganti semua data di perangkat ini. Impor mengambil bagian tertentu dari backup aplikasi lain (template dari KDMP Akuntansi).${ac ? ' Terakhir diimpor: revisi ' + ac.rev + ', ' + ac.waktu.slice(0, 10) + '.' : ''}</p>
 <div class=bar><button class=x data-a="x.backup">Unduh backup</button><label>Restore dari backup POS<input type=file accept=.json data-b="x.pulih"></label><label>Impor dari aplikasi lain<input type=file accept=.json data-b="x.imporApp"></label><button class=k data-a="x.reset">Hapus semua data POS</button></div></div>`;
     return h;
   };
@@ -289,7 +289,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
           r.dibuang +
           ' transaksi bertanggal sampai ' +
           t.posisiStok +
-          ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke akuntansiApp.' +
+          ' akan dibuang dari POS (sudah tercermin di stok awal template). Pastikan data transaksi itu sudah diimpor ke KDMP Akuntansi.' +
           (r.dibuang ? '\nSaldo awal piutang dan utang tiap pihak diperbarui ke posisi tanggal itu.' : '') +
           (awas.length ? '\n\nPERHATIAN:\n' + awas.join('\n') : ''),
       )
@@ -383,14 +383,14 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
     const tp = r.berkas.milik.template && r.berkas.milik.template.pos;
     if (!tp)
-      return U.toast('Backup akuntansiApp ini tidak memuat template POS (buka unit Sembako lalu buat backup).', true);
+      return U.toast('Backup KDMP Akuntansi ini tidak memuat template POS (buka unit Sembako lalu buat backup).', true);
     if (!pasangTemplat(tp)) return;
     const S = U.s();
     S.acuan = Object.assign({}, S.acuan, {
       akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() },
     });
     simpan();
-    U.toast('Template dari akuntansiApp diimpor');
+    U.toast('Template dari KDMP Akuntansi diimpor');
     U.render();
   };
   A['x.reset'] = async () => {
