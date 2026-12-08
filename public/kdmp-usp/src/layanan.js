@@ -549,7 +549,7 @@
   /** Periksa dan buat berkas data USP untuk akuntansiApp. */
   async function ekspor(data, f) {
     const T = data.template;
-    if (!T) return gagal('Muat template dari akuntansiApp dulu.');
+    if (!T) return gagal('Impor acuan dari akuntansiApp dulu (tab Pertukaran).');
     if (!f.dari || !f.sampai || f.dari > f.sampai) return gagal('Rentang tanggal tidak valid.');
     const per = T.periode,
       awal = per.tahun + '-' + String(per.bulan).padStart(2, '0');
