@@ -151,6 +151,8 @@
       if (r.kom == 'Pembayaran Utang Jangka Panjang') r.kom = 'Pembayaran Pinjaman Jangka Panjang';
     });
     app.data.sub = app.data.sub || {};
+    if (app.konsol) await KDMP.app.acuan.tulisDariData();
+    else await KDMP.app.acuan.pasangDariPerangkat();
     if (app.konsol) {
       app.data.imp = app.data.imp || {};
       app.data.units = {};
@@ -198,6 +200,7 @@
     ['click', 'keydown'].forEach((e) => addEventListener(e, setUlang));
     setUlang();
     KDMP.app.navigasi.pergi(app.tabs[0]);
+    KDMP.app.acuan.dialogBilaPerlu();
     KDMP.app.sinkron.mulai();
   }
 

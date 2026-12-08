@@ -1,5 +1,6 @@
 /*
- * Backup & pemulihan database lengkap (tampilan/ interaksi). Logika berkas ada di KDMP.storage.backup.
+ * Backup & pemulihan (tampilan/interaksi). Admin: seluruh database; unit: hanya data unit yang sedang login.
+ * Logika berkas ada di KDMP.storage.backup.
  */
 (function (KDMP) {
   'use strict';
@@ -23,19 +24,64 @@
   }
 
   async function unduh() {
-    const b = await backup.buatBerkas(await templatAktif());
+    const app = KDMP.app.state;
+    if (app.data) await KDMP.app.simpan.saatIni(); // isi layar ikut masuk backup
+    const b = await backup.buatBerkas(await templatAktif(), app.unit);
     await KDMP.ui.berkas.simpanSebagai(b.nama, new Blob([b.isi], { type: 'application/json' }));
     backup.tandaiSudahBackup();
   }
 
+  /** Restore unit (USP/Sembako): hanya mengganti data unit yang sedang login, dari backup unit itu sendiri.
+   *  Dibuka dengan sandi unit (sama dengan saat backup dibuat), lalu disimpan ulang dengan kunci perangkat ini.
+   *  Unit lain dan titik pulih tidak disentuh; titik pulih baru dibuat dari data sebelum restore. */
+  async function pulihUnit(r) {
+    const app = KDMP.app.state,
+      u = app.unit,
+      kripto = KDMP.security.kripto;
+    const harus = backup.sumberUnit(u);
+    if (r.sumber !== harus)
+      return alert(
+        r.sumber === backup.SUMBER_ADMIN
+          ? 'Ini backup Bendahara (' + r.sumber + '). Di unit ' + u + ', Restore hanya menerima backup ' + harus + '. Backup Bendahara dipakai lewat dialog impor data acuan.'
+          : 'Berkas ini bersumber dari "' + r.sumber + '". Di unit ' + u + ', Restore hanya menerima backup "' + harus + '".',
+      );
+    const m = r.kv.meta && r.kv.meta.units && r.kv.meta.units[u];
+    const blob = r.kv['d_' + u];
+    if (!m || !blob) return alert('Backup tidak memuat data unit ' + u + '.');
+    let data;
+    try {
+      const mentah = await kripto.dekripsi(await kripto.turunkanKunci(app.kunci.PIN, kripto.dariBase64(m.s)), m.wU);
+      data = await kripto.dekripsiJson(await kripto.kunciDariMentah(mentah), blob);
+    } catch (e) {
+      return alert('Backup tidak bisa dibuka: sandi unit ' + u + ' saat backup dibuat berbeda dengan sandi Anda sekarang. Data tidak diubah.');
+    }
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
+    if (!confirm('Data unit ' + u + ' di perangkat ini akan DIGANTI dengan isi backup (titik pulih dibuat otomatis dari data sekarang). Lanjut?'))
+      return;
+    await KDMP.app.simpan.saatIni();
+    const sekarang = await kv.get(app.kunci.KEY);
+    if (sekarang) await KDMP.storage.titikPulih.buat(u, 'Sebelum restore ' + new Date().toLocaleString('id-ID'), sekarang);
+    app.data = data;
+    await KDMP.app.simpan.saatIni();
+    alert('Data unit ' + u + ' dipulihkan. Aplikasi dimuat ulang; masuk kembali.');
+    location.reload();
+  }
+
   async function pulihDariBerkas(berkas) {
     if (!berkas) return;
+    const app = KDMP.app.state;
     let r;
     try {
       r = await backup.bacaBerkas(await berkas.text());
     } catch (e) {
       return alert(e.message || 'File bukan backup KDMP Akuntansi.');
     }
+    if (app.unit && !app.konsol) return pulihUnit(r);
+    if (r.sumber !== backup.SUMBER_ADMIN)
+      return alert(
+        'Berkas ini bersumber dari "' + r.sumber + '", bukan backup Admin (' + backup.SUMBER_ADMIN + '). ' +
+          'Restore penuh hanya menerima backup Admin. Backup unit diimpor lewat Impor database unit (login Konsolidasi) atau Restore di dalam unitnya.',
+      );
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
     if ((await kv.get('meta')) && !confirm('Data di database browser ini akan DITIMPA oleh file backup. Lanjut?'))
       return;
@@ -54,10 +100,6 @@
       el.value = '';
       pulihDariBerkas(f);
     },
-    'backup.pilihBerkas': (el) => {
-      document.getElementById('rf').click();
-      KDMP.ui.dom.tutupMenu(el);
-    },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas };
+  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit };
 })(globalThis.KDMP);

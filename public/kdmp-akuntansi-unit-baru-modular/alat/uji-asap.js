@@ -37,6 +37,13 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     hasil.bpPersediaan = (await js(teks('#m'))).replace(/\s+/g, ' ').slice(0, 50);
     await js(`KDMP.app.navigasi.pergi('Neraca'); 1`);
     hasil.neraca = (await js(teks('#m'))).replace(/\s+/g, ' ').slice(0, 80);
+    // Menu Ekspor hanya berisi Excel; tab Data unit tanpa form identitas, dengan Backup/Restore
+    hasil.menuEkspor = (await js(`Array.from(document.querySelectorAll('details.dd')).map(function(d){return d.innerText.replace(/\\s+/g,' ')}).join('|')`)).slice(0, 120);
+    await js(`KDMP.app.navigasi.pergi('Data'); 1`);
+    await tidur(500);
+    const data = (await js(teks('#m'))).replace(/\s+/g, ' ');
+    hasil.dataAdaBackup = /Backup/.test(data) && /Restore/.test(data);
+    hasil.dataTanpaIdentitas = !/Identitas|Nama koperasi/i.test(data);
     hasil.galatJs = galat;
     console.log(JSON.stringify(hasil, null, 1));
     ws.close();

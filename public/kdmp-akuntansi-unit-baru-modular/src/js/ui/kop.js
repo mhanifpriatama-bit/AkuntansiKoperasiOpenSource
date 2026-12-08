@@ -83,6 +83,7 @@
         }
         KDMP.app.state.data.logo = d;
         KDMP.app.simpan.jadwalkan();
+        KDMP.app.acuan.tulisDariData();
         $('#lg').src = logo();
         KDMP.app.navigasi.pergi();
       };
@@ -96,12 +97,14 @@
     'kop.isi': (el) => {
       KDMP.app.state.data[arg(el, 'k')] = el.value;
       KDMP.app.simpan.jadwalkan();
+      KDMP.app.acuan.tulisDariData();
     },
     'kop.logo': (el) => pasangLogo(el.files[0]),
     'kop.logoAwal': () => {
       if (!confirm('Kembalikan ke logo awal?')) return;
       delete KDMP.app.state.data.logo;
       KDMP.app.simpan.jadwalkan();
+      KDMP.app.acuan.tulisDariData();
       $('#lg').src = logo();
       KDMP.app.navigasi.pergi();
     },

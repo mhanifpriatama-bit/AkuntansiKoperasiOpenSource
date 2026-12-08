@@ -19,8 +19,8 @@
 
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
-    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup KDMP Akuntansi <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
-<p class=c>Backup memuat seluruh data KDMP Akuntansi, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup KDMP Akuntansi. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
+    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore ${app.konsol ? 'dari backup Admin' : 'dari backup unit ' + esc(app.unit)} <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
+<p class=c>Nama berkas <b>kdmp_akuntansi.ddmmyy.json</b> (tanggal sistem). ${app.konsol ? 'Backup Admin memuat seluruh database; Restore hanya menerima backup Admin.' : 'Backup unit hanya memuat data unit ini (dan template POS/USP bila ada); Restore hanya menerima backup unit ini dan memakai sandi unit yang sama saat backup dibuat. Titik pulih dibuat otomatis sebelum restore.'} Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
   }
 
   async function impor(el) {

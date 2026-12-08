@@ -11,7 +11,7 @@
   const tambahDiAwal = (html) => $('#m').insertAdjacentHTML('afterbegin', html);
   const tambahDiAkhir = (html) => $('#m').insertAdjacentHTML('beforeend', html);
 
-  /** Menutup menu <details> "Unduh" setelah salah satu tombolnya dipilih. */
+  /** Menutup menu <details> "Ekspor" setelah salah satu tombolnya dipilih. */
   function tutupMenu(el) {
     const d = el && el.closest && el.closest('details');
     if (d) d.open = false;
