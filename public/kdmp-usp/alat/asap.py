@@ -23,7 +23,7 @@ with sync_playwright() as p:
       'komponenArusKas':[],'saldoReferensi':{'1.1.1.01':20000000,'1.1.1.02':0,'1.1.2.06':0,'1.1.3.05':0,'2.1.1.03':0,'3.1.1.01':0,'3.1.2.01':0,'2.1.1.05':0},
       'pemetaan':{'kasTunai':'1.1.1.01','bank':'1.1.1.02','kredit':'1.1.2.06','crk':'1.1.3.05','simpananPokok':'3.1.1.01','simpananWajib':'3.1.2.01','simpananSukarela':'2.1.1.03','jasaPinjaman':'4.1.3.02','provisi':'4.1.3.05','denda':'9.1.3.01','simapan':'2.1.1.05'}}
     open('/tmp/tpl-uji.json','w').write(json.dumps(T))
-    # acuan masuk lewat Pertukaran > Impor dari aplikasi lain (backup akuntansiApp berisi template USP)
+    # acuan masuk lewat Pertukaran > Impor dari aplikasi lain (backup KDMP Akuntansi berisi template USP)
     bk = pg.evaluate("(T) => PERT.bangun({app: PERT.APP.akuntansi, rev: 1, milik: {kv: {meta: {}}, template: {usp: T}}}).then(JSON.stringify)", T)
     tab('Pertukaran'); pg.set_input_files('[data-a=imporApp]', files=[{'name': 'backup-akuntansi.json', 'mimeType': 'application/json', 'buffer': bk.encode()}])
     pg.wait_for_selector('text=diimpor')
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     print('ekspor:', len(arsip['jurnal']), 'baris, checksum', arsip['kontrol']['checksum'][:12])
     # laporan
     tab('Laporan'); pg.wait_for_selector('text=Rekap simpanan')
-    # pertukaran: backup, restore dari backup sendiri, tolak backup aplikasi lain, impor COA dari akuntansiApp
+    # pertukaran: backup, restore dari backup sendiri, tolak backup aplikasi lain, impor COA dari KDMP Akuntansi
     import subprocess
     tab('Pertukaran'); pg.wait_for_selector('[data-a=backup]')
     with pg.expect_download() as dl2: pg.click('[data-a=backup]')

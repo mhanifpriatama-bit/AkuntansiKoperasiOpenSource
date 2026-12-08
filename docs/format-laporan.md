@@ -1,6 +1,6 @@
 # Format spesifikasi laporan
 
-Dipakai `config/laporan-*.js` dan dihitung oleh `core/laporan.js` (akuntansiApp). Tiap laporan adalah daftar baris; elemen pertama adalah tipe. LPK = Laporan Posisi Keuangan, LR = Laba Rugi.
+Dipakai `config/laporan-*.js` dan dihitung oleh `core/laporan.js` (KDMP Akuntansi). Tiap laporan adalah daftar baris; elemen pertama adalah tipe. LPK = Laporan Posisi Keuangan, LR = Laba Rugi.
 
 | Baris | Arti |
 | --- | --- |

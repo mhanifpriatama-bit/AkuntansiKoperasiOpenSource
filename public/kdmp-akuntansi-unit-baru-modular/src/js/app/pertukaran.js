@@ -19,8 +19,8 @@
 
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
-    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup akuntansiApp <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
-<p class=c>Backup memuat seluruh data akuntansiApp, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup akuntansiApp. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
+    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup KDMP Akuntansi <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
+<p class=c>Backup memuat seluruh data KDMP Akuntansi, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup KDMP Akuntansi. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
   }
 
   async function impor(el) {
@@ -40,7 +40,7 @@
       return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
     if (!b.milik || !b.milik.dataKontrak)
       return tampil(
-        `<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk akuntansiApp dari ${esc(nama)}.</p>`,
+        `<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk KDMP Akuntansi dari ${esc(nama)}.</p>`,
       );
     if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
     await (b.app === P().APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(b.milik.dataKontrak, berkas.name);

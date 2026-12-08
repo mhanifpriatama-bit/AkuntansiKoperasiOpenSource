@@ -2207,7 +2207,7 @@ KDMP.config.konsolidasi={
     FORMAT = 1,
     BATAS_HARI = 7;
   const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
-  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'akuntansiApp' };
+  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'KDMP Akuntansi' };
 
   /** SHA-256 heksadesimal dari teks (Web Crypto). */
   async function sha256(teks) {
@@ -2403,7 +2403,7 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
- * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (akuntansiApp -> POS) dan data POS (POS -> akuntansiApp).
+ * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (KDMP Akuntansi -> POS) dan data POS (POS -> KDMP Akuntansi).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
  *   bangunTemplat(ctx)            membuat objek template
@@ -2411,7 +2411,7 @@ KDMP.config.konsolidasi={
  *   validasiData(pos, ctx)        {galat:[], peringatan:[]}  (async karena checksum)
  *   rencanaImpor(pos, ctx)        hasil penerapan idempoten + ringkasan pratinjau (tidak mengubah masukan)
  *
- * ctx (data akuntansiApp yang dibutuhkan):
+ * ctx (data KDMP Akuntansi yang dibutuhkan):
  *   unit, rows (jurnal), barang (Master Barang), mutasi (Mutasi Stok), impor (data.imporPos), templatDikenal [id],
  *   coaAda(kode)->bool, coaDaftar [[kode,nama,normal]], komponen [nama], koperasi, now (ISO), idTemplat
  */
@@ -2739,7 +2739,7 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
- * Kontrak pertukaran dengan aplikasi USP (spesifikasi v1): data USP -> akuntansiApp. Logika murni, tanpa DOM.
+ * Kontrak pertukaran dengan aplikasi USP (spesifikasi v1): data USP -> KDMP Akuntansi. Logika murni, tanpa DOM.
  *
  *   bangunTemplat(c)         objek template untuk USP
  *
@@ -2828,7 +2828,7 @@ KDMP.config.konsolidasi={
     };
   }
 
-  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks akuntansiApp. */
+  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks KDMP Akuntansi. */
   async function validasiData(usp, ctx) {
     const galat = [],
       peringatan = [];
@@ -3273,7 +3273,7 @@ KDMP.config.konsolidasi={
   'use strict';
   const kv = KDMP.storage.kv;
   const ID = KDMP.config.aplikasi.idTeknis.backup;
-  const rev = () => Math.floor(Date.now() / 1000); // ASUMSI: revisi akuntansiApp = detik pembuatan; tidak ada penghitung revisi terpisah
+  const rev = () => Math.floor(Date.now() / 1000); // ASUMSI: revisi KDMP Akuntansi = detik pembuatan; tidak ada penghitung revisi terpisah
 
   /** @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
    *  @returns {Promise<{nama:string, isi:string}>} */
@@ -3319,7 +3319,7 @@ KDMP.config.konsolidasi={
     const r = await globalThis.PERT.periksa(teks, { aksi: 'restore', app: globalThis.PERT.APP.akuntansi });
     if (!r.ok) throw new Error(r.galat[0]);
     const b = bukaKv(r.berkas);
-    if (!b) throw new Error('Isi backup akuntansiApp tidak lengkap.');
+    if (!b) throw new Error('Isi backup KDMP Akuntansi tidak lengkap.');
     return { kv: b.kv, peringatan: r.peringatan };
   }
 
@@ -4567,7 +4567,7 @@ KDMP.config.konsolidasi={
     try {
       r = await backup.bacaBerkas(await berkas.text());
     } catch (e) {
-      return alert(e.message || 'File bukan backup akuntansiApp.');
+      return alert(e.message || 'File bukan backup KDMP Akuntansi.');
     }
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
     if ((await kv.get('meta')) && !confirm('Data di database browser ini akan DITIMPA oleh file backup. Lanjut?'))
@@ -4925,7 +4925,7 @@ KDMP.config.konsolidasi={
     return '<div id=posbox></div>';
   }
 
-  /** Template untuk POS (dikirim lewat backup akuntansiApp). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
   async function buatTemplat() {
     if (!aktif()) return null;
     if (!fifo())
@@ -5082,7 +5082,7 @@ KDMP.config.konsolidasi={
     return '<div id=uspbox></div>';
   }
 
-  /** Template untuk USP (dikirim lewat backup akuntansiApp). null bila unit bukan USP. */
+  /** Template untuk USP (dikirim lewat backup KDMP Akuntansi). null bila unit bukan USP. */
   async function buatTemplat() {
     if (!aktif()) return null;
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
@@ -5216,8 +5216,8 @@ KDMP.config.konsolidasi={
 
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
-    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup akuntansiApp <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
-<p class=c>Backup memuat seluruh data akuntansiApp, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup akuntansiApp. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
+    return `<h4>Backup, Restore, dan Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore dari backup KDMP Akuntansi <input type=file accept=.json ${ubah('backup.pulihkan')}></label><label>Impor dari POS / USP <input type=file accept=.json ${ubah('pertukaran.impor')}></label></div>
+<p class=c>Backup memuat seluruh data KDMP Akuntansi, dan template POS/USP bila unit yang terbuka memakainya. Restore hanya menerima backup KDMP Akuntansi. Impor hanya menerima backup/berkas POS atau USP, dan hanya mengambil data transaksinya; aman diulang (baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti).</p><div id=imporbox></div>${kotakUnit}`;
   }
 
   async function impor(el) {
@@ -5237,7 +5237,7 @@ KDMP.config.konsolidasi={
       return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
     if (!b.milik || !b.milik.dataKontrak)
       return tampil(
-        `<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk akuntansiApp dari ${esc(nama)}.</p>`,
+        `<p class=no>Backup ${esc(nama)} ini tidak memuat data transaksi yang bisa diimpor${b.milik && b.milik.enkripsi ? ' (terenkripsi)' : ''}. Minta berkas data untuk KDMP Akuntansi dari ${esc(nama)}.</p>`,
       );
     if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
     await (b.app === P().APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(b.milik.dataKontrak, berkas.name);

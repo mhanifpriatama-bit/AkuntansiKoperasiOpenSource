@@ -76,11 +76,11 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 
 | Folder sumber | Aplikasi | Hasil build (jangan diedit tangan) |
 | --- | --- | --- |
-| `public/kdmp-akuntansi-unit-baru-modular/` | akuntansiApp: jurnal, Buku Besar, laporan, konsolidasi | `public/kdmp-akuntansi-unit-baru.html` |
+| `public/kdmp-akuntansi-unit-baru-modular/` | KDMP Akuntansi: jurnal, Buku Besar, laporan, konsolidasi | `public/kdmp-akuntansi.html` |
 | `public/kdmp-pos-sembako/` | POS Sembako: kasir, stok FIFO | `public/kdmp-pos-sembako.html` |
 | `public/kdmp-usp/` | Aplikasi USP: anggota, simpanan, pinjaman, kas harian | `public/kdmp-usp.html` |
 
-`public/akuntansiApp.html` adalah berkas akuntansiApp versi sebelumnya dan tidak dihasilkan oleh alur build. Tiap aplikasi bertukar data dengan akuntansiApp lewat berkas JSON sesuai kontrak (lihat spesifikasi kontrak di folder POS dan README tiap folder).
+Tiap aplikasi bertukar data dengan KDMP Akuntansi lewat berkas JSON sesuai kontrak (lihat spesifikasi kontrak di folder POS dan README tiap folder).
 
 ```text
 ├── CLAUDE.md                           # Panduan kerja untuk asisten AI dan kontributor
@@ -88,7 +88,7 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 ├── build-semua.sh                      # Membangun ketiga aplikasi sekaligus
 ├── .github/workflows/build-semua.yaml  # Build otomatis saat folder sumber berubah di main
 └── public/
-    ├── kdmp-akuntansi-unit-baru-modular/   # sumber akuntansiApp (src/, alat/, build.py)
+    ├── kdmp-akuntansi-unit-baru-modular/   # sumber KDMP Akuntansi (src/, alat/, build.py)
     ├── kdmp-pos-sembako/                   # sumber POS Sembako
     ├── kdmp-usp/                           # sumber aplikasi USP
     └── *.html                              # hasil build, siap dibagikan
@@ -99,7 +99,7 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 ## 🚀 Cara Menjalankan
 
 ### 1. Memakai aplikasi (tanpa instalasi)
-Buka berkas `public/kdmp-akuntansi-unit-baru.html`, `public/kdmp-pos-sembako.html`, atau `public/kdmp-usp.html` langsung di browser. Tidak perlu server atau Node.js.
+Buka berkas `public/kdmp-akuntansi.html`, `public/kdmp-pos-sembako.html`, atau `public/kdmp-usp.html` langsung di browser. Tidak perlu server atau Node.js.
 
 ### 2. Membangun dan menguji dari sumber
 ```bash

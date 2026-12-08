@@ -42,7 +42,7 @@
     return '<div id=posbox></div>';
   }
 
-  /** Template untuk POS (dikirim lewat backup akuntansiApp). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
   async function buatTemplat() {
     if (!aktif()) return null;
     if (!fifo())

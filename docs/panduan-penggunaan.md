@@ -4,7 +4,7 @@ Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam
 
 | Aplikasi | Berkas | Dipakai oleh |
 | --- | --- | --- |
-| akuntansiApp | `public/kdmp-akuntansi-unit-baru.html` | Bendahara, pengurus |
+| KDMP Akuntansi | `public/kdmp-akuntansi.html` | Bendahara, pengurus |
 | POS Sembako | `public/kdmp-pos-sembako.html` | Kasir dan petugas gudang |
 | Aplikasi USP | `public/kdmp-usp.html` | Petugas simpan pinjam |
 
@@ -20,15 +20,15 @@ Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam
 ### Gambaran alur
 
 ```
-akuntansiApp --(template)--> POS / USP --(berkas data)--> akuntansiApp
+KDMP Akuntansi --(template)--> POS / USP --(berkas data)--> KDMP Akuntansi
 ```
 
-1. Bendahara membuat **template** dari akuntansiApp.
+1. Bendahara membuat **template** dari KDMP Akuntansi.
 2. Petugas unit memuat template, lalu mencatat transaksi harian.
 3. Petugas mengunduh **berkas data** dan mengirimkannya ke bendahara.
 4. Bendahara mengimpor berkas, lalu memeriksa laporan.
 
-## 2. akuntansiApp: persiapan awal
+## 2. KDMP Akuntansi: persiapan awal
 
 ### Pengaturan pertama
 
@@ -58,7 +58,7 @@ Lakukan di tiap unit, urut dari atas:
 4. **BP Persediaan → Mutasi Stok:** isi stok awal dengan jenis **Saldo Awal**, jumlah, dan harga satuan.
 5. Cocokkan di **BP Aset → Rekonsiliasi & Jurnal** dan **BP Persediaan → Rekap & Rekonsiliasi** sampai berstatus **Sesuai**.
 
-## 3. akuntansiApp: pekerjaan rutin
+## 3. KDMP Akuntansi: pekerjaan rutin
 
 ### Mencatat jurnal
 
@@ -102,13 +102,13 @@ POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya.
 
 ### Persiapan
 
-1. Di akuntansiApp (unit Sembako): pilih **periode bulan yang akan dicatat**, pastikan metode FIFO, lalu tab **Data** → **Ekspor template POS (.json)**.
+1. Di KDMP Akuntansi (unit Sembako): pilih **periode bulan yang akan dicatat**, pastikan metode FIFO, lalu tab **Data** → **Ekspor template POS (.json)**.
 2. Di POS: **Menu → Ekspor/Impor → Impor template**.
 3. **Menu → Master:**
    - isi **harga jual** tiap barang (dan barcode bila ada);
    - tambahkan pelanggan, centang **Anggota** bila anggota, isi **saldo awal piutang**;
    - tambahkan pemasok dan **saldo awal utang**.
-4. Total piutang dan utang di **Piutang & Utang** harus sama dengan saldo di Buku Besar akuntansiApp.
+4. Total piutang dan utang di **Piutang & Utang** harus sama dengan saldo di Buku Besar KDMP Akuntansi.
 
 ### Transaksi harian
 
@@ -133,7 +133,7 @@ Hal yang perlu diketahui:
 
 1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**, klik **Unduh data POS (.json)**.
 2. Klik **Unduh backup**.
-3. Di akuntansiApp (unit Sembako): **Data → Impor data POS**, periksa pratinjau, klik **Terapkan impor**.
+3. Di KDMP Akuntansi (unit Sembako): **Data → Impor data POS**, periksa pratinjau, klik **Terapkan impor**.
 
 ## 5. Aplikasi USP
 
@@ -144,8 +144,8 @@ Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sand
 ### Persiapan
 
 1. Buka berkas, buat kata sandi (minimal 8 karakter), klik **Buat**.
-2. Di akuntansiApp (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Ekspor template USP (.json)**.
-3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup akuntansiApp (berisi template USP).
+2. Di KDMP Akuntansi (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Ekspor template USP (.json)**.
+3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup KDMP Akuntansi (berisi template USP).
 4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
 5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota harus sama dengan di POS dan tidak bisa diubah.**
 
@@ -180,8 +180,8 @@ Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal
 ### Mengirim data
 
 1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Unduh backup untuk dibagikan** (jurnal saja, tanpa data per anggota).
-2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor akuntansiApp.
-3. Di akuntansiApp (unit USP): **Data → Impor data USP**, periksa pratinjau, klik **Terapkan impor**.
+2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor KDMP Akuntansi.
+3. Di KDMP Akuntansi (unit USP): **Data → Impor data USP**, periksa pratinjau, klik **Terapkan impor**.
 
 Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
@@ -189,18 +189,18 @@ Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
 | Aplikasi | Unduh cadangan | Pulihkan |
 | --- | --- | --- |
-| akuntansiApp | **Unduh → Unduh Backup Database (.json)** | **Unduh → Pulihkan dari Backup (.json)** |
+| KDMP Akuntansi | **Unduh → Unduh Backup Database (.json)** | **Unduh → Pulihkan dari Backup (.json)** |
 | POS | **Menu → Ekspor/Impor → Unduh backup** | **Pulihkan dari backup** |
 | USP | **Pertukaran → Unduh backup lengkap** | **Pertukaran → Restore** (sandi saat backup dibuat) |
 
-Pemulihan **mengganti** data yang ada di perangkat. akuntansiApp juga membuat titik pulih sebelum setiap impor POS dan USP (bagian bawah tab **Data**).
+Pemulihan **mengganti** data yang ada di perangkat. KDMP Akuntansi juga membuat titik pulih sebelum setiap impor POS dan USP (bagian bawah tab **Data**).
 
 ### Akhir bulan
 
-1. Kirim berkas data POS dan USP sampai akhir bulan, lalu impor di akuntansiApp.
+1. Kirim berkas data POS dan USP sampai akhir bulan, lalu impor di KDMP Akuntansi.
 2. Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.
 3. Unduh cadangan ketiga aplikasi.
-4. Pindahkan periode akuntansiApp ke bulan baru, ekspor template baru untuk POS dan USP.
+4. Pindahkan periode KDMP Akuntansi ke bulan baru, ekspor template baru untuk POS dan USP.
 5. Baca bagian 7 sebelum memuat template baru.
 
 ## 7. Ganti template bulan baru

@@ -1,4 +1,4 @@
-// Uji mesin POS tanpa browser, termasuk lintas-uji dengan validasi akuntansiApp:
+// Uji mesin POS tanpa browser, termasuk lintas-uji dengan validasi KDMP Akuntansi:
 //   node alat/uji-mesin.js
 const fs = require('fs'), path = require('path'), as = require('assert');
 globalThis.window = globalThis;
@@ -10,7 +10,7 @@ muat(path.join(__dirname, '..', 'src'), ['js/mesin.js', 'js/kontrak.js']);
 const K = globalThis.KDMP, P = globalThis.POS;
 
 (async () => {
-  // --- akuntansiApp: data awal 31 Des 2026 dan template
+  // --- KDMP Akuntansi: data awal 31 Des 2026 dan template
   const R = (d, no, ak, db, kr, ket) => ({ d, no, ak, db, kr, ket: ket || '', kom: '' });
   const rows = [R('2026-12-31', 'SA-1', '1.1.1.01 Kas Tunai', 15000000, 0), R('2026-12-31', 'SA-1', '1.1.1.02 Kas di Bank BRI', 5000000, 0),
     R('2026-12-31', 'SA-1', '1.1.2.01 Piutang Usaha', 400000, 0), R('2026-12-31', 'SA-1', '1.1.4.02 Persediaan Barang dari Bulog', 3760000, 0),
@@ -46,14 +46,14 @@ const K = globalThis.KDMP, P = globalThis.POS;
   const op = H.mutasi.find((m) => m.no === 'POS-20270111-OPNAME'); as.strictEqual(op.j, 'Keluar'); as.strictEqual(op.q, 32);
   as.strictEqual(H.piutang.p1, 400000 + 200000 - 300000); as.strictEqual(H.utang.s1, 800000 + 1980000 - 2 * 66000 - 500000); // retur pembelian mengurangi utang pemasok
 
-  // Lintas-uji: berkas data POS harus lolos validasi akuntansiApp tanpa galat, dan impor idempoten
+  // Lintas-uji: berkas data POS harus lolos validasi KDMP Akuntansi tanpa galat, dan impor idempoten
   const pos = await P.kontrak.bangunData(S, H, { dari: '2027-01-05', sampai: '2027-01-11', idBatch: 'B1', now: '2027-01-12T07:00:00+07:00' });
   const berkas = JSON.parse(JSON.stringify(pos));
   const ctx = { unit: 'Sembako', rows, barang: barangA, mutasi: mutasiA, impor: {}, templatDikenal: ['T1'], coaAda: (k) => !!K.core.coa.saldoNormal[k], komponen };
   const v = await K.core.posKontrak.validasiData(berkas, ctx);
   as.deepStrictEqual(v.galat, [], JSON.stringify(v.galat));
   as.deepStrictEqual(v.peringatan.filter((w) => w.kode !== 'SALDO'), [], JSON.stringify(v.peringatan));
-  // Saldo kontrol harus sama dengan Buku Besar akuntansiApp (selisih pembulatan <= Rp1 sudah ditoleransi; di sini diharapkan nol peringatan)
+  // Saldo kontrol harus sama dengan Buku Besar KDMP Akuntansi (selisih pembulatan <= Rp1 sudah ditoleransi; di sini diharapkan nol peringatan)
   as.deepStrictEqual(v.peringatan, [], JSON.stringify(v.peringatan));
   const r1 = K.core.posKontrak.rencanaImpor(berkas, ctx);
   const r2 = K.core.posKontrak.rencanaImpor(berkas, { ...ctx, rows: r1.jurnal, mutasi: r1.mutasi, barang: r1.barang });
@@ -115,7 +115,7 @@ const K = globalThis.KDMP, P = globalThis.POS;
   const feb = (h) => ({ jurnal: h.jurnal.filter((r) => r.d >= '2027-02-01'), mutasi: h.mutasi.filter((r) => r.d >= '2027-02-01') });
   as.deepStrictEqual(feb(baru3), feb(lama3), 'jurnal dan mutasi retur tidak boleh berubah karena ganti template');
   as.strictEqual(baru3.mutasi.find((m) => m.no === 'POS-20270202-RBELI-001').lot, 'POS-20270105-BELI-001');
-  // Berkas data Februari berisi retur itu diterima akuntansiApp
+  // Berkas data Februari berisi retur itu diterima KDMP Akuntansi
   const data3 = JSON.parse(JSON.stringify(await P.kontrak.bangunData(S3, baru3, { dari: '2027-02-02', sampai: '2027-02-02', idBatch: 'B3', now: '2027-02-03T07:00:00+07:00' })));
   const v3 = await K.core.posKontrak.validasiData(data3, { ...ctx, rows: r3.jurnal, barang: r3.barang, mutasi: r3.mutasi, templatDikenal: ['T2'] });
   as.deepStrictEqual(v3.galat, [], JSON.stringify(v3.galat));
@@ -137,7 +137,7 @@ const K = globalThis.KDMP, P = globalThis.POS;
   as.ok(mundur.galat.includes('lebih lama'), mundur.galat);
   as.strictEqual(S3.tpl.idTemplat, 'T2');
 
-  // Total per pihak berbeda dari akuntansiApp (mis. saldo awal basi dari versi lama): diperingatkan
+  // Total per pihak berbeda dari KDMP Akuntansi (mis. saldo awal basi dari versi lama): diperingatkan
   const S5 = JSON.parse(JSON.stringify(S2));
   S5.pelanggan[0].saldoAwal += 1000;
   S5.pemasok[0].saldoAwal -= 1000;

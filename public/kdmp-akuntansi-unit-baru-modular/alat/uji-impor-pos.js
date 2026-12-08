@@ -89,7 +89,7 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     // Berkas dari USP tidak boleh masuk ke unit Sembako
     await pilihBerkas('window.__pos', 'usp.json', 'kdmp-usp'); await tidur(600);
     as.ok((await js(teks('#imporbox'))).includes('hanya bisa diimpor di unit USP'), 'berkas USP di Sembako: ' + await js(teks('#imporbox')));
-    // Backup akuntansiApp sendiri tidak bisa diimpor (hanya Restore)
+    // Backup KDMP Akuntansi sendiri tidak bisa diimpor (hanya Restore)
     await pilihBerkas('window.__pos', 'sendiri.json', 'kdmp-akuntansi'); await tidur(600);
     as.ok((await js(teks('#imporbox'))).includes('Gunakan Restore'), 'backup sendiri: ' + await js(teks('#imporbox')));
     // Backup memuat template POS untuk unit Sembako dan lolos periksa Restore
@@ -97,7 +97,7 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     as.deepStrictEqual(JSON.parse(bk), { app: 'kdmp-akuntansi', pen: 'kdmp-pertukaran', tpl: true, kv: true });
     // Restore menolak backup aplikasi lain dan menerima format lama
     const tolak = await js(`(async function(){var b=JSON.stringify(await PERT.bangun({app:'kdmp-pos',rev:1,milik:{}}));try{await KDMP.storage.backup.bacaBerkas(b);return 'diterima'}catch(e){return e.message}})()`);
-    as.ok(/bukan backup akuntansiApp/.test(tolak), 'restore backup lain: ' + tolak);
+    as.ok(/bukan backup KDMP Akuntansi/.test(tolak), 'restore backup lain: ' + tolak);
     const lama = await js(`(async function(){var o=await KDMP.storage.kv.all();var r=await KDMP.storage.backup.bacaBerkas(JSON.stringify({app:'kdmp-full',kv:o}));return r.peringatan.length})()`);
     as.strictEqual(lama, 1);
     as.deepStrictEqual(galat, []);

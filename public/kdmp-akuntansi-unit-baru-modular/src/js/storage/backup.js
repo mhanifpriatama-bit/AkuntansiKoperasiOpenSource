@@ -7,7 +7,7 @@
   'use strict';
   const kv = KDMP.storage.kv;
   const ID = KDMP.config.aplikasi.idTeknis.backup;
-  const rev = () => Math.floor(Date.now() / 1000); // ASUMSI: revisi akuntansiApp = detik pembuatan; tidak ada penghitung revisi terpisah
+  const rev = () => Math.floor(Date.now() / 1000); // ASUMSI: revisi KDMP Akuntansi = detik pembuatan; tidak ada penghitung revisi terpisah
 
   /** @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
    *  @returns {Promise<{nama:string, isi:string}>} */
@@ -53,7 +53,7 @@
     const r = await globalThis.PERT.periksa(teks, { aksi: 'restore', app: globalThis.PERT.APP.akuntansi });
     if (!r.ok) throw new Error(r.galat[0]);
     const b = bukaKv(r.berkas);
-    if (!b) throw new Error('Isi backup akuntansiApp tidak lengkap.');
+    if (!b) throw new Error('Isi backup KDMP Akuntansi tidak lengkap.');
     return { kv: b.kv, peringatan: r.peringatan };
   }
 

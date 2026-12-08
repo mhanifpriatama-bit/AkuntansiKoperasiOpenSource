@@ -1,5 +1,5 @@
 /*
- * Kontrak pertukaran dengan aplikasi USP (spesifikasi v1): data USP -> akuntansiApp. Logika murni, tanpa DOM.
+ * Kontrak pertukaran dengan aplikasi USP (spesifikasi v1): data USP -> KDMP Akuntansi. Logika murni, tanpa DOM.
  *
  *   bangunTemplat(c)         objek template untuk USP
  *
@@ -88,7 +88,7 @@
     };
   }
 
-  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks akuntansiApp. */
+  /** Memeriksa berkas data USP (app, versi, periode, unit, template dikenal, akun, komponen kas, debit=kredit, total kontrol, saldo, checksum). Mengembalikan {galat[], peringatan[]}; ctx = konteks KDMP Akuntansi. */
   async function validasiData(usp, ctx) {
     const galat = [],
       peringatan = [];

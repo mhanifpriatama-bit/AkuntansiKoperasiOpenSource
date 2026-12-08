@@ -2,7 +2,7 @@
 /*
  * Memeriksa kode kembar antar-aplikasi: node alat/cek-kembar.cjs
  * 1. pertukaran.js di tiga aplikasi harus identik byte demi byte.
- * 2. FIFO akuntansiApp (core/persediaan.js) dan POS (mesin.js) harus memberi hasil sama.
+ * 2. FIFO KDMP Akuntansi (core/persediaan.js) dan POS (mesin.js) harus memberi hasil sama.
  *    Data uji memakai bilangan bulat, karena POS membulatkan biaya ke rupiah.
  */
 'use strict';

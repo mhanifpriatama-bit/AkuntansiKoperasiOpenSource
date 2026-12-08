@@ -145,7 +145,7 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
       ],
       f.dari,
     )}</select></label><button class=p data-a="bayar.bayar">Simpan</button></div></div></div>
-<p class=c>Saldo awal piutang/utang per pihak diisi di menu Data Master. Jumlahnya harus sama dengan saldo Piutang/Utang di akuntansiApp (lihat saldo referensi di tab Sinkron & Backup).</p>`;
+<p class=c>Saldo awal piutang/utang per pihak diisi di menu Data Master. Jumlahnya harus sama dengan saldo Piutang/Utang di KDMP Akuntansi (lihat saldo referensi di tab Sinkron & Backup).</p>`;
   };
   A['bayar.terima'] = () => {
     const f = F.bayar;

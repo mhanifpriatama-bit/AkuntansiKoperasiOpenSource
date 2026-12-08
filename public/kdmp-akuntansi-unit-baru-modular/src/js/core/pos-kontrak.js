@@ -1,5 +1,5 @@
 /*
- * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (akuntansiApp -> POS) dan data POS (POS -> akuntansiApp).
+ * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (KDMP Akuntansi -> POS) dan data POS (POS -> KDMP Akuntansi).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
  *   bangunTemplat(ctx)            membuat objek template
@@ -7,7 +7,7 @@
  *   validasiData(pos, ctx)        {galat:[], peringatan:[]}  (async karena checksum)
  *   rencanaImpor(pos, ctx)        hasil penerapan idempoten + ringkasan pratinjau (tidak mengubah masukan)
  *
- * ctx (data akuntansiApp yang dibutuhkan):
+ * ctx (data KDMP Akuntansi yang dibutuhkan):
  *   unit, rows (jurnal), barang (Master Barang), mutasi (Mutasi Stok), impor (data.imporPos), templatDikenal [id],
  *   coaAda(kode)->bool, coaDaftar [[kode,nama,normal]], komponen [nama], koperasi, now (ISO), idTemplat
  */

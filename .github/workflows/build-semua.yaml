@@ -43,14 +43,13 @@ jobs:
         run: |
           # 1. Build modul Akuntansi Unit Baru & timpa ke public/
           (cd public/kdmp-akuntansi-unit-baru-modular && python3 build.py)
-          cp -f public/kdmp-akuntansi-unit-baru-modular/dist/*.html public/kdmp-akuntansi-unit-baru.html
+          cp -f public/kdmp-akuntansi-unit-baru-modular/dist/*.html public/kdmp-akuntansi.html
 
           # 2. Build modul POS Sembako & timpa ke public/
           (cd public/kdmp-pos-sembako && python3 build.py)
           cp -f public/kdmp-pos-sembako/dist/*.html public/kdmp-pos-sembako.html
 
           # 3. Build modul USP & simpan sebagai public/kdmp-usp.html
-          #    (JANGAN diarahkan ke akuntansiApp.html: itu berkas akuntansiApp lama)
           (cd public/kdmp-usp && python3 build.py)
           cp -f public/kdmp-usp/dist/*.html public/kdmp-usp.html
 
@@ -59,7 +58,7 @@ jobs:
         with:
           name: hasil-build-html-utama
           path: |
-            public/kdmp-akuntansi-unit-baru.html
+            public/kdmp-akuntansi.html
             public/kdmp-pos-sembako.html
             public/kdmp-usp.html
 
@@ -91,7 +90,7 @@ jobs:
       - name: Kumpulkan berkas situs
         run: |
           mkdir _site
-          cp public/index.html public/kdmp-akuntansi-unit-baru.html public/kdmp-pos-sembako.html public/kdmp-usp.html _site/
+          cp public/index.html public/kdmp-akuntansi.html public/kdmp-pos-sembako.html public/kdmp-usp.html _site/
 
       - uses: actions/configure-pages@v5
 

@@ -30,7 +30,7 @@
     return '<div id=uspbox></div>';
   }
 
-  /** Template untuk USP (dikirim lewat backup akuntansiApp). null bila unit bukan USP. */
+  /** Template untuk USP (dikirim lewat backup KDMP Akuntansi). null bila unit bukan USP. */
   async function buatTemplat() {
     if (!aktif()) return null;
     const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
