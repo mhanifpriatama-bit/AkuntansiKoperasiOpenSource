@@ -78,5 +78,5 @@ Berkas yang dibagikan memuat seluruh data aplikasi pemiliknya. Bagian USP selalu
 
 - Sandi: satu sandi per aplikasi atau satu untuk semua (ASUMSI: per aplikasi).
 - Ambang peringatan impor lama (ASUMSI: 7 hari).
-- Apakah varian "untuk dibagikan" USP berupa berkas terpisah atau pilihan di menu Backup.
+- ~~Apakah varian "untuk dibagikan" USP berupa berkas terpisah atau pilihan di menu Backup.~~ Diputuskan: tombol terpisah di tab Pertukaran USP, tidak terenkripsi, satu bulan penuh, wajib tutup kas.
 - Nasib berkas kontrak v1 yang sudah ada: dipertahankan sementara untuk masa transisi atau langsung diganti (aplikasi belum dipakai, jadi langsung diganti masuk akal).

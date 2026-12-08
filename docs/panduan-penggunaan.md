@@ -145,7 +145,7 @@ Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sand
 
 1. Buka berkas, buat kata sandi (minimal 8 karakter), klik **Buat**.
 2. Di akuntansiApp (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Ekspor template USP (.json)**.
-3. Di USP: tab **Ekspor** → **Muat template dari akuntansiApp**.
+3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup akuntansiApp (berisi template USP).
 4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
 5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota harus sama dengan di POS dan tidak bisa diubah.**
 
@@ -179,8 +179,8 @@ Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal
 
 ### Mengirim data
 
-1. Tab **Ekspor**: semua hari bertransaksi harus sudah ditutup. Atur rentang dalam bulan template, klik **Periksa dan unduh**.
-2. Tab **Pengaturan** → **Unduh cadangan terenkripsi**.
+1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Unduh backup untuk dibagikan** (jurnal saja, tanpa data per anggota).
+2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor akuntansiApp.
 3. Di akuntansiApp (unit USP): **Data → Impor data USP**, periksa pratinjau, klik **Terapkan impor**.
 
 Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
@@ -191,7 +191,7 @@ Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 | --- | --- | --- |
 | akuntansiApp | **Unduh → Unduh Backup Database (.json)** | **Unduh → Pulihkan dari Backup (.json)** |
 | POS | **Menu → Ekspor/Impor → Unduh backup** | **Pulihkan dari backup** |
-| USP | **Pengaturan → Unduh cadangan terenkripsi** | **Pulihkan cadangan** (sandi saat cadangan dibuat) |
+| USP | **Pertukaran → Unduh backup lengkap** | **Pertukaran → Restore** (sandi saat backup dibuat) |
 
 Pemulihan **mengganti** data yang ada di perangkat. akuntansiApp juga membuat titik pulih sebelum setiap impor POS dan USP (bagian bawah tab **Data**).
 

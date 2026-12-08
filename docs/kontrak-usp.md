@@ -101,4 +101,4 @@ Simapan 2%; sifat akuntansi Dana CRK (saldo Rp 73,9 juta terhadap kredit Rp 2,35
 
 ## Catatan tahap 5: pembungkus pertukaran
 
-Berkas data USP untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-usp', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: USP mengambilnya dari backup akuntansiApp (`milik.template.usp`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.
+Berkas data USP untuk akuntansiApp kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-usp', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: USP mengambilnya dari backup akuntansiApp (`milik.template.usp`). Berkas ini adalah varian "Backup untuk dibagikan" di tab Pertukaran USP (menggantikan tab Ekspor): hanya jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, dan hanya bisa dibuat bila semua hari bertransaksi sudah tutup kas.

@@ -27,7 +27,7 @@ with sync_playwright() as p:
     bk = pg.evaluate("(T) => PERT.bangun({app: PERT.APP.akuntansi, rev: 1, milik: {kv: {meta: {}}, template: {usp: T}}}).then(JSON.stringify)", T)
     tab('Pertukaran'); pg.set_input_files('[data-a=imporApp]', files=[{'name': 'backup-akuntansi.json', 'mimeType': 'application/json', 'buffer': bk.encode()}])
     pg.wait_for_selector('text=diimpor')
-    tab('Ekspor'); pg.wait_for_selector('text=T-UJI')
+    pg.wait_for_selector('text=T-UJI')
     # anggota
     tab('Anggota'); pg.fill('input[name=no]', 'KMP-0123'); pg.fill('input[name=nama]', 'Siti Aminah'); pg.click('[data-a=anggotaBaru]')
     pg.wait_for_selector('text=KMP-0123')
@@ -54,6 +54,9 @@ with sync_playwright() as p:
     tab('Pinjaman'); a = pg.locator('[data-f]').first
     a.locator('input[name=pokok]').fill('5000000'); pg.wait_for_selector('#sim table'); a.locator('input[name=pengaju]').fill('Budi'); a.locator('[data-a=ajukan]').click()
     pg.wait_for_selector('text=Diajukan'); pg.click('[data-a=setuju]'); pg.wait_for_selector('text=Disetujui'); pg.click('[data-a=cairkan]'); pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]'); pg.wait_for_selector('td:has-text("Aktif")')
+    # belum ada kas yang ditutup: tombol backup untuk dibagikan harus mati
+    tab('Pertukaran'); pg.wait_for_selector('text=Kas belum ditutup pada')
+    assert pg.is_disabled('[data-a=ekspor]'), 'tombol backup untuk dibagikan harus mati sebelum kas ditutup'
     # kas harian: tutup
     tab('Kas Harian')
     sist = pg.locator('p b').first.inner_text()
@@ -64,7 +67,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500); print('pesan:', pg.inner_text('#pesan'), '| sistem:', sist, '| fisik:', nilai)
     pg.wait_for_selector('text=Ditutup oleh Rina')
     # ekspor: unduh berkas dan periksa isinya
-    tab('Ekspor')
+    tab('Pertukaran')
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
     bungkus = json.load(open(dl.value.path()))

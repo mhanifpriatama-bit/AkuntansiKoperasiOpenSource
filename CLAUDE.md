@@ -51,7 +51,7 @@ Rancangan: `docs/rancangan-pertukaran-data.md`. Di akuntansiApp hanya ada tiga a
 
 - Backup akuntansiApp = berkas pertukaran `app: kdmp-akuntansi`, `milik = {kv, template?}`. `template = {pos?, usp?}` dibuat dari unit yang sedang terbuka (menggantikan menu "Ekspor template POS/USP"). Berkas lama `kdmp-full` masih bisa direstore dan dibaca Konsolidasi.
 - Restore hanya dari backup akuntansiApp. Impor hanya dari berkas POS/USP dan hanya membaca `milik.dataKontrak` (isi sama dengan berkas data kontrak v1, jadi checksum, No Bukti, dan idempotensi tidak berubah).
-- ASUMSI: berkas data POS/USP untuk akuntansiApp dibungkus pertukaran (`milik: {dataKontrak}`) sampai pengurus memutuskan varian "untuk dibagikan"; backup USP yang terenkripsi penuh belum bisa diimpor langsung. Revisi backup akuntansiApp = detik pembuatan.
+- Berkas data POS/USP untuk akuntansiApp dibungkus pertukaran (`milik: {dataKontrak}`). USP: tab Pertukaran punya **Backup lengkap** (terenkripsi, hanya untuk Restore) dan **Backup untuk dibagikan** (jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, semua hari bertransaksi wajib sudah tutup kas; keputusan pengurus Des 2026). Backup USP lengkap tidak bisa diimpor akuntansiApp. Varian POS belum diputuskan. Revisi backup akuntansiApp = detik pembuatan.
 
 - Awalan No Bukti: `POS-` dan `USP-`. Impor menimpa baris berawalan itu dalam rentang tanggal berkas dan tidak menyentuh jurnal manual. Impor harus idempoten.
 - Checksum: SHA-256 atas `JSON.stringify([jurnal])` dengan urutan kunci `d,no,ak,db,kr,ket,kom` (`kom` dihilangkan bila kosong).

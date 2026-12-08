@@ -20,7 +20,7 @@
   };
   const $ = (s, r) => (r || document).querySelector(s);
   const angka = (v) => (v === '' || v == null ? 0 : Number(v));
-  const TABS = ['Slip', 'Anggota', 'Pinjaman', 'Kas Harian', 'Ekspor', 'Laporan', 'Impor', 'Pertukaran', 'Pengaturan'];
+  const TABS = ['Slip', 'Anggota', 'Pinjaman', 'Kas Harian', 'Laporan', 'Impor', 'Pertukaran', 'Pengaturan'];
 
   function pesan(t, galat) {
     const e = $('#pesan');
@@ -554,34 +554,6 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  function tabEkspor() {
-    const T = D().template;
-    let h = '<div class=k><h4>1. Acuan dari akuntansiApp</h4>';
-    if (T)
-      h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${T.periode.tahun}-${String(T.periode.bulan).padStart(2, '0')} · posisi saldo ${T.posisiSaldo}</p>`;
-    else
-      h +=
-        '<p class=no>Belum ada acuan. Di akuntansiApp (unit USP) unduh Backup, lalu impor di tab Pertukaran > Impor dari aplikasi lain.</p>';
-    h += '<p class=c>Template tidak lagi dimuat dari menu ini; COA dan pemetaan diambil dari backup akuntansiApp di tab Pertukaran.</p></div>';
-    if (!T) return h;
-    const bln = T.periode.tahun + '-' + String(T.periode.bulan).padStart(2, '0'),
-      akhir = new Date(Date.UTC(T.periode.tahun, T.periode.bulan, 0)).getUTCDate();
-    const dari = bln + '-01',
-      sampai = bln + '-' + String(akhir).padStart(2, '0');
-    const buka = L.hariBelumTutup(D(), dari, sampai);
-    h += `<div class=k data-f><h4>2. Buat berkas data USP</h4><div class=baris>${inp('Dari', 'dari', dari, 'date')}${inp('Sampai', 'sampai', sampai, 'date')}<button class=p data-a=ekspor>Periksa dan unduh</button></div>${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}</p>` : '<p class=ok>Semua hari bertransaksi sudah ditutup.</p>'}<p class=c>Berkas dibuat dari transaksi, tidak diketik. Impor di akuntansiApp bersifat idempoten dan tidak menyentuh jurnal manual.</p></div>`;
-    h += `<div class=k><h4>Riwayat ekspor</h4><table><tr>${kolom(['Batch', 'Rentang', 'Dibuat', 'Checksum'])}</tr>${
-      D()
-        .batch.slice()
-        .reverse()
-        .map(
-          (b) =>
-            `<tr><td class=c>${esc(b.idBatch.slice(0, 8))}</td><td>${b.dari} s.d. ${b.sampai}</td><td>${esc(b.dibuat.slice(0, 16))}</td><td class=c>${esc(b.checksum.slice(0, 12))}…</td></tr>`,
-        )
-        .join('') || '<tr><td colspan=4 class=c>Belum ada.</td></tr>'
-    }</table></div>`;
-    return h;
-  }
 
   function tabLaporan() {
     const t = D().trx,
@@ -632,9 +604,43 @@
     D().template = T;
     return true;
   }
+  /** Rentang berkas "untuk dibagikan": satu bulan penuh sesuai template (acuan dari akuntansiApp). */
+  function rentangBulan() {
+    const T = D().template;
+    if (!T) return null;
+    const bln = T.periode.tahun + '-' + String(T.periode.bulan).padStart(2, '0');
+    return { dari: bln + '-01', sampai: bln + '-' + String(new Date(Date.UTC(T.periode.tahun, T.periode.bulan, 0)).getUTCDate()).padStart(2, '0') };
+  }
+  function kotakBagikan() {
+    const T = D().template,
+      r = rentangBulan();
+    let h = '<div class=k><h4>Backup untuk dibagikan (jurnal saja, ke akuntansiApp)</h4>';
+    if (!T)
+      return (
+        h +
+        '<p class=no>Belum ada acuan dari akuntansiApp. Impor backup akuntansiApp di bagian "Impor dari aplikasi lain" di bawah.</p></div>'
+      );
+    const buka = L.hariBelumTutup(D(), r.dari, r.sampai);
+    h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${r.dari.slice(0, 7)} · posisi saldo ${T.posisiSaldo}</p>
+<p class=c>Berisi jurnal ringkas dan total kontrol bulan ${r.dari.slice(0, 7)}, <b>tanpa data per anggota dan tidak terenkripsi</b>. Dibuat dari transaksi, tidak diketik. Impor di akuntansiApp idempoten dan tidak menyentuh jurnal manual.</p>
+${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup kas hari itu dulu di tab Kas Harian.</p>` : '<p class=ok>Semua hari bertransaksi sudah ditutup.</p>'}
+<button class=p data-a=ekspor ${buka.length ? 'disabled' : ''}>Unduh backup untuk dibagikan</button>`;
+    h += `<h5>Riwayat berkas yang dibuat</h5><table><tr>${kolom(['Batch', 'Rentang', 'Dibuat', 'Checksum'])}</tr>${
+      D()
+        .batch.slice()
+        .reverse()
+        .map(
+          (b) =>
+            `<tr><td class=c>${esc(b.idBatch.slice(0, 8))}</td><td>${b.dari} s.d. ${b.sampai}</td><td>${esc(b.dibuat.slice(0, 16))}</td><td class=c>${esc(b.checksum.slice(0, 12))}…</td></tr>`,
+        )
+        .join('') || '<tr><td colspan=4 class=c>Belum ada.</td></tr>'
+    }</table></div>`;
+    return h;
+  }
   function tabPertukaran() {
     const T = D().acuan && D().acuan.akuntansi;
-    return `<div class=k><h4>Backup</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}). Berkas ini juga bahan kirim data; untuk mengembalikan data USP, gunakan Restore dari berkas ini.</p><button class=p data-a=backup>Unduh backup</button></div>
+    return `<div class=k><h4>Backup lengkap</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor akuntansiApp; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
+    ${kotakBagikan()}
     <div class=k><h4>Restore</h4><p class=c>Mengembalikan seluruh data USP dari backup USP sendiri. <b>Mengganti semua data di browser ini.</b> Backup aplikasi lain ditolak.</p><label>Berkas backup USP <input type=file accept=.json data-a=pulihkan></label></div>
     <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup akuntansiApp (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
   }
@@ -711,7 +717,6 @@
       Anggota: tabAnggota,
       Pinjaman: tabPinjaman,
       'Kas Harian': tabKas,
-      Ekspor: tabEkspor,
       Laporan: tabLaporan,
       Impor: tabImpor,
       Pertukaran: tabPertukaran,
@@ -828,7 +833,7 @@
           '',
         )}</table>${daftarMasalah(s.masalah)}<p><button data-a=batalImpor>Batalkan impor ini</button> <span class=c>hanya bisa selama belum ada transaksi atas anggota hasil impor</span></p>`;
     else {
-      h += `<p class=c>Berkas kartu anggota (.xlsx), misalnya KTAnggota.xlsx. Berkas dibaca di perangkat ini saja. Unduh cadangan di tab Pengaturan sebelum mengimpor.</p><div class=baris><label>Berkas Excel<input type=file accept=.xlsx data-a=berkasKartu></label>${x ? pilihanLembar(x, 'lembarKartu') : ''}</div>`;
+      h += `<p class=c>Berkas kartu anggota (.xlsx), misalnya KTAnggota.xlsx. Berkas dibaca di perangkat ini saja. Unduh backup lengkap di tab Pertukaran sebelum mengimpor.</p><div class=baris><label>Berkas Excel<input type=file accept=.xlsx data-a=berkasKartu></label>${x ? pilihanLembar(x, 'lembarKartu') : ''}</div>`;
       if (x) h += pratinjauKartu(x);
     }
     h +=
@@ -1049,7 +1054,8 @@
       );
     },
     async ekspor(el) {
-      const f = ambil(el);
+      const f = rentangBulan();
+      if (!f) return pesan('Impor acuan dari akuntansiApp dulu.', true);
       if (!confirm('Buat berkas data USP untuk ' + f.dari + ' s.d. ' + f.sampai + '?')) return;
       const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
       if (!r.ok) return pesan(r.galat, true);
@@ -1064,7 +1070,7 @@
         acuan: D().acuan || {},
       });
       unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
-      pesan('Berkas dibuat: ' + r.data.jurnal.length + ' baris jurnal');
+      pesan('Backup untuk dibagikan dibuat: ' + r.data.jurnal.length + ' baris jurnal');
       render();
     },
     param(el) {
