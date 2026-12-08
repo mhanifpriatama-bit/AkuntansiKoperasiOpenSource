@@ -163,7 +163,7 @@
           continue;
         }
         const d = await muat('d_' + k, await kripto.kunciDariMentah(app.kunci.RAW[k]));
-        app.data.units[k] = { rows: d ? d.rows : [], tgl: d ? 'lokal (browser ini)' : 'belum ada data' };
+        app.data.units[k] = Object.assign({}, d || {}, { rows: d ? d.rows : [], tgl: d ? 'lokal (browser ini)' : 'belum ada data' });
       }
     }
     app.tabs = KDMP.app.navigasi.daftarTab(u);

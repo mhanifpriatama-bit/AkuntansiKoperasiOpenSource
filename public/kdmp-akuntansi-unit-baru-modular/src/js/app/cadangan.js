@@ -7,11 +7,48 @@
   const kv = KDMP.storage.kv;
   const backup = KDMP.storage.backup;
 
+  /** Admin: template USP dan POS dari data unit yang terbaca di perangkat ini (lokal atau paket impor), periode mengikuti
+   *  bulan/tahun Konsolidasi. Id template dicatat di data Admin dan di kv 'acuan' agar unit mengenalinya saat mengimpor
+   *  berkas datanya. Unit tanpa data atau belum FIFO dilewati dengan pemberitahuan. */
+  async function templatAdmin() {
+    const app = KDMP.app.state,
+      t = {},
+      id = {},
+      lewat = [];
+    for (const u of KDMP.config.aplikasi.unit) {
+      const d = app.data.units && app.data.units[u];
+      if (!d || d.tgl === 'belum ada data') {
+        if (u === 'USP' || KDMP.core.unit.punyaPersediaan(u)) lewat.push(u + ': belum ada data di perangkat ini');
+        continue;
+      }
+      try {
+        if (u === 'USP') {
+          t.usp = KDMP.app.imporUsp.templatDari(u, d, app.data.tahun, app.data.bulan);
+          id[u] = t.usp.idTemplat;
+        } else if (KDMP.core.unit.punyaPersediaan(u)) {
+          t.pos = KDMP.app.imporPos.templatDari(u, d, app.data.tahun, app.data.bulan);
+          id[u] = t.pos.idTemplat;
+        }
+      } catch (e) {
+        lewat.push(u + ': ' + e.message);
+      }
+    }
+    if (lewat.length) alert('Template tidak ikut dalam backup untuk:\n' + lewat.join('\n'));
+    if (Object.keys(id).length) {
+      app.data.templatId = Object.assign({}, app.data.templatId);
+      Object.keys(id).forEach((u) => (app.data.templatId[u] = (app.data.templatId[u] || []).concat(id[u])));
+      await KDMP.app.simpan.saatIni();
+      await KDMP.app.acuan.tulisDariData();
+    }
+    return t;
+  }
+
   /** Template POS/USP untuk unit yang sedang terbuka (kosong bila tidak ada unit terbuka atau unitnya bukan POS/USP). */
   async function templatAktif() {
     const app = KDMP.app.state,
       t = {};
-    if (app.konsol || !app.unit || !app.data) return t;
+    if (app.konsol && app.data) return templatAdmin();
+    if (!app.unit || !app.data) return t;
     const pos = await KDMP.app.imporPos.buatTemplat().catch((e) => {
       alert('Template POS tidak ikut dalam backup: ' + e.message);
       return null;
@@ -101,5 +138,5 @@
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit };
+  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin };
 })(globalThis.KDMP);

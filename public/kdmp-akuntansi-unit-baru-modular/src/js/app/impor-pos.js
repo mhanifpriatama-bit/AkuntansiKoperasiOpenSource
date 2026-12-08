@@ -42,28 +42,34 @@
     return '<div id=posbox></div>';
   }
 
-  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
-  async function buatTemplat() {
-    if (!aktif()) return null;
-    if (!fifo())
-      throw new Error(
-        'POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".',
-      );
-    const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
-    const t = K().bangunTemplat({
-      unit: app.unit,
-      tahun: +app.data.tahun,
-      bulan: KDMP.app.bulan(),
-      rows: app.data.rows,
-      barang: KDMP.app.sub('pb'),
-      mutasi: KDMP.app.sub('pm'),
+  const idBaru = () => (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
+  const FIFO_PESAN =
+    'POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".';
+
+  /** Template POS dari data satu unit (dibuka unit itu sendiri atau oleh Admin). Melempar bila unit belum FIFO. */
+  function templatDari(unit, d, tahun, bulan) {
+    if (KDMP.core.persediaan.metodeUnit(d) !== 'FIFO') throw new Error(FIFO_PESAN);
+    const sub = d.sub || {};
+    return K().bangunTemplat({
+      unit,
+      tahun: +tahun,
+      bulan: +bulan,
+      rows: d.rows || [],
+      barang: sub.pb || [],
+      mutasi: sub.pm || [],
       coaDaftar: KDMP.core.coa.daftar,
       komponen: KDMP.config.komponenArusKas,
       koperasi: KDMP.config.aplikasi.namaLengkap,
       now: new Date().toISOString(),
-      idTemplat: id,
+      idTemplat: idBaru(),
     });
-    app.data.templatPos = (app.data.templatPos || []).concat(id);
+  }
+
+  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
+    const t = templatDari(app.unit, app.data, app.data.tahun, KDMP.app.bulan());
+    app.data.templatPos = (app.data.templatPos || []).concat(t.idTemplat);
     KDMP.app.simpan.jadwalkan();
     return t;
   }
@@ -162,5 +168,5 @@
     },
   });
 
-  KDMP.app.imporPos = { html, buatTemplat, proses };
+  KDMP.app.imporPos = { html, buatTemplat, templatDari, proses };
 })(globalThis.KDMP);

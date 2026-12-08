@@ -4549,11 +4549,48 @@ KDMP.config.konsolidasi={
   const kv = KDMP.storage.kv;
   const backup = KDMP.storage.backup;
 
+  /** Admin: template USP dan POS dari data unit yang terbaca di perangkat ini (lokal atau paket impor), periode mengikuti
+   *  bulan/tahun Konsolidasi. Id template dicatat di data Admin dan di kv 'acuan' agar unit mengenalinya saat mengimpor
+   *  berkas datanya. Unit tanpa data atau belum FIFO dilewati dengan pemberitahuan. */
+  async function templatAdmin() {
+    const app = KDMP.app.state,
+      t = {},
+      id = {},
+      lewat = [];
+    for (const u of KDMP.config.aplikasi.unit) {
+      const d = app.data.units && app.data.units[u];
+      if (!d || d.tgl === 'belum ada data') {
+        if (u === 'USP' || KDMP.core.unit.punyaPersediaan(u)) lewat.push(u + ': belum ada data di perangkat ini');
+        continue;
+      }
+      try {
+        if (u === 'USP') {
+          t.usp = KDMP.app.imporUsp.templatDari(u, d, app.data.tahun, app.data.bulan);
+          id[u] = t.usp.idTemplat;
+        } else if (KDMP.core.unit.punyaPersediaan(u)) {
+          t.pos = KDMP.app.imporPos.templatDari(u, d, app.data.tahun, app.data.bulan);
+          id[u] = t.pos.idTemplat;
+        }
+      } catch (e) {
+        lewat.push(u + ': ' + e.message);
+      }
+    }
+    if (lewat.length) alert('Template tidak ikut dalam backup untuk:\n' + lewat.join('\n'));
+    if (Object.keys(id).length) {
+      app.data.templatId = Object.assign({}, app.data.templatId);
+      Object.keys(id).forEach((u) => (app.data.templatId[u] = (app.data.templatId[u] || []).concat(id[u])));
+      await KDMP.app.simpan.saatIni();
+      await KDMP.app.acuan.tulisDariData();
+    }
+    return t;
+  }
+
   /** Template POS/USP untuk unit yang sedang terbuka (kosong bila tidak ada unit terbuka atau unitnya bukan POS/USP). */
   async function templatAktif() {
     const app = KDMP.app.state,
       t = {};
-    if (app.konsol || !app.unit || !app.data) return t;
+    if (app.konsol && app.data) return templatAdmin();
+    if (!app.unit || !app.data) return t;
     const pos = await KDMP.app.imporPos.buatTemplat().catch((e) => {
       alert('Template POS tidak ikut dalam backup: ' + e.message);
       return null;
@@ -4643,7 +4680,7 @@ KDMP.config.konsolidasi={
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit };
+  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin };
 })(globalThis.KDMP);
 
 </script>
@@ -4675,9 +4712,10 @@ KDMP.config.konsolidasi={
   async function tulisDariData() {
     if (!app.konsol || !app.data) return;
     const identitas = identitasDariData(app.data);
+    const templatId = app.data.templatId || {};
     const lama = await kv.get(KUNCI);
-    if (lama && JSON.stringify(lama.identitas) === JSON.stringify(identitas)) return;
-    await kv.set(KUNCI, { identitas, rev: Math.floor(Date.now() / 1000), waktu: new Date().toISOString() });
+    if (lama && JSON.stringify([lama.identitas, lama.templatId || {}]) === JSON.stringify([identitas, templatId])) return;
+    await kv.set(KUNCI, { identitas, templatId, rev: Math.floor(Date.now() / 1000), waktu: new Date().toISOString() });
   }
 
   /** Memasang identitas acuan ke data yang sedang terbuka (hanya di memori; tersimpan saat data disimpan). */
@@ -4686,6 +4724,12 @@ KDMP.config.konsolidasi={
     KOLOM.forEach((k) => {
       if (a.identitas[k]) app.data[k] = a.identitas[k];
     });
+    // Id template yang dibuat Admin untuk unit ini: berkas data unit dari template itu boleh diimpor.
+    const mine = (a.templatId || {})[app.unit];
+    if (Array.isArray(mine) && mine.length) {
+      const kunciData = app.unit === 'USP' ? 'templatUsp' : 'templatPos';
+      app.data[kunciData] = Array.from(new Set((app.data[kunciData] || []).concat(mine)));
+    }
     return true;
   }
 
@@ -5101,28 +5145,34 @@ KDMP.config.konsolidasi={
     return '<div id=posbox></div>';
   }
 
-  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
-  async function buatTemplat() {
-    if (!aktif()) return null;
-    if (!fifo())
-      throw new Error(
-        'POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".',
-      );
-    const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
-    const t = K().bangunTemplat({
-      unit: app.unit,
-      tahun: +app.data.tahun,
-      bulan: KDMP.app.bulan(),
-      rows: app.data.rows,
-      barang: KDMP.app.sub('pb'),
-      mutasi: KDMP.app.sub('pm'),
+  const idBaru = () => (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
+  const FIFO_PESAN =
+    'POS memakai metode FIFO. Ubah dulu di BP Persediaan > Master Barang > "Metode biaya persediaan".';
+
+  /** Template POS dari data satu unit (dibuka unit itu sendiri atau oleh Admin). Melempar bila unit belum FIFO. */
+  function templatDari(unit, d, tahun, bulan) {
+    if (KDMP.core.persediaan.metodeUnit(d) !== 'FIFO') throw new Error(FIFO_PESAN);
+    const sub = d.sub || {};
+    return K().bangunTemplat({
+      unit,
+      tahun: +tahun,
+      bulan: +bulan,
+      rows: d.rows || [],
+      barang: sub.pb || [],
+      mutasi: sub.pm || [],
       coaDaftar: KDMP.core.coa.daftar,
       komponen: KDMP.config.komponenArusKas,
       koperasi: KDMP.config.aplikasi.namaLengkap,
       now: new Date().toISOString(),
-      idTemplat: id,
+      idTemplat: idBaru(),
     });
-    app.data.templatPos = (app.data.templatPos || []).concat(id);
+  }
+
+  /** Template untuk POS (dikirim lewat backup KDMP Akuntansi). null bila unit tidak memakai POS; melempar bila belum FIFO. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
+    const t = templatDari(app.unit, app.data, app.data.tahun, KDMP.app.bulan());
+    app.data.templatPos = (app.data.templatPos || []).concat(t.idTemplat);
     KDMP.app.simpan.jadwalkan();
     return t;
   }
@@ -5221,7 +5271,7 @@ KDMP.config.konsolidasi={
     },
   });
 
-  KDMP.app.imporPos = { html, buatTemplat, proses };
+  KDMP.app.imporPos = { html, buatTemplat, templatDari, proses };
 })(globalThis.KDMP);
 
 </script>
@@ -5258,22 +5308,29 @@ KDMP.config.konsolidasi={
     return '<div id=uspbox></div>';
   }
 
-  /** Template untuk USP (dikirim lewat backup KDMP Akuntansi). null bila unit bukan USP. */
-  async function buatTemplat() {
-    if (!aktif()) return null;
-    const id = (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
-    const t = K().bangunTemplat({
-      unit: app.unit,
-      tahun: +app.data.tahun,
-      bulan: KDMP.app.bulan(),
-      rows: app.data.rows,
+  const idBaru = () => (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
+
+  /** Template USP dari data satu unit (dibuka unit itu sendiri atau oleh Admin). Tidak mengubah data apa pun. */
+  function templatDari(unit, d, tahun, bulan) {
+    const id = idBaru();
+    return K().bangunTemplat({
+      unit,
+      tahun: +tahun,
+      bulan: +bulan,
+      rows: d.rows || [],
       coaDaftar: KDMP.core.coa.daftar,
       komponen: KDMP.config.komponenArusKas,
       koperasi: KDMP.config.aplikasi.namaLengkap,
       now: new Date().toISOString(),
       idTemplat: id,
     });
-    app.data.templatUsp = (app.data.templatUsp || []).concat(id);
+  }
+
+  /** Template untuk USP (dikirim lewat backup KDMP Akuntansi). null bila unit bukan USP. */
+  async function buatTemplat() {
+    if (!aktif()) return null;
+    const t = templatDari(app.unit, app.data, app.data.tahun, KDMP.app.bulan());
+    app.data.templatUsp = (app.data.templatUsp || []).concat(t.idTemplat);
     KDMP.app.simpan.jadwalkan();
     return t;
   }
@@ -5366,7 +5423,7 @@ KDMP.config.konsolidasi={
     },
   });
 
-  KDMP.app.imporUsp = { html, buatTemplat, proses };
+  KDMP.app.imporUsp = { html, buatTemplat, templatDari, proses };
 })(globalThis.KDMP);
 
 </script>
@@ -5788,7 +5845,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
           continue;
         }
         const d = await muat('d_' + k, await kripto.kunciDariMentah(app.kunci.RAW[k]));
-        app.data.units[k] = { rows: d ? d.rows : [], tgl: d ? 'lokal (browser ini)' : 'belum ada data' };
+        app.data.units[k] = Object.assign({}, d || {}, { rows: d ? d.rows : [], tgl: d ? 'lokal (browser ini)' : 'belum ada data' });
       }
     }
     app.tabs = KDMP.app.navigasi.daftarTab(u);

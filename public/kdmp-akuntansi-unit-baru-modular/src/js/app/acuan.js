@@ -25,9 +25,10 @@
   async function tulisDariData() {
     if (!app.konsol || !app.data) return;
     const identitas = identitasDariData(app.data);
+    const templatId = app.data.templatId || {};
     const lama = await kv.get(KUNCI);
-    if (lama && JSON.stringify(lama.identitas) === JSON.stringify(identitas)) return;
-    await kv.set(KUNCI, { identitas, rev: Math.floor(Date.now() / 1000), waktu: new Date().toISOString() });
+    if (lama && JSON.stringify([lama.identitas, lama.templatId || {}]) === JSON.stringify([identitas, templatId])) return;
+    await kv.set(KUNCI, { identitas, templatId, rev: Math.floor(Date.now() / 1000), waktu: new Date().toISOString() });
   }
 
   /** Memasang identitas acuan ke data yang sedang terbuka (hanya di memori; tersimpan saat data disimpan). */
@@ -36,6 +37,12 @@
     KOLOM.forEach((k) => {
       if (a.identitas[k]) app.data[k] = a.identitas[k];
     });
+    // Id template yang dibuat Admin untuk unit ini: berkas data unit dari template itu boleh diimpor.
+    const mine = (a.templatId || {})[app.unit];
+    if (Array.isArray(mine) && mine.length) {
+      const kunciData = app.unit === 'USP' ? 'templatUsp' : 'templatPos';
+      app.data[kunciData] = Array.from(new Set((app.data[kunciData] || []).concat(mine)));
+    }
     return true;
   }
 
