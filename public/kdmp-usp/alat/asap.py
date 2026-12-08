@@ -23,7 +23,11 @@ with sync_playwright() as p:
       'komponenArusKas':[],'saldoReferensi':{'1.1.1.01':20000000,'1.1.1.02':0,'1.1.2.06':0,'1.1.3.05':0,'2.1.1.03':0,'3.1.1.01':0,'3.1.2.01':0,'2.1.1.05':0},
       'pemetaan':{'kasTunai':'1.1.1.01','bank':'1.1.1.02','kredit':'1.1.2.06','crk':'1.1.3.05','simpananPokok':'3.1.1.01','simpananWajib':'3.1.2.01','simpananSukarela':'2.1.1.03','jasaPinjaman':'4.1.3.02','provisi':'4.1.3.05','denda':'9.1.3.01','simapan':'2.1.1.05'}}
     open('/tmp/tpl-uji.json','w').write(json.dumps(T))
-    tab('Ekspor'); pg.set_input_files('input[type=file]', '/tmp/tpl-uji.json'); pg.wait_for_selector('text=T-UJI')
+    # acuan masuk lewat Pertukaran > Impor dari aplikasi lain (backup akuntansiApp berisi template USP)
+    bk = pg.evaluate("(T) => PERT.bangun({app: PERT.APP.akuntansi, rev: 1, milik: {kv: {meta: {}}, template: {usp: T}}}).then(JSON.stringify)", T)
+    tab('Pertukaran'); pg.set_input_files('[data-a=imporApp]', files=[{'name': 'backup-akuntansi.json', 'mimeType': 'application/json', 'buffer': bk.encode()}])
+    pg.wait_for_selector('text=diimpor')
+    tab('Ekspor'); pg.wait_for_selector('text=T-UJI')
     # anggota
     tab('Anggota'); pg.fill('input[name=no]', 'KMP-0123'); pg.fill('input[name=nama]', 'Siti Aminah'); pg.click('[data-a=anggotaBaru]')
     pg.wait_for_selector('text=KMP-0123')
