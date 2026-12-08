@@ -37,6 +37,17 @@ Pemakaian bagian oleh aplikasi lain:
 
 Jurnal berawalan `USP-` dan `POS-` tetap ada, kini disusun oleh KDMP Akuntansi dari transaksi yang diimpor. Impor tetap idempoten: baris berawalan itu dalam rentang tanggal berkas menimpa yang lama; jurnal manual tidak disentuh.
 
+## Backup USP tunggal (USUL, 9 Des 2026)
+
+Konsep pengurus: satu backup `kdmp_usp.ddmmyy.json` (`milik.sumber = usp`) berfungsi untuk Restore USP, input data KDMP Akuntansi, dan input data POS Sembako. ASUMSI (belum dijawab pengurus; jangan dianggap final):
+
+- Satu berkas lengkap, terenkripsi sandi USP. Menggantikan pasangan "Backup lengkap" dan "Backup untuk dibagikan" (keputusan Des 2026 sebelumnya berubah).
+- KDMP Akuntansi meminta sandi USP saat impor, lalu hanya membaca jurnal ringkas dan total kontrol (`dataKontrak`); data per anggota tidak disimpan.
+- POS hanya membaca daftar anggota (nomor, nama) agar nomor anggota sama.
+- Syarat satu bulan penuh dan tutup kas tetap berlaku untuk bagian jurnal yang dibaca Akuntansi.
+
+Langkah kerja: (1) USP menulis `sumber` dan nama berkas; (2) Akuntansi menerima sumber `usp`; (3) POS membaca anggota; masing-masing dengan uji.
+
 ## Pemilik data
 
 - **Daftar anggota dimiliki USP**; POS hanya membaca. Nomor anggota diisi manual di USP, unik tanpa membedakan huruf besar kecil, tidak berubah, dan tidak dipakai ulang (aturan CLAUDE.md tetap).
