@@ -2475,7 +2475,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       t = D().trx.filter((x) => x.tgl === tgl && x.jenis !== 'awal'),
       tutup = D().tutup[tgl];
     return `<div class=k data-f><div class=baris>${inp('Tanggal', 'tgl', tgl, 'date', 'data-a=tglKas')}</div>
-    <p>Saldo kas tunai menurut sistem sampai tanggal ini: <b>${rp(L.kasTunaiSampai(D(), tgl))}</b>${D().template ? '' : ' <span class=no>(saldo awal kas belum diketahui: muat template di tab Ekspor)</span>'} ${tutup ? `· <b class=ok>Ditutup oleh ${esc(tutup.kasir)}</b> (fisik ${rp(tutup.saldoFisik)}, selisih ${rp(tutup.selisih)})` : '· <span class=no>belum ditutup</span>'}</p></div>
+    <p>Saldo kas tunai menurut sistem sampai tanggal ini: <b>${rp(L.kasTunaiSampai(D(), tgl))}</b>${D().template ? '' : ' <span class=no>(saldo awal kas belum diketahui: impor template di tab Pertukaran)</span>'} ${tutup ? `· <b class=ok>Ditutup oleh ${esc(tutup.kasir)}</b> (fisik ${rp(tutup.saldoFisik)}, selisih ${rp(tutup.selisih)})` : '· <span class=no>belum ditutup</span>'}</p></div>
     ${
       tutup
         ? ''
@@ -2502,13 +2502,13 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   };
   function tabEkspor() {
     const T = D().template;
-    let h = `<div class=k><h4>1. Muat template dari akuntansiApp</h4><label>Berkas template (.json) <input type=file accept=.json data-a=template></label>`;
+    let h = '<div class=k><h4>1. Acuan dari akuntansiApp</h4>';
     if (T)
       h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${T.periode.tahun}-${String(T.periode.bulan).padStart(2, '0')} · posisi saldo ${T.posisiSaldo}</p>`;
     else
       h +=
-        '<p class=c>Belum ada template. Di akuntansiApp, buka tab Data pada unit USP lalu klik "Ekspor template USP".</p>';
-    h += '</div>';
+        '<p class=no>Belum ada acuan. Di akuntansiApp (unit USP) unduh Backup, lalu impor di tab Pertukaran > Impor dari aplikasi lain.</p>';
+    h += '<p class=c>Template tidak lagi dimuat dari menu ini; COA dan pemetaan diambil dari backup akuntansiApp di tab Pertukaran.</p></div>';
     if (!T) return h;
     const bln = T.periode.tahun + '-' + String(T.periode.bulan).padStart(2, '0'),
       akhir = new Date(Date.UTC(T.periode.tahun, T.periode.bulan, 0)).getUTCDate();
@@ -2993,22 +2993,6 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
         L.tutupKas(D(), { ...f, saldoFisik: f.saldoFisik === '' ? NaN : angka(f.saldoFisik) }, hariIni()),
         'Kas ditutup',
       );
-    },
-    async template(el) {
-      const b = el.files[0];
-      el.value = '';
-      if (!b) return;
-      let T;
-      try {
-        T = JSON.parse(await b.text());
-      } catch (e) {
-        return pesan('Bukan JSON yang valid.', true);
-      }
-      if (await muatTemplate(T)) {
-        await simpan();
-        pesan('Template dimuat');
-        render();
-      }
     },
     async ekspor(el) {
       const f = ambil(el);
