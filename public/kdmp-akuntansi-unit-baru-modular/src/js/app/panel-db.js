@@ -1,11 +1,11 @@
 /*
- * Panel "Database aplikasi" di bawah tab Data / Data Unit: simpan manual, titik pulih, dan pintasan COA.
+ * Panel "Database aplikasi" di bawah tab Data / Data Unit: simpan manual dan titik pulih.
  */
 (function (KDMP) {
   'use strict';
   const { $ } = KDMP.ui.dom;
   const { esc } = KDMP.core.format;
-  const { klik, ubah, arg } = KDMP.ui.aksi;
+  const { klik, arg } = KDMP.ui.aksi;
   const kv = KDMP.storage.kv;
   const tp = KDMP.storage.titikPulih;
   const app = KDMP.app.state;
@@ -32,10 +32,7 @@
     const kb = Math.round(JSON.stringify(Object.assign({}, app.data, { units: 0 })).length / 1024);
     const terakhir = KDMP.app.simpan.waktuTerakhir();
     return (
-      `<h4>Database aplikasi</h4><div class=bar><button class=p ${klik('simpan.manual')}>Simpan sekarang</button><button ${klik('titikPulih.buat')}>Buat titik pulih</button><span class=c>Terakhir tersimpan: ${terakhir || 'belum ada perubahan pada sesi ini'} · ukuran data ±${kb} KB · setiap perubahan otomatis tersimpan; Ctrl+S untuk simpan manual</span></div><div id=snl></div>` +
-      (app.konsol
-        ? ''
-        : `<h4>Master akun (COA)</h4><div class=bar><button ${klik('coa.ekspor')}>Ekspor COA</button><label class=btn>Impor COA dari Admin<input type=file accept=.json style=display:none ${ubah('coa.impor')}></label><span class=c>${KDMP.core.coa.daftar.length} akun dipakai unit ini. Perubahan COA dilakukan Admin di tab Master COA.</span></div>`)
+      `<h4>Database aplikasi</h4><div class=bar><button class=p ${klik('simpan.manual')}>Simpan sekarang</button><button ${klik('titikPulih.buat')}>Buat titik pulih</button><span class=c>Terakhir tersimpan: ${esc(terakhir || 'belum pernah')} · ${kb} KB</span></div><div id=snl></div>`
     );
   }
 
