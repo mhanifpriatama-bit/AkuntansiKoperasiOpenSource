@@ -1,5 +1,5 @@
 /*
- * Ekspor tampilan ke CSV dan Excel (.xls berbasis HTML). Ekspor membaca tabel yang sedang tampil di layar
+ * Ekspor tampilan ke Excel (.xls berbasis HTML), tampilan ini atau semua laporan. Ekspor membaca tabel yang sedang tampil di layar
  * (matriks()), sehingga isi berkas selalu sama dengan yang dilihat pengguna.
  */
 (function (KDMP) {
@@ -57,17 +57,6 @@
   }
 
   const judulKop = () => (KDMP.app.state.data.kop || '') + ' — ' + KDMP.app.state.konfig.name;
-
-  function csv() {
-    const app = KDMP.app.state;
-    const m = matriks();
-    if (!m.length) return alert('Tidak ada tabel untuk diekspor.');
-    const q = (x) => (/[;"\n]/.test(x + '') ? '"' + (x + '').replace(/"/g, '""') + '"' : x);
-    const r = [judulKop(), app.tab + ' — per ' + KDMP.ui.kop.tanggalLaporan(), '']
-      .map(q)
-      .concat(m.map((r) => r.v.map(q).join(';')));
-    simpanSebagai(namaBerkas(app.tab, 'csv'), new Blob(['﻿' + r.join('\r\n')], { type: 'text/csv' }));
-  }
 
   /** @param {Array<[string, Array]>} bagian  pasangan [judul, matriks] */
   function tulisExcel(bagian, nama) {
@@ -137,10 +126,6 @@
       excel();
       KDMP.ui.dom.tutupMenu(el);
     },
-    'ekspor.csv': (el) => {
-      csv();
-      KDMP.ui.dom.tutupMenu(el);
-    },
     'ekspor.excelSemua': (el) => {
       excelSemua();
       KDMP.ui.dom.tutupMenu(el);
@@ -151,5 +136,5 @@
     },
   });
 
-  KDMP.ui.ekspor = { matriks, csv, excel, excelSemua };
+  KDMP.ui.ekspor = { matriks, excel, excelSemua };
 })(globalThis.KDMP);

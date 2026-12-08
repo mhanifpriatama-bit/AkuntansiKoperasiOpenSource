@@ -16,6 +16,7 @@ const PERT = require('../src/js/core/pertukaran.js');
   as.ok((await PERT.periksa(teks, { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] })).ok, 'POS mengambil bagian template');
   as.ok(!(await PERT.periksa(teks.replace('Sembako', 'Lain'), { aksi: 'impor', app: PERT.APP.pos })).ok, 'checksum harus menolak berkas yang diubah');
   await ujiRestore();
+  await ujiSumber();
   await ujiBacaData();
   await ujiSimpanBersyarat();
   console.log('uji pertukaran KDMP Akuntansi lolos');
@@ -108,4 +109,20 @@ async function ujiSimpanBersyarat() {
   as.strictEqual(await kv.setJikaSama('d_USP', 'tabA', 'tabA2'), true);
   isi.clear();
   as.strictEqual(await kv.setJikaSama('d_USP', 'tabA2', 'x'), false, 'data terhapus tidak boleh ditulis ulang');
+}
+
+// Nama berkas, field sumber, dan irisan data per unit.
+async function ujiSumber() {
+  require('../src/js/namespace.js');
+  const KDMP = globalThis.KDMP;
+  KDMP.config.aplikasi = { idTeknis: { database: 'uji', backup: 'kdmp-full' } };
+  require('../src/js/storage/kv.js');
+  require('../src/js/storage/backup.js');
+  const { backup } = KDMP.storage;
+  as.strictEqual(backup.namaBerkas(new Date(2026, 11, 8)), 'kdmp_akuntansi.081226.json');
+  as.strictEqual(backup.namaBerkas(new Date(2027, 0, 2)), 'kdmp_akuntansi.020127.json');
+  as.strictEqual(backup.sumberUnit('USP'), 'akuntansi_usp');
+  as.strictEqual(backup.sumberUnit('Sembako'), 'akuntansi_sembako');
+  as.strictEqual(backup.sumberUnit('KONSOL'), 'akuntansi_admin');
+  as.strictEqual(backup.sumberUnit(null), 'akuntansi_admin');
 }
