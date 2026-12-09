@@ -1,6 +1,7 @@
 /*
  * Mesin POS: mengubah daftar transaksi menjadi mutasi stok (FIFO) dan jurnal harian sesuai kontrak v1.1.
  * Murni logika, tanpa DOM. Masukan: state {tpl, barang, pelanggan, pemasok, tx}. Keluaran: hitung(state).
+ * Id transaksi, pelanggan, dan pemasok baru = idUnik() (UUID v4, unik antar perangkat); id lama ('t5', 'p1') tetap sah. `urut` hanya penghitung lokal.
  *
  * Transaksi (semua punya id, tgl ISO, jenis):
  *   JUAL      {pelanggan?, item:[{k,q,harga}], tunai, bank, kredit}
@@ -61,7 +62,21 @@
     return { per, biaya, minus };
   }
 
-  const urutTx = (tx) => tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut));
+  /** Urutan pemrosesan: tanggal, lalu `urut` (penghitung lokal), lalu id (agar tetap pasti bila dua perangkat memakai `urut` sama). */
+  const urutTx = (tx) =>
+    tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+
+  /** Id unik antar perangkat (UUID v4) untuk transaksi, pelanggan, dan pemasok baru. `c` = objek crypto (bawaan globalThis.crypto). */
+  function idUnik(c) {
+    c = c || globalThis.crypto;
+    if (c.randomUUID) return c.randomUUID();
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
   const jumlahItem = (items, f) => items.reduce((s, x) => s + f(x), 0);
   const totalJual = (t) => jumlahItem(t.item, (x) => bulat(x.q * x.harga));
   /** Harga jual satu baris retur. Retur lama tidak menyimpan harga: dipakai harga baris pertama barang itu pada penjualan asal. */
@@ -717,6 +732,7 @@
   }
 
   POS.mesin = {
+    idUnik,
     hitung,
     fifo,
     KOM,

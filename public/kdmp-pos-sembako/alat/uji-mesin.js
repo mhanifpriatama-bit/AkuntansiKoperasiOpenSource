@@ -183,5 +183,24 @@ const K = globalThis.KDMP, P = globalThis.POS;
   as.ok(P.mesin.hitung(S).galat.some((g) => /Stok minus/.test(g)));
   S.tx.pop(); T({ tgl: '2027-01-12', jenis: 'JUAL', pelanggan: null, item: [{ k: 'BRS-5KG', q: 1, harga: 70000 }], tunai: 1, bank: 0, kredit: 0 });
   as.ok(P.mesin.hitung(S).galat.some((g) => /tidak sama dengan total/.test(g)));
+  // --- id unik antar perangkat
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const ids = new Set(Array.from({ length: 2000 }, () => P.mesin.idUnik()));
+  as.strictEqual(ids.size, 2000, 'id harus unik');
+  [...ids].slice(0, 20).forEach((i) => as.ok(UUID.test(i), 'format UUID v4: ' + i));
+  const tanpaUuid = { getRandomValues: (b) => globalThis.crypto.getRandomValues(b) };
+  as.ok(UUID.test(P.mesin.idUnik(tanpaUuid)), 'cadangan tanpa randomUUID tetap UUID v4');
+  // transaksi ber-id UUID: rujukan retur, FIFO, dan urutan tidak bergantung pada bentuk id lama
+  const U2 = (() => { const s = JSON.parse(JSON.stringify({ tpl: S.tpl, barang: S.barang, pelanggan: S.pelanggan, pemasok: S.pemasok, tx: [] })); return s; })();
+  const idB = P.mesin.idUnik(), idJ = P.mesin.idUnik(), idR = P.mesin.idUnik();
+  U2.tx.push({ id: idB, urut: 1, tgl: '2027-01-05', jenis: 'BELI', pemasok: 's1', faktur: 'X1', item: [{ k: 'BRS-5KG', q: 30, h: 66000 }], cara: 'kredit' });
+  U2.tx.push({ id: idJ, urut: 2, tgl: '2027-01-05', jenis: 'JUAL', pelanggan: null, item: [{ k: 'BRS-5KG', q: 10, harga: 70000 }], tunai: 700000, bank: 0, kredit: 0 });
+  U2.tx.push({ id: idR, urut: 3, tgl: '2027-01-06', jenis: 'RJUAL', ref: idJ, pelanggan: null, item: [{ k: 'BRS-5KG', q: 1 }], cara: 'tunai' });
+  const HU = P.mesin.hitung(U2);
+  as.deepStrictEqual(HU.galat, [], JSON.stringify(HU.galat));
+  // dua perangkat dengan `urut` sama pada tanggal sama: hasil tidak bergantung urutan larik
+  const A1 = { id: 'aaa', urut: 1, tgl: '2027-01-12', jenis: 'SETOR', jumlah: 100 }, B1 = { id: 'bbb', urut: 1, tgl: '2027-01-12', jenis: 'SETOR', jumlah: 200 };
+  const J = (tx) => JSON.stringify(P.mesin.hitung({ ...U2, tx: [...U2.tx, ...tx] }).jurnal);
+  as.strictEqual(J([A1, B1]), J([B1, A1]), 'urutan harus pasti walau urut sama');
   console.log('uji mesin POS lolos');
 })().catch((e) => { console.error('GAGAL', e); process.exit(1); });

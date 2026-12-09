@@ -78,8 +78,8 @@
       toast(ditolak, true);
       return false;
     }
-    t.id = 't' + ++S.seq;
-    t.urut = S.seq;
+    t.id = POS.mesin.idUnik();
+    t.urut = ++S.seq;
     S.tx.push(t);
     const h = U.hasil();
     if (h.galat.length) {

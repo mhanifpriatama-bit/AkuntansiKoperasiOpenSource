@@ -114,11 +114,7 @@ ${S.pemasok
       simpan();
       if (U.pos() === 'Pengaturan') U.render();
     });
-  const idBaru = (a) => {
-    const S = U.s();
-    S.seq++;
-    return a + S.seq;
-  };
+  const idBaru = () => POS.mesin.idUnik();
   A['m.tambahB'] = () => {
     U.s().barang.push({ k: 'BRG-' + (U.s().barang.length + 1), n: '', akun: '', harga: 0, hargaBeli: 0 });
     simpan();
@@ -207,7 +203,7 @@ ${S.pemasok
   };
   R['Riwayat Transaksi'] = () => {
     const S = U.s();
-    const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut));
+    const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
     return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${esc(ringkas(t))}</td><td><button class=k data-a="r.hapus" data-id="${esc(t.id)}">hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
   };
   A['r.hapus'] = (el) => {
@@ -304,7 +300,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
       } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 });
     });
     if (!S.pemasok.length)
-      S.pemasok.push({ id: 's' + ++S.seq, nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
+      S.pemasok.push({ id: POS.mesin.idUnik(), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };
     return true;
   }
