@@ -50,11 +50,11 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__pos=pos; return 'siap';})()`);
     as.strictEqual(hasilSiap, 'siap');
     await js(`KDMP.app.navigasi.pergi('Data'); 1`);
-    as.ok((await js(teks('#m'))).includes('Backup, Restore, dan Impor'), 'panel pertukaran tidak tampil di tab Data');
+    as.ok((await js(teks('#m'))).includes('Backup dan Restore - Impor'), 'panel pertukaran tidak tampil di tab Data');
     // Impor lewat input berkas sungguhan (dispatch change dengan File)
     const pilihMentah = (isi, nama, aksi) => js(`(function(){var i=document.querySelector('[data-aksi-ubah="${aksi}"]');var dt=new DataTransfer();dt.items.add(new File([${isi}],'${nama}',{type:'application/json'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
     // Berkas pertukaran sungguhan: data kontrak POS dibungkus PERT.bangun (app kdmp-pos)
-    const pilihBerkas = async (objek, nama, appId) => { await js(`(async function(){window.__bk=JSON.stringify(await PERT.bangun({app:'${appId || 'kdmp-pos'}',rev:1,milik:{dataKontrak:${objek}}}));return 1})()`); return pilihMentah('window.__bk', nama, 'pertukaran.impor'); };
+    const pilihBerkas = async (objek, nama, appId) => { await js(`(async function(){window.__bk=JSON.stringify(await PERT.bangun({app:'${appId || 'kdmp-pos'}',rev:1,milik:{dataKontrak:${objek}}}));return 1})()`); return pilihMentah('window.__bk', nama, 'pertukaran.restoreImpor'); };
     await pilihBerkas('window.__pos', 'data.json'); await tidur(800);
     let kotak = await js(teks('#posbox'));
     as.ok(kotak.includes('Pratinjau impor') && kotak.includes('Terapkan impor') && !/galat — impor ditolak/.test(kotak), 'pratinjau: ' + kotak.slice(0, 200));
@@ -84,7 +84,7 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     await js(`KDMP.app.navigasi.pergi('Neraca'); 1`);
     // Pertukaran: penyaring berkas keliru. Berkas data kontrak mentah (tanpa pembungkus) ditolak
     await js(`KDMP.app.navigasi.pergi('Data'); 1`);
-    await pilihMentah('JSON.stringify(window.__pos)', 'mentah.json', 'pertukaran.impor'); await tidur(600);
+    await pilihMentah('JSON.stringify(window.__pos)', 'mentah.json', 'pertukaran.restoreImpor'); await tidur(600);
     as.ok((await js(teks('#imporbox'))).includes('bukan berkas pertukaran'), 'berkas mentah harus ditolak: ' + await js(teks('#imporbox')));
     // Berkas dari USP tidak boleh masuk ke unit Sembako
     await pilihBerkas('window.__pos', 'usp.json', 'kdmp-usp'); await tidur(600);

@@ -33,6 +33,7 @@ node alat/cek-kembar.cjs                       # dari akar: salinan pertukaran.j
 cd public/kdmp-akuntansi-unit-baru-modular && python3 build.py
 node alat/uji-asap.js file://$PWD/dist/kdmp-akuntansi.html 9331
 node alat/uji-impor-pos.js file://$PWD/dist/kdmp-akuntansi.html 9351
+node alat/uji-template-admin.js file://$PWD/dist/kdmp-akuntansi.html 9361   # hapus /tmp/smoke-9361 bila diulang
 cd public/kdmp-usp && python3 alat/asap.py     # butuh playwright + /usr/bin/google-chrome; lalu node alat/uji-silang.js
 ```
 
@@ -49,6 +50,7 @@ KDMP Akuntansi mengekspor **template** (akun, komponen arus kas, saldo awal, pem
 Rancangan: `docs/rancangan-pertukaran-data.md`. Di KDMP Akuntansi hanya ada tiga aksi: **Backup**, **Restore**, **Impor** (tab Data dan Konsolidasi).
 
 - Nama berkas backup KDMP Akuntansi: `kdmp_akuntansi.ddmmyy.json` (tanggal sistem otomatis). Field `milik.sumber` membedakan asal: `akuntansi_admin` (seluruh database; juga untuk berkas tanpa sumber), `akuntansi_usp`, `akuntansi_sembako` (irisan unit), kelak `usp` dan `pos`. Restore di unit hanya menerima sumber unit itu dan hanya mengganti data unit itu; Admin merestore seluruh database. Data acuan (identitas, logo, COA tambahan) disimpan terbuka di kv `acuan`; unit mengimpornya dari berkas Admin lewat dialog setelah login, kecuali perangkat dipakai bersama Bendahara (acuan sudah ada). Menu "Ekspor" di KDMP Akuntansi hanya Excel.
+- Template dari mode Admin: Backup di mode Admin memuat `template.usp` dan `template.pos` yang dihitung dari data unit di perangkat Bendahara (periode = bulan/tahun Konsolidasi), satu berkas untuk semua. Id template dicatat di data Admin dan kv `acuan.templatId`; unit mengenalinya saat memasang acuan. Sandi hanya pemisah tugas pengisian, bukan rahasia antarunit.
 - Backup KDMP Akuntansi = berkas pertukaran `app: kdmp-akuntansi`, `milik = {kv, template?}`. `template = {pos?, usp?}` dibuat dari unit yang sedang terbuka (menggantikan menu "Ekspor template POS/USP"). Berkas lama `kdmp-full` masih bisa direstore dan dibaca Konsolidasi.
 - Restore hanya dari backup KDMP Akuntansi. Impor hanya dari berkas POS/USP dan hanya membaca `milik.dataKontrak` (isi sama dengan berkas data kontrak v1, jadi checksum, No Bukti, dan idempotensi tidak berubah).
 - Berkas data POS/USP untuk KDMP Akuntansi dibungkus pertukaran (`milik: {dataKontrak}`). USP: tab Pertukaran punya **Backup lengkap** (terenkripsi, hanya untuk Restore) dan **Backup untuk dibagikan** (jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, semua hari bertransaksi wajib sudah tutup kas; keputusan pengurus Des 2026). Backup USP lengkap tidak bisa diimpor KDMP Akuntansi. Varian POS belum diputuskan. Revisi backup KDMP Akuntansi = detik pembuatan.
