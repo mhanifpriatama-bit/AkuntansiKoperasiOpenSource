@@ -67,6 +67,7 @@ header{position:relative}
 /*
  * Mesin POS: mengubah daftar transaksi menjadi mutasi stok (FIFO) dan jurnal harian sesuai kontrak v1.1.
  * Murni logika, tanpa DOM. Masukan: state {tpl, barang, pelanggan, pemasok, tx}. Keluaran: hitung(state).
+ * Id transaksi, pelanggan, dan pemasok baru = idUnik() (UUID v4, unik antar perangkat); id lama ('t5', 'p1') tetap sah. `urut` hanya penghitung lokal.
  *
  * Transaksi (semua punya id, tgl ISO, jenis):
  *   JUAL      {pelanggan?, item:[{k,q,harga}], tunai, bank, kredit}
@@ -127,7 +128,21 @@ header{position:relative}
     return { per, biaya, minus };
   }
 
-  const urutTx = (tx) => tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut));
+  /** Urutan pemrosesan: tanggal, lalu `urut` (penghitung lokal), lalu id (agar tetap pasti bila dua perangkat memakai `urut` sama). */
+  const urutTx = (tx) =>
+    tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+
+  /** Id unik antar perangkat (UUID v4) untuk transaksi, pelanggan, dan pemasok baru. `c` = objek crypto (bawaan globalThis.crypto). */
+  function idUnik(c) {
+    c = c || globalThis.crypto;
+    if (c.randomUUID) return c.randomUUID();
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
   const jumlahItem = (items, f) => items.reduce((s, x) => s + f(x), 0);
   const totalJual = (t) => jumlahItem(t.item, (x) => bulat(x.q * x.harga));
   /** Harga jual satu baris retur. Retur lama tidak menyimpan harga: dipakai harga baris pertama barang itu pada penjualan asal. */
@@ -783,6 +798,7 @@ header{position:relative}
   }
 
   POS.mesin = {
+    idUnik,
     hitung,
     fifo,
     KOM,
@@ -1735,8 +1751,8 @@ header{position:relative}
       toast(ditolak, true);
       return false;
     }
-    t.id = 't' + ++S.seq;
-    t.urut = S.seq;
+    t.id = POS.mesin.idUnik();
+    t.urut = ++S.seq;
     S.tx.push(t);
     const h = U.hasil();
     if (h.galat.length) {
@@ -2975,7 +2991,7 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
     if (!n) return U.toast('Isi nama.', true);
     if (d.jenis === 'pemasok') {
       if (S.pemasok.some((p) => sama(p.nama.trim(), n))) return U.toast('Nama pemasok sudah ada.', true);
-      const p = { id: 's' + ++S.seq, nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
+      const p = { id: POS.mesin.idUnik(), nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
       S.pemasok.push(p);
       POS.simpan.jadwalkan(S);
       k.pemasok = p.id;
@@ -3390,11 +3406,7 @@ ${S.pemasok
       simpan();
       if (U.pos() === 'Pengaturan') U.render();
     });
-  const idBaru = (a) => {
-    const S = U.s();
-    S.seq++;
-    return a + S.seq;
-  };
+  const idBaru = () => POS.mesin.idUnik();
   A['m.tambahB'] = () => {
     U.s().barang.push({ k: 'BRG-' + (U.s().barang.length + 1), n: '', akun: '', harga: 0, hargaBeli: 0 });
     simpan();
@@ -3483,7 +3495,7 @@ ${S.pemasok
   };
   R['Riwayat Transaksi'] = () => {
     const S = U.s();
-    const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut));
+    const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
     return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${esc(ringkas(t))}</td><td><button class=k data-a="r.hapus" data-id="${esc(t.id)}">hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
   };
   A['r.hapus'] = (el) => {
@@ -3580,7 +3592,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
       } else S.barang.push({ k: b.k, n: b.n, akun: b.akun, harga: 0, hargaBeli: 0 });
     });
     if (!S.pemasok.length)
-      S.pemasok.push({ id: 's' + ++S.seq, nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
+      S.pemasok.push({ id: POS.mesin.idUnik(), nama: 'Pemasok umum', akun: t.pemetaan.utangUsaha, saldoAwal: 0 });
     F.ekspor = { dari: '', sampai: '' };
     return true;
   }
