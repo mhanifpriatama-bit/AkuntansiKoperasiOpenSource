@@ -2399,6 +2399,398 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
+ * Skema database bersama KDMP dan format berkas kdmp-db: daftar bagian (pemilik, kelas rahasia, jenis), pembuatan berkas,
+ * dan pemeriksaan berkas. Logika murni tanpa DOM dan tanpa penyimpanan, bisa diuji di Node.
+ * Modul ini sama di tiga aplikasi; bila diubah, ubah ketiganya bersama-sama (dicek alat/cek-kembar.cjs).
+ * Rancangan (USUL): docs/rancangan-database.md bagian 3, 5, 6.
+ *
+ *   infoBagian(nama)         -> {nama, dasar, unit, pemilik, kelas, jenis} atau null bila nama tidak dikenal
+ *   idPerangkat()            -> UUID baru untuk perangkat ini (disimpan lokal, tidak ikut backup bersama)
+ *   bangunBagian(o)          -> bagian berkas {nama, pemilik, rev, basis?, rentang?, isi | terenkripsi, checksum} (async)
+ *   bangunBerkas(o)          -> berkas {penanda, format, dibuat, app, perangkat, bagian, checksum} (async)
+ *   periksa(teks, o)         -> {ok, galat[], peringatan[], berkas}; aksi 'restore' | 'impor' (async)
+ *   bagianDariPertukaran1(b) -> bagian ringkasan.usp / ringkasan.pos dari berkas kdmp-pertukaran format 1 (async)
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat();
+  else root.DBS = buat();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const PENANDA = 'kdmp-db',
+    FORMAT = 2,
+    BATAS_HARI = 7;
+  const APP = { usp: 'kdmp-usp', pos: 'kdmp-pos', akuntansi: 'kdmp-akuntansi' };
+  const NAMA = { 'kdmp-usp': 'USP', 'kdmp-pos': 'POS Sembako', 'kdmp-akuntansi': 'KDMP Akuntansi' };
+  const KELAS = { terbuka: 'terbuka', internal: 'internal', sensitif: 'sensitif' };
+
+  /**
+   * Bagian dasar. jenis: 'master' (data acuan, satu penulis), 'transaksi' (tambah-saja, bisa disatukan per id),
+   * 'turunan' (dihitung pemilik dari bagian lain, dipakai pihak lain). berunit = nama bagian berakhiran .<unit>.
+   */
+  const DASAR = {
+    koperasi: { pemilik: APP.akuntansi, kelas: KELAS.terbuka, jenis: 'master' },
+    akun: { pemilik: APP.akuntansi, kelas: KELAS.terbuka, jenis: 'master' },
+    anggota: { pemilik: APP.usp, kelas: KELAS.sensitif, jenis: 'master' },
+    'anggota.ringkas': { pemilik: APP.usp, kelas: KELAS.internal, jenis: 'turunan' },
+    simpanpinjam: { pemilik: APP.usp, kelas: KELAS.sensitif, jenis: 'transaksi' },
+    'ringkasan.usp': { pemilik: APP.usp, kelas: KELAS.internal, jenis: 'turunan' },
+    dagang: { pemilik: APP.pos, kelas: KELAS.internal, jenis: 'transaksi' },
+    'ringkasan.pos': { pemilik: APP.pos, kelas: KELAS.internal, jenis: 'turunan' },
+    buku: { pemilik: APP.akuntansi, kelas: KELAS.internal, jenis: 'transaksi', berunit: true },
+    posting: { pemilik: APP.akuntansi, kelas: KELAS.internal, jenis: 'transaksi' },
+  };
+  const POLA_UNIT = /^(admin|[A-Za-z][A-Za-z0-9]{1,15})$/;
+
+  /** Keterangan satu nama bagian, mis. 'buku.USP' -> dasar 'buku', unit 'USP'. null bila tidak dikenal. */
+  function infoBagian(nama) {
+    if (typeof nama !== 'string') return null;
+    let dasar = nama,
+      unit = null;
+    if (Object.prototype.hasOwnProperty.call(DASAR, dasar)) {
+      if (DASAR[dasar].berunit) return null; // bagian berunit wajib memakai akhiran .<unit>
+    } else {
+      const i = nama.indexOf('.');
+      dasar = i > 0 ? nama.slice(0, i) : nama;
+      unit = i > 0 ? nama.slice(i + 1) : null;
+      const d = Object.prototype.hasOwnProperty.call(DASAR, dasar) ? DASAR[dasar] : null;
+      if (!d || !d.berunit || !unit || !POLA_UNIT.test(unit)) return null;
+    }
+    const d = DASAR[dasar];
+    return { nama, dasar, unit, pemilik: d.pemilik, kelas: d.kelas, jenis: d.jenis };
+  }
+
+  /** SHA-256 heksadesimal dari teks (Web Crypto). */
+  async function sha256(teks) {
+    const h = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+    return Array.from(new Uint8Array(h))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  /** Urutan kunci tetap, supaya dua objek berisi sama dianggap sama. */
+  function stabil(x) {
+    if (Array.isArray(x)) return '[' + x.map(stabil).join(',') + ']';
+    if (x && typeof x === 'object')
+      return (
+        '{' +
+        Object.keys(x)
+          .sort()
+          .filter((k) => x[k] !== undefined)
+          .map((k) => JSON.stringify(k) + ':' + stabil(x[k]))
+          .join(',') +
+        '}'
+      );
+    return JSON.stringify(x);
+  }
+
+  const idPerangkat = () => globalThis.crypto.randomUUID();
+  const checksumBagian = (b) =>
+    sha256(stabil([b.nama, b.pemilik, b.rev, b.basis, b.rentang, b.isi === undefined ? null : b.isi, b.terenkripsi === undefined ? null : b.terenkripsi]));
+
+  /**
+   * Membuat satu bagian. o = {nama, rev, basis?, rentang?, isi | terenkripsi}. Bagian sensitif wajib terenkripsi,
+   * bagian lain wajib terbuka. rev = bilangan bulat tidak negatif (penghitung, bukan jam).
+   */
+  async function bangunBagian(o) {
+    const info = infoBagian(o && o.nama);
+    if (!info) throw new Error('Bagian tidak dikenal: ' + (o && o.nama));
+    if (!Number.isInteger(o.rev) || o.rev < 0) throw new Error('rev harus bilangan bulat tidak negatif: ' + o.nama);
+    if (info.kelas === KELAS.sensitif) {
+      if (o.terenkripsi === undefined || o.isi !== undefined)
+        throw new Error('Bagian sensitif harus terenkripsi dan tanpa isi terbuka: ' + o.nama);
+    } else if (o.isi === undefined || o.terenkripsi !== undefined)
+      throw new Error('Bagian ' + info.kelas + ' harus berisi terbuka: ' + o.nama);
+    const b = { nama: o.nama, pemilik: info.pemilik, rev: o.rev };
+    if (o.basis !== undefined) b.basis = o.basis;
+    if (o.rentang !== undefined) b.rentang = o.rentang;
+    if (o.isi !== undefined) b.isi = o.isi;
+    else b.terenkripsi = o.terenkripsi;
+    b.checksum = await checksumBagian(b);
+    return b;
+  }
+
+  const checksumBerkas = (b) =>
+    sha256(stabil([b.penanda, b.format, b.dibuat, b.app, b.perangkat, b.bagian.map((x) => x.checksum)]));
+
+  /** Membuat berkas. o = {app, perangkat, bagian: [hasil bangunBagian], dibuat?}. */
+  async function bangunBerkas(o) {
+    if (!Object.values(APP).includes(o.app)) throw new Error('Aplikasi tidak dikenal: ' + o.app);
+    if (!o.perangkat) throw new Error('perangkat wajib diisi');
+    if (!Array.isArray(o.bagian) || !o.bagian.length) throw new Error('Berkas tanpa bagian');
+    const nama = new Set();
+    o.bagian.forEach((x) => {
+      if (nama.has(x.nama)) throw new Error('Bagian ganda: ' + x.nama);
+      nama.add(x.nama);
+    });
+    const b = {
+      penanda: PENANDA,
+      format: FORMAT,
+      dibuat: o.dibuat || new Date().toISOString(),
+      app: o.app,
+      perangkat: o.perangkat,
+      bagian: o.bagian,
+    };
+    b.checksum = await checksumBerkas(b);
+    return b;
+  }
+
+  const hari = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
+
+  /**
+   * Memeriksa teks berkas: JSON, penanda, format, aplikasi asal, setiap bagian (nama, pemilik, kelas rahasia, isi,
+   * checksum), checksum berkas, lalu kecocokan aksi. o = {aksi: 'restore'|'impor', app, revLokal?: {nama: rev},
+   * sekarang?, batasHari?}. Restore hanya dari berkas aplikasi sendiri, impor hanya dari aplikasi lain.
+   */
+  async function periksa(teks, o) {
+    const galat = [],
+      peringatan = [],
+      hasil = (berkas) => ({ ok: galat.length === 0, galat, peringatan, berkas: galat.length ? null : berkas });
+    let b;
+    try {
+      b = JSON.parse(teks);
+    } catch (e) {
+      galat.push('Berkas bukan JSON yang valid.');
+      return hasil();
+    }
+    if (!b || b.penanda !== PENANDA) {
+      galat.push('Ini bukan berkas database KDMP (kdmp-db).');
+      return hasil();
+    }
+    if (typeof b.format !== 'number' || b.format < 1) {
+      galat.push('Versi format berkas tidak valid.');
+      return hasil();
+    }
+    if (b.format > FORMAT) {
+      galat.push('Berkas dibuat oleh versi aplikasi yang lebih baru (format ' + b.format + '). Perbarui aplikasi ini lebih dulu.');
+      return hasil();
+    }
+    if (!Object.values(APP).includes(b.app)) {
+      galat.push('Aplikasi asal berkas tidak dikenal.');
+      return hasil();
+    }
+    if (typeof b.perangkat !== 'string' || !b.perangkat || !Array.isArray(b.bagian) || !b.bagian.length) {
+      galat.push('Berkas tidak lengkap (perangkat atau bagian kosong).');
+      return hasil();
+    }
+    const ada = new Set();
+    for (const x of b.bagian) {
+      const info = infoBagian(x && x.nama);
+      if (!info) {
+        galat.push('Bagian tidak dikenal: ' + (x && x.nama) + '.');
+        continue;
+      }
+      if (ada.has(x.nama)) galat.push('Bagian ganda: ' + x.nama + '.');
+      ada.add(x.nama);
+      if (x.pemilik !== info.pemilik) galat.push('Pemilik bagian ' + x.nama + ' tidak sesuai skema.');
+      if (!Number.isInteger(x.rev) || x.rev < 0) galat.push('rev bagian ' + x.nama + ' tidak valid.');
+      if (info.kelas === KELAS.sensitif) {
+        if (x.terenkripsi === undefined || x.isi !== undefined)
+          galat.push('Bagian sensitif ' + x.nama + ' harus terenkripsi dan tidak boleh terbuka.');
+      } else if (x.isi === undefined || x.terenkripsi !== undefined) galat.push('Bagian ' + x.nama + ' harus berisi terbuka.');
+      if (!galat.length && (await checksumBagian(x)) !== x.checksum) galat.push('Checksum bagian ' + x.nama + ' tidak cocok: berkas rusak atau diubah.');
+    }
+    if (galat.length) return hasil();
+    if ((await checksumBerkas(b)) !== b.checksum) {
+      galat.push('Checksum berkas tidak cocok: berkas rusak atau diubah.');
+      return hasil();
+    }
+    if (o.aksi === 'restore' && b.app !== o.app)
+      galat.push('Ini backup ' + NAMA[b.app] + ', bukan backup ' + NAMA[o.app] + '. Restore hanya dari backup aplikasi sendiri; gunakan Impor untuk berkas aplikasi lain.');
+    if (o.aksi === 'impor' && b.app === o.app)
+      galat.push('Ini backup ' + NAMA[b.app] + ' sendiri. Gunakan Restore untuk mengembalikannya; Impor hanya untuk berkas aplikasi lain.');
+    if (galat.length) return hasil();
+    if (o.aksi === 'restore' && o.revLokal)
+      b.bagian.forEach((x) => {
+        if (Number.isInteger(o.revLokal[x.nama]) && x.rev < o.revLokal[x.nama])
+          peringatan.push('Bagian ' + x.nama + ' di berkas lebih lama dari data sekarang (rev ' + x.rev + ' < ' + o.revLokal[x.nama] + '). Restore dapat menghilangkan data yang lebih baru.');
+      });
+    if (o.aksi === 'impor') {
+      const sk = o.sekarang || new Date().toISOString(),
+        u = hari(b.dibuat, sk);
+      if (u > (o.batasHari || BATAS_HARI))
+        peringatan.push('Berkas ini dibuat ' + u + ' hari lalu. Minta berkas terbaru dari ' + NAMA[b.app] + ' bila perlu.');
+    }
+    return hasil(b);
+  }
+
+  /**
+   * Bagian ringkasan.usp / ringkasan.pos dari berkas kdmp-pertukaran format 1 yang memuat milik.dataKontrak.
+   * Berkas yang sudah diperiksa pemanggil (PERT.periksa). null bila bukan berkas data USP/POS.
+   */
+  async function bagianDariPertukaran1(b) {
+    const nama = b && { 'kdmp-usp': 'ringkasan.usp', 'kdmp-pos': 'ringkasan.pos' }[b.app];
+    const dk = b && b.milik && b.milik.dataKontrak;
+    if (!nama || !dk || typeof dk !== 'object') return null;
+    return bangunBagian({ nama, rev: b.rev | 0, rentang: dk.periode, isi: dk });
+  }
+
+  return {
+    PENANDA,
+    FORMAT,
+    BATAS_HARI,
+    APP,
+    NAMA,
+    KELAS,
+    infoBagian,
+    idPerangkat,
+    bangunBagian,
+    bangunBerkas,
+    periksa,
+    bagianDariPertukaran1,
+    stabil,
+    sha256,
+  };
+});
+
+</script>
+<script>
+/*
+ * Aturan penggabungan database bersama KDMP: rencana impor per bagian, penyatuan daftar transaksi per id (penanda
+ * dibatalkan menang), dan penanda konflik nomor anggota. Logika murni tanpa DOM dan tanpa penyimpanan, bisa diuji di Node.
+ * Butuh db-skema.js (dimuat lebih dulu). Modul ini sama di tiga aplikasi; bila diubah, ubah ketiganya bersama-sama.
+ * Rancangan (USUL): docs/rancangan-database.md bagian 7.
+ *
+ *   rencanaImpor(lokal, berkas, o) -> {rencana: [{nama, aksi, alasan}], ringkasan}; lokal = {nama: {rev, checksum}}, o = {app}
+ *   gabungDaftar(lokal, masuk, o)  -> {baru, sama, beda, diubah, ditolak}; penyatuan per id, o = {tutup?, kunciTgl?}
+ *   konflikAnggota(lokal, masuk)   -> nomor anggota sama (tanpa beda huruf) untuk id berbeda
+ *   ringkas(rencana)               -> kalimat ringkasan rencana impor untuk ditampilkan sebelum menerima
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat(require('./db-skema.js'));
+  else root.DBG = buat(root.DBS);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (S) {
+  'use strict';
+
+  /**
+   * Menentukan nasib tiap bagian dalam berkas yang sudah lolos S.periksa. Aksi:
+   *   baru, ganti   bagian milik pengirim diterima sebagai salinan baca-saja (belum ada / rev lebih baru)
+   *   sama, lama    checksum sama / rev lebih lama: tidak ada perubahan
+   *   konflik       rev sama tetapi isi berbeda: tidak diterima, perlu keputusan pengguna
+   *   posting       ringkasan.* diterima KDMP Akuntansi lewat alur posting (pratinjau, titik pulih), bukan disalin
+   *   abaikan       bukan milik pengirim (hanya salinan), atau sensitif milik pengirim (tidak bisa dibuka penerima)
+   *   tolak         bagian milik aplikasi penerima sendiri (gunakan Restore) atau tidak dikenal
+   */
+  function rencanaImpor(lokal, berkas, o) {
+    const rencana = [];
+    for (const x of berkas.bagian) {
+      const info = S.infoBagian(x.nama);
+      const r = (aksi, alasan) => rencana.push({ nama: x.nama, aksi, alasan: alasan || '' });
+      if (!info) {
+        r('tolak', 'bagian tidak dikenal');
+        continue;
+      }
+      if (x.pemilik !== berkas.app) {
+        r('abaikan', 'hanya pemilik (' + S.NAMA[x.pemilik] + ') yang boleh mengirim bagian ini');
+        continue;
+      }
+      if (x.pemilik === o.app) {
+        r('tolak', 'bagian milik aplikasi ini; gunakan Restore');
+        continue;
+      }
+      if (info.kelas === S.KELAS.sensitif) {
+        r('abaikan', 'terenkripsi dengan sandi pemilik; tidak dipakai aplikasi ini');
+        continue;
+      }
+      if (x.nama.indexOf('ringkasan.') === 0) {
+        if (o.app === S.APP.akuntansi) r('posting');
+        else r('abaikan', 'ringkasan hanya diposting oleh KDMP Akuntansi');
+        continue;
+      }
+      const l = lokal && lokal[x.nama];
+      if (!l) r('baru');
+      else if (l.checksum === x.checksum) r('sama');
+      else if (x.rev > l.rev) r('ganti');
+      else if (x.rev < l.rev) r('lama', 'rev berkas ' + x.rev + ' lebih lama dari ' + l.rev);
+      else r('konflik', 'rev sama (' + x.rev + ') tetapi isi berbeda');
+    }
+    return { rencana, ringkasan: ringkas(rencana) };
+  }
+
+  const NAMA_AKSI = {
+    baru: 'baru',
+    ganti: 'diperbarui',
+    sama: 'sudah sama',
+    lama: 'lebih lama',
+    konflik: 'konflik',
+    posting: 'untuk diposting',
+    abaikan: 'diabaikan',
+    tolak: 'ditolak',
+  };
+  /** Kalimat ringkasan, mis. "2 bagian baru, 1 bagian untuk diposting, 3 bagian diabaikan". */
+  function ringkas(rencana) {
+    const n = {};
+    rencana.forEach((x) => (n[x.aksi] = (n[x.aksi] || 0) + 1));
+    const p = Object.keys(NAMA_AKSI)
+      .filter((a) => n[a])
+      .map((a) => n[a] + ' bagian ' + NAMA_AKSI[a]);
+    return p.length ? p.join(', ') : 'tidak ada bagian';
+  }
+
+  const dibatalkan = (t) => !!(t && t.dibatalkan);
+  const tanpaBatal = (t) => {
+    const c = Object.assign({}, t);
+    delete c.dibatalkan;
+    return S.stabil(c);
+  };
+
+  /**
+   * Penyatuan daftar rekaman bertanda `id` (transaksi tambah-saja). Hasil:
+   *   baru     rekaman yang belum ada di lokal
+   *   sama     jumlah rekaman yang sudah sama
+   *   diubah   [{id, ke}] lokal belum dibatalkan, masuk memuat penanda dibatalkan dan selebihnya sama: pakai masuk
+   *   beda     [{id, lokal, masuk}] id sama isi berbeda: tidak digabung otomatis
+   *   ditolak  [{id, alasan}] tanpa id, atau tanggalnya (kunciTgl, bawaan 'tgl') sudah ditutup (o.tutup = {tgl: ...})
+   * Penanda dibatalkan menang: lokal yang sudah dibatalkan tidak dibuka lagi oleh masuk yang belum.
+   */
+  function gabungDaftar(lokal, masuk, o) {
+    const tutup = (o && o.tutup) || {},
+      kunciTgl = (o && o.kunciTgl) || 'tgl',
+      ada = new Map(lokal.map((t) => [t.id, t]));
+    const baru = [],
+      beda = [],
+      diubah = [],
+      ditolak = [];
+    let sama = 0;
+    for (const t of masuk) {
+      if (!t || !t.id) {
+        ditolak.push({ id: null, alasan: 'tanpa id' });
+        continue;
+      }
+      const l = ada.get(t.id);
+      if (l) {
+        if (S.stabil(l) === S.stabil(t)) sama++;
+        else if (tanpaBatal(l) === tanpaBatal(t)) {
+          if (dibatalkan(t) && !dibatalkan(l)) diubah.push({ id: t.id, ke: t });
+          else sama++;
+        } else beda.push({ id: t.id, lokal: l, masuk: t });
+        continue;
+      }
+      if (t[kunciTgl] && tutup[t[kunciTgl]]) {
+        ditolak.push({ id: t.id, alasan: 'hari ' + t[kunciTgl] + ' sudah ditutup' });
+        continue;
+      }
+      baru.push(t);
+      ada.set(t.id, t);
+    }
+    return { baru, sama, beda, diubah, ditolak };
+  }
+
+  /** Nomor anggota sama (tanpa beda huruf) untuk id berbeda antara data lokal dan masuk. */
+  function konflikAnggota(lokal, masuk) {
+    const per = new Map(lokal.map((a) => [String(a.no).toLowerCase(), a]));
+    const k = [];
+    for (const a of masuk) {
+      const l = per.get(String(a.no).toLowerCase());
+      if (l && l.id !== a.id) k.push({ no: a.no, lokalId: l.id, masukId: a.id });
+    }
+    return k;
+  }
+
+  return { rencanaImpor, gabungDaftar, konflikAnggota, ringkas };
+});
+
+</script>
+<script>
+/*
  * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (KDMP Akuntansi -> POS) dan data POS (POS -> KDMP Akuntansi).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
