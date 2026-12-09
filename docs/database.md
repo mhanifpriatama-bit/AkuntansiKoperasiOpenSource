@@ -98,7 +98,7 @@ Keputusan pemilik (9 Des 2026): pengembangan berikutnya berdasarkan database, de
 
 Yang belum diputuskan dan tidak boleh dikodekan diam-diam:
 
-- **Wujud database.** Tiga HTML terpisah tidak bisa berbagi satu IndexedDB. Pilihannya antara satu berkas database yang dibuka bergantian dan dipertukarkan sebagai backup, atau satu server. Ini menentukan hampir semua hal lain.
+- **Wujud database: sudah diputuskan** (9 Des 2026): pertukaran lewat unggah dan unduh backup sebagai inti; Google Drive dengan GAS ditambahkan sebagai fitur setelah diuji. Rancangannya di [rancangan-database.md](rancangan-database.md) bagian 8.
 - **Pembagian bagian.** Usulan di tabel berikut berasal dari tabel bagian 2 dan baru usulan.
 - **Pemilik tunggal untuk data yang sekarang ganda**: master barang dan stok FIFO (POS dan Akuntansi), anggota (USP dan POS).
 - **Akses data per anggota.** Keputusan pengurus Des 2026 tidak membagikan data per anggota USP dalam berkas yang dibagikan. Satu database yang memuat anggota memerlukan batas akses per bagian.

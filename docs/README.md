@@ -12,6 +12,7 @@ Dokumen panduan dan rancangan untuk tiga aplikasi KDMP. Untuk perintah, peta fol
 | [format-laporan.md](format-laporan.md) | Format baris spesifikasi laporan (`config/laporan-*.js`) |
 | [peta-kode.md](peta-kode.md) | Daftar semua modul (tujuan, API, aksi); dibuat otomatis oleh `node alat/peta-kode.cjs` |
 | [database.md](database.md) | **Peta database dari kode**: data yang disimpan tiap aplikasi, pemilik tulis dan baca, cara data berpindah, dan arah satu database |
+| [rancangan-database.md](rancangan-database.md) | **Usulan** satu skema database bersama: bagian, pemilik tulis, kerahasiaan, format berkas `kdmp-db`, aturan penggabungan, migrasi, dan keputusan terbuka |
 | [rancangan-pertukaran-data.md](rancangan-pertukaran-data.md) | Rancangan satu format berkas (backup, restore, impor); sebagian sudah terkode, lihat bagian status di dalamnya |
 | [../public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – KDMP Akuntansi (v1.1).md](../public/kdmp-akuntansi-unit-baru-modular/) | Kontrak POS (v1.1) |
 
