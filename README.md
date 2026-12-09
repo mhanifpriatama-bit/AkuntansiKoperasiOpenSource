@@ -5,7 +5,7 @@
 [![Offline First](https://img.shields.io/badge/Database-IndexedDB_Local--First-purple.svg)](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
 [![Compliance](https://img.shields.io/badge/Standar-Permenkop_%26_SAK--EP-red.svg)](https://kemenkopukm.go.id/)
 
-Sistem Informasi Akuntansi & Laporan Keuangan Koperasi Indonesia multi-unit (Unit Simpan Pinjam & Unit Usaha Toko/Sembako) dengan eliminasi konsolidasi otomatis, buku pembantu aset tetap, buku pembantu persediaan metode *moving average*, dan arus kas metode tidak langsung.
+Sistem Informasi Akuntansi & Laporan Keuangan Koperasi Indonesia multi-unit (Unit Simpan Pinjam & Unit Usaha Toko/Sembako) dengan eliminasi konsolidasi otomatis, buku pembantu aset tetap, buku pembantu persediaan (rata-rata bergerak atau FIFO per unit), dan arus kas metode tidak langsung.
 
 ---
 
@@ -59,14 +59,14 @@ Perangkat lunak ini memiliki nilai sejarah pengabdian masyarakat yang istimewa:
   - Pilihan metode: **Garis Lurus** (*Straight Line*) atau **Saldo Menurun** (*Double Declining*).
   - Generator tombol otomatis: satu klik langsung menerbitkan jurnal debit beban penyusutan & kredit akumulasi penyusutan.
 - **BP Persediaan (Kartu Stok)**:
-  - Penilaian stok menggunakan metode **Rata-Rata Bergerak** (*Moving Average*).
+  - Penilaian stok: **Rata-Rata Bergerak** (*Moving Average*) atau **FIFO**, dipilih per unit.
   - Mutasi barang masuk, barang keluar, HPP penjualan otomatis, dan rekonsiliasi ke Buku Besar.
 
 ### 5. Arsitektur Offline-First & Keamanan Berlapis
 - **Database Lokal Browser (IndexedDB)**: Bekerja 100% offline tanpa perlu koneksi internet atau server backend.
 - **Enkripsi Web Crypto API (AES-GCM 256-bit + PBKDF2 200.000 iterasi)**: Data disimpan dalam bentuk ciphertext terenkripsi dengan sandi unit dan sandi Admin konsolidasi.
 - **Snapshot & Titik Pulih Otomatis**: Riwayat perubahan per hari disimpan secara otomatis dan dapat dipulihkan kapan saja jika terjadi salah input.
-- **Ekspor & Impor Paket (.kdmp.json & .json backup)**: Unit dapat mengirim paket data ke bendahara dengan aman.
+- **Backup, Restore, dan Impor (berkas pertukaran .json)**: Unit mengirim backup atau berkas data ke bendahara dengan aman. Peta data: `docs/database.md`.
 
 ---
 
@@ -80,7 +80,7 @@ Tiga aplikasi offline satu berkas HTML, masing-masing dengan sumber modular, skr
 | `public/kdmp-pos-sembako/` | POS Sembako: kasir, stok FIFO | `public/kdmp-pos-sembako.html` |
 | `public/kdmp-usp/` | Aplikasi USP: anggota, simpanan, pinjaman, kas harian | `public/kdmp-usp.html` |
 
-Tiap aplikasi bertukar data dengan KDMP Akuntansi lewat berkas JSON sesuai kontrak (lihat spesifikasi kontrak di folder POS dan README tiap folder).
+Tiap aplikasi menyimpan data di IndexedDB-nya sendiri dan bertukar data lewat berkas pertukaran JSON (Backup, Restore, Impor). Peta lengkap data tiap aplikasi: [docs/database.md](./docs/database.md). Kontrak isi berkas ada di spesifikasi kontrak folder POS dan `docs/kontrak-usp.md`.
 
 ```text
 ├── CLAUDE.md                           # Panduan kerja untuk asisten AI dan kontributor

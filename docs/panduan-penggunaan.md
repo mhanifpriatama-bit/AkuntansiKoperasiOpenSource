@@ -20,13 +20,15 @@ Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam
 ### Gambaran alur
 
 ```
-KDMP Akuntansi --(template)--> POS / USP --(berkas data)--> KDMP Akuntansi
+KDMP Akuntansi --(Backup berisi template)--> POS / USP --(berkas data)--> KDMP Akuntansi
 ```
 
-1. Bendahara membuat **template** dari KDMP Akuntansi.
-2. Petugas unit memuat template, lalu mencatat transaksi harian.
+1. Bendahara mengunduh **Backup** dari KDMP Akuntansi. Template (akun, saldo awal, pemetaan) ikut di dalamnya.
+2. Petugas unit memuat template dari backup itu, lalu mencatat transaksi harian.
 3. Petugas mengunduh **berkas data** dan mengirimkannya ke bendahara.
-4. Bendahara mengimpor berkas, lalu memeriksa laporan.
+4. Bendahara mengimpor berkas lewat **Restore - Impor**, lalu memeriksa laporan.
+
+Tiap aplikasi menyimpan datanya sendiri di browser perangkatnya. Berkas backup dan berkas data adalah satu-satunya cara data berpindah antar aplikasi (peta lengkap: [database.md](database.md)).
 
 ## 2. KDMP Akuntansi: persiapan awal
 
@@ -102,8 +104,8 @@ POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya.
 
 ### Persiapan
 
-1. Di KDMP Akuntansi (unit Sembako): pilih **periode bulan yang akan dicatat**, pastikan metode FIFO, lalu tab **Data** → **Ekspor template POS (.json)**.
-2. Di POS: **Menu → Ekspor/Impor → Impor template**.
+1. Di KDMP Akuntansi (unit Sembako): pilih **periode bulan yang akan dicatat**, pastikan metode FIFO, lalu tab **Data** → **Backup (.json)**. Template POS ikut di dalam backup itu. Bila Bendahara memakai mode Admin, backup Admin memuat template untuk semua unit (periode mengikuti bulan Konsolidasi).
+2. Di POS: **Menu → Ekspor/Impor** → bagian 3, **Impor dari aplikasi lain**, pilih backup KDMP Akuntansi tadi. (Berkas template juga bisa dimuat langsung lewat **Impor template**.)
 3. **Menu → Master:**
    - isi **harga jual** tiap barang (dan barcode bila ada);
    - tambahkan pelanggan, centang **Anggota** bila anggota, isi **saldo awal piutang**;
@@ -133,7 +135,7 @@ Hal yang perlu diketahui:
 
 1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**, klik **Unduh data POS (.json)**.
 2. Klik **Unduh backup**.
-3. Di KDMP Akuntansi (unit Sembako): **Data → Impor data POS**, periksa pratinjau, klik **Terapkan impor**.
+3. Di KDMP Akuntansi (unit Sembako): tab **Data** → **Restore - Impor**, pilih berkas data POS, periksa pratinjau, klik **Terapkan impor**. Backup lengkap POS tidak bisa diimpor; itu hanya untuk Restore di POS.
 
 ## 5. Aplikasi USP
 
@@ -144,8 +146,8 @@ Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sand
 ### Persiapan
 
 1. Buka berkas, buat kata sandi (minimal 8 karakter), klik **Buat**.
-2. Di KDMP Akuntansi (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Ekspor template USP (.json)**.
-3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup KDMP Akuntansi (berisi template USP).
+2. Di KDMP Akuntansi (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Backup (.json)**. Template USP ikut di dalam backup itu.
+3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup KDMP Akuntansi tadi.
 4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
 5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota harus sama dengan di POS dan tidak bisa diubah.**
 
@@ -181,7 +183,7 @@ Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal
 
 1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Unduh backup untuk dibagikan** (jurnal saja, tanpa data per anggota).
 2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor KDMP Akuntansi.
-3. Di KDMP Akuntansi (unit USP): **Data → Impor data USP**, periksa pratinjau, klik **Terapkan impor**.
+3. Di KDMP Akuntansi (unit USP): tab **Data** → **Restore - Impor**, pilih berkas dari langkah 1, periksa pratinjau, klik **Terapkan impor**.
 
 Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
@@ -189,7 +191,7 @@ Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
 | Aplikasi | Unduh cadangan | Pulihkan |
 | --- | --- | --- |
-| KDMP Akuntansi | **Unduh → Unduh Backup Database (.json)** | **Unduh → Pulihkan dari Backup (.json)** |
+| KDMP Akuntansi | tab **Data** → **Backup (.json)** (`kdmp_akuntansi.ddmmyy.json`) | tab **Data** → **Restore - Impor** (backup unit hanya diterima di unit yang sama; backup Admin di mode Admin) |
 | POS | **Menu → Ekspor/Impor → Unduh backup** | **Pulihkan dari backup** |
 | USP | **Pertukaran → Unduh backup lengkap** | **Pertukaran → Restore** (sandi saat backup dibuat) |
 
@@ -200,14 +202,14 @@ Pemulihan **mengganti** data yang ada di perangkat. KDMP Akuntansi juga membuat 
 1. Kirim berkas data POS dan USP sampai akhir bulan, lalu impor di KDMP Akuntansi.
 2. Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.
 3. Unduh cadangan ketiga aplikasi.
-4. Pindahkan periode KDMP Akuntansi ke bulan baru, ekspor template baru untuk POS dan USP.
+4. Pindahkan periode KDMP Akuntansi ke bulan baru, unduh Backup baru (memuat template baru untuk POS dan USP), lalu impor di POS dan USP.
 5. Baca bagian 7 sebelum memuat template baru.
 
 ## 7. Ganti template bulan baru
 
 Dua kesalahan saldo ditemukan saat panduan disusun. Perbaikannya ada di [pull request #10](https://github.com/mhanifpriatama-bit/AkuntansiKoperasiOpenSource/pull/10). Perbaikan berlaku hanya pada berkas aplikasi yang dibuat **sesudah** perbaikan itu digabung.
 
-Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim dan impor semua data bulan lalu, baru ekspor template.
+Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim dan impor semua data bulan lalu, baru unduh Backup yang memuat template baru.
 
 ### Berkas aplikasi yang sudah diperbaiki
 

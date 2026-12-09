@@ -11,9 +11,10 @@ Dokumen panduan dan rancangan untuk tiga aplikasi KDMP. Untuk perintah, peta fol
 | [panduan-perubahan.md](panduan-perubahan.md) | **Mulai di sini untuk perbaikan**: mau ubah apa, buka apa, pola kode, jebakan |
 | [format-laporan.md](format-laporan.md) | Format baris spesifikasi laporan (`config/laporan-*.js`) |
 | [peta-kode.md](peta-kode.md) | Daftar semua modul (tujuan, API, aksi); dibuat otomatis oleh `node alat/peta-kode.cjs` |
-| [rancangan-pertukaran-data.md](rancangan-pertukaran-data.md) | Usulan satu format berkas (backup, restore, impor) pengganti alur template |
+| [database.md](database.md) | **Peta database dari kode**: data yang disimpan tiap aplikasi, pemilik tulis dan baca, cara data berpindah, dan arah satu database |
+| [rancangan-pertukaran-data.md](rancangan-pertukaran-data.md) | Rancangan satu format berkas (backup, restore, impor); sebagian sudah terkode, lihat bagian status di dalamnya |
 | [../public/kdmp-akuntansi-unit-baru-modular/Spesifikasi Kontrak POS Sembako – KDMP Akuntansi (v1.1).md](../public/kdmp-akuntansi-unit-baru-modular/) | Kontrak POS (v1.1) |
 
-Dokumen USP di sini adalah ringkasan dari dokumen asli (Claude Docs, Nov 2026). Sumber kebenaran untuk perilaku adalah **kode dan ujinya**; bila dokumen dan kode berbeda, kode yang berlaku dan dokumen perlu diperbaiki. Contoh JSON lengkap ada di `public/kdmp-akuntansi-unit-baru-modular/alat/contoh/usp-data-contoh.json`.
+Dokumen USP di sini adalah ringkasan dari dokumen asli (Claude Docs, Nov 2026). Urutan kebenaran: **kode yang berjalan, lalu ujinya, lalu komentar kepala berkas, lalu dokumen**. Bila dokumen dan kode berbeda, kode yang berlaku dan dokumen perlu diperbaiki. Kode hanya menunjukkan apa yang sudah ada; niat dan keputusan pengurus hanya ada di dokumen dan harus ditandai sebagai keputusan, usulan, atau ASUMSI. Contoh JSON lengkap ada di `public/kdmp-akuntansi-unit-baru-modular/alat/contoh/usp-data-contoh.json`.
 
 Hal yang ditandai **ASUMSI** belum dikonfirmasi bendahara/pengurus. Daftarnya ada di `CLAUDE.md`.

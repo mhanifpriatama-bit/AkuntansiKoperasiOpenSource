@@ -2,6 +2,8 @@
 
 Nov 21, 2026 · @Hanif
 
+> **Status (dicek terhadap kode, Des 2026):** isi kontrak (bidang, jurnal, FIFO, validasi, kontrol) masih berlaku. Cara pengiriman sudah berubah: template ikut di Backup KDMP Akuntansi (`milik.template.pos`), data POS dikirim sebagai berkas pertukaran (`milik.dataKontrak`), dan impor lewat tab Data › Restore - Impor. Bagian yang menyebut tombol "Ekspor template POS", "Impor data POS", atau dua berkas bernama `KDMP_POS_TEMPLATE_...`/`..._DATA_...` memakai istilah lama. Metode biaya unit disimpan di `data.sub.hpp`, bukan di `config/unit`. Lihat catatan tahap 5 di akhir dan `docs/database.md`.
+
 ## Tujuan dan keputusan
 
 Kontrak ini menetapkan cara POS Sembako dan KDMP Akuntansi bertukar data lewat dua berkas JSON, sehingga jurnal penjualan, pembelian, dan persediaan unit Sembako masuk tanpa diketik ulang.

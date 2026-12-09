@@ -104,7 +104,7 @@ Contoh:
 
 1. **Di perangkat unit:** pastikan unit tersedia (tambahkan unit dengan **kode yang sama** bila itu unit tambahan).
 2. Login unit, isi jurnal.
-3. Tab **Data** → **Ekspor paket untuk bendahara (.kdmp.json)** (atau **Unduh Backup Database**).
+3. Tab **Data** → **Backup (.json)** (nama `kdmp_akuntansi.ddmmyy.json`).
 4. Kirim berkas ke bendahara (WhatsApp, flashdisk, dsb.).
 5. **Di perangkat bendahara:** login **Konsolidasi (Admin)** → tab **Data Unit** → pilih atau seret berkas.
    Unit tambahan yang belum dikenal akan dikenali otomatis dari berkasnya.
@@ -118,8 +118,8 @@ Paket yang lebih dari 7 hari diberi peringatan agar unit mengekspor ulang. Syara
 
 Data hilang bila data situs browser dihapus (membersihkan cache/riwayat dengan opsi "data situs" ikut menghapusnya).
 
-- **Backup:** tab **Data** → **Unduh Backup Database (.json)**. Lakukan rutin dan simpan di tempat terpisah.
-- **Pulihkan:** layar login → **Pulihkan dari file cadangan lengkap**, atau tab Data → **Pulihkan backup**.
+- **Backup:** tab **Data** → **Backup (.json)**. Lakukan rutin dan simpan di tempat terpisah.
+- **Pulihkan:** layar login → **Pulihkan dari file cadangan lengkap**, atau tab Data → **Restore - Impor**.
   Pemulihan **menimpa** data di perangkat itu. Masuk dengan sandi **lama**.
 - Titik pulih otomatis harian (maksimal 5) tersedia di bagian bawah tab Data.
 

@@ -1,6 +1,10 @@
 # CLAUDE.md — panduan kerja repositori KDMP
 
-Urutan baca untuk chat baru: file ini → `docs/panduan-perubahan.md` (mau ubah apa, buka apa) → `docs/peta-kode.md` (daftar modul) → `CLAUDE.md` di folder aplikasi yang dikerjakan (`public/kdmp-usp/`, `public/kdmp-pos-sembako/`, `public/kdmp-akuntansi-unit-baru-modular/`) → README folder itu.
+Urutan baca untuk chat baru: file ini → `docs/database.md` (data yang disimpan tiap aplikasi) → `docs/panduan-perubahan.md` (mau ubah apa, buka apa) → `docs/peta-kode.md` (daftar modul) → `CLAUDE.md` di folder aplikasi yang dikerjakan (`public/kdmp-usp/`, `public/kdmp-pos-sembako/`, `public/kdmp-akuntansi-unit-baru-modular/`) → README folder itu.
+
+**Urutan kebenaran** saat dokumen dan kode berbeda: kode yang berjalan, lalu uji otomatis, lalu komentar kepala berkas, lalu dokumen. Perbaiki dokumen yang salah. Niat dan keputusan pengurus hanya ada di dokumen; tandai sebagai keputusan, usulan, atau ASUMSI, jangan dikodekan diam-diam.
+
+**Arah pengembangan (keputusan pemilik, 9 Des 2026):** berbasis database, satu database yang dipakai semua aplikasi, dengan backup sebagai cara bertukar data. Belum dikodekan. Kondisi kode sekarang: tiga IndexedDB terpisah, dan KDMP Akuntansi memuat buku tiap unit (`d_USP`, `d_Sembako`) serta buku Admin (`d_KONSOL`). Hal yang belum diputuskan tercatat di `docs/database.md` bagian 4.
 
 Bahasa kerja: Indonesia (komentar, pesan galat, dokumentasi). Pemilik proyek: Koperasi Merah Putih Kalurahan Sinduadi.
 
@@ -49,8 +53,8 @@ KDMP Akuntansi mengekspor **template** (akun, komponen arus kas, saldo awal, pem
 
 Rancangan: `docs/rancangan-pertukaran-data.md`. Di KDMP Akuntansi hanya ada tiga aksi: **Backup**, **Restore**, **Impor** (tab Data dan Konsolidasi).
 
-- Nama berkas backup KDMP Akuntansi: `kdmp_akuntansi.ddmmyy.json` (tanggal sistem otomatis). Field `milik.sumber` membedakan asal: `akuntansi_admin` (seluruh database; juga untuk berkas tanpa sumber), `akuntansi_usp`, `akuntansi_sembako` (irisan unit), kelak `usp` dan `pos`. Restore di unit hanya menerima sumber unit itu dan hanya mengganti data unit itu; Admin merestore seluruh database. Data acuan (identitas, logo, COA tambahan) disimpan terbuka di kv `acuan`; unit mengimpornya dari berkas Admin lewat dialog setelah login, kecuali perangkat dipakai bersama Bendahara (acuan sudah ada). Menu "Ekspor" di KDMP Akuntansi hanya Excel.
-- Template dari mode Admin: Backup di mode Admin memuat `template.usp` dan `template.pos` yang dihitung dari data unit di perangkat Bendahara (periode = bulan/tahun Konsolidasi), satu berkas untuk semua. Id template dicatat di data Admin dan kv `acuan.templatId`; unit mengenalinya saat memasang acuan. Sandi hanya pemisah tugas pengisian, bukan rahasia antarunit.
+- Nama berkas backup KDMP Akuntansi: `kdmp_akuntansi.ddmmyy.json` (tanggal sistem otomatis). Field `milik.sumber` membedakan asal: `akuntansi_admin` (seluruh database; juga untuk berkas tanpa sumber), `akuntansi_usp`, `akuntansi_sembako` (irisan unit), kelak `usp` dan `pos`. Restore di unit hanya menerima sumber unit itu dan hanya mengganti data unit itu; Admin merestore seluruh database. Data acuan (identitas, logo, COA tambahan) disimpan terbuka di kv `acuan`; unit mengimpornya dari berkas Admin lewat dialog setelah login, kecuali perangkat dipakai bersama Bendahara (acuan sudah ada). Menu "Ekspor" di KDMP Akuntansi hanya Excel dan cetak.
+- Template dari mode Admin (template ikut di Backup; tidak ada menu ekspor template terpisah): Backup di mode Admin memuat `template.usp` dan `template.pos` yang dihitung dari data unit di perangkat Bendahara (periode = bulan/tahun Konsolidasi), satu berkas untuk semua. Id template dicatat di data Admin dan kv `acuan.templatId`; unit mengenalinya saat memasang acuan. Sandi hanya pemisah tugas pengisian, bukan rahasia antarunit.
 - Backup KDMP Akuntansi = berkas pertukaran `app: kdmp-akuntansi`, `milik = {kv, template?}`. `template = {pos?, usp?}` dibuat dari unit yang sedang terbuka (menggantikan menu "Ekspor template POS/USP"). Berkas lama `kdmp-full` masih bisa direstore dan dibaca Konsolidasi.
 - Restore hanya dari backup KDMP Akuntansi. Impor hanya dari berkas POS/USP dan hanya membaca `milik.dataKontrak` (isi sama dengan berkas data kontrak v1, jadi checksum, No Bukti, dan idempotensi tidak berubah).
 - Berkas data POS/USP untuk KDMP Akuntansi dibungkus pertukaran (`milik: {dataKontrak}`). USP: tab Pertukaran punya **Backup lengkap** (terenkripsi, hanya untuk Restore) dan **Backup untuk dibagikan** (jurnal ringkas dan total kontrol, tanpa data per anggota, tidak terenkripsi, satu bulan penuh sesuai template, semua hari bertransaksi wajib sudah tutup kas; keputusan pengurus Des 2026). Backup USP lengkap tidak bisa diimpor KDMP Akuntansi. Varian POS belum diputuskan. Revisi backup KDMP Akuntansi = detik pembuatan.
@@ -65,8 +69,8 @@ Rancangan: `docs/rancangan-pertukaran-data.md`. Di KDMP Akuntansi hanya ada tiga
 
 - Rupiah = bilangan bulat. Tanggal = `YYYY-MM-DD`. Jangan memakai angka desimal untuk uang.
 - Logika murni (hitung, aturan) dipisah dari tampilan dan penyimpanan agar bisa diuji di Node. Tambahkan uji untuk setiap aturan baru.
-- Tidak ada penghapusan transaksi keuangan; koreksi lewat transaksi pembalik.
-- **Nomor anggota** diisi manual, unik tanpa membedakan huruf besar kecil, dan harus sama di POS dan USP. Nomor tidak boleh berubah atau dipakai ulang.
+- Tidak ada penghapusan transaksi keuangan; koreksi lewat transaksi pembalik. Catatan kode: USP menjalankannya (`balik`); POS masih punya hapus transaksi (`U.hapusTx`, ditolak bila ada retur yang merujuk).
+- **Nomor anggota** diisi manual, unik tanpa membedakan huruf besar kecil, dan harus sama di POS dan USP. Nomor tidak boleh berubah atau dipakai ulang. Catatan kode: hanya USP yang menjaga keunikan; POS menyimpan `noAnggota` sebagai teks bebas dan tidak membaca daftar anggota USP.
 - Jangan menebak aturan bisnis. Bila belum diputuskan pengurus atau bendahara, catat sebagai keputusan terbuka atau asumsi bertanda "ASUMSI", jangan diam-diam dikodekan.
 
 ## Keputusan yang masih terbuka (jangan dianggap final)

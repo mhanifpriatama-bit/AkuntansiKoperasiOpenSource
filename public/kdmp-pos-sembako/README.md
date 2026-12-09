@@ -1,13 +1,13 @@
 # KDMP POS Sembako
 
 Aplikasi kasir untuk unit Sembako, satu berkas HTML offline (`dist/kdmp-pos-sembako.html`). Data disimpan di IndexedDB perangkat.
-Terhubung ke KDMP Akuntansi lewat dua berkas JSON (spesifikasi kontrak v1.1): **template** (KDMP Akuntansi → POS) dan **data POS** (POS → KDMP Akuntansi).
+Terhubung ke KDMP Akuntansi lewat berkas pertukaran JSON (isi mengikuti kontrak v1.1): **template** (ikut di Backup KDMP Akuntansi, `milik.template.pos`) dan **data POS** (`milik.dataKontrak`). Peta data aplikasi ini: `docs/database.md`.
 
 ## Alur
-1. KDMP Akuntansi › Data › *Ekspor template POS* (pastikan metode biaya FIFO).
-2. POS › Sinkron & Backup › impor template. Isi harga jual dan saldo awal piutang/utang per pihak di menu Data Master.
+1. KDMP Akuntansi (unit Sembako) › Data › *Backup (.json)* (pastikan metode biaya FIFO). Template POS ikut di backup itu.
+2. POS › Sinkron & Backup › *Impor dari aplikasi lain* (atau *Impor template* untuk berkas template). Isi harga jual dan saldo awal piutang/utang per pihak di menu Data Master.
 3. Catat transaksi: Kasir, Pembelian, Retur, Piutang & Utang, Opname, Kas.
-4. POS › Sinkron & Backup › *Unduh data POS*, lalu KDMP Akuntansi › Data › *Impor data POS* (pratinjau, titik pulih otomatis, idempoten).
+4. POS › Sinkron & Backup › *Unduh data POS*, lalu KDMP Akuntansi (unit Sembako) › Data › *Restore - Impor* (pratinjau, titik pulih otomatis, idempoten).
 
 ## Tampilan dan barcode
 - Halaman utama adalah **Kasir**. Ikon di samping judul langsung membuka halaman: **Penjualan** (Kasir; tombol Retur Penjualan di bawah), **Barang** (Pembelian; Retur Pembelian dan Stok & Opname di bawah), **Keuangan** dan **Pengaturan** (semua formulirnya dalam satu halaman).

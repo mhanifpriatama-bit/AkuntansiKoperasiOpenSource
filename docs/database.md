@@ -1,0 +1,122 @@
+# Peta database (ditulis dari kode)
+
+Dokumen ini menjelaskan data yang **benar-benar** disimpan, dibaca, dan dipertukarkan oleh ketiga aplikasi menurut kode per 9 Des 2026, lalu mencatat arah pengembangan berikutnya. Bagian 1 sampai 3 adalah fakta kode dan tiap baris menunjuk berkasnya. Bagian 4 adalah arah, belum ada di kode.
+
+Urutan kebenaran saat membaca repo: **kode yang berjalan**, lalu uji otomatis, lalu komentar kepala berkas, lalu dokumen. Kode hanya menunjukkan apa yang sudah ada. Niat dan keputusan pengurus hanya ada di dokumen dan ditandai di bagian 4.
+
+## 1. Tempat penyimpanan sekarang
+
+Ada tiga IndexedDB yang terpisah. Tidak ada server dan tidak ada kode yang membaca database aplikasi lain.
+
+| Aplikasi | Database | Isi simpanan | Enkripsi | Berkas kode |
+| --- | --- | --- | --- | --- |
+| KDMP Akuntansi | `kdmp_akuntansi`, store `s` berisi `{k, v, t}` | kunci `meta`, `coa`, `units_custom`, `acuan`, `d_<unit>`, `snap_<unit>_<waktu>`, `lastexp_<unit>`, `lastbak` | `d_*` dan `snap_*` terenkripsi (AES-GCM, kunci dari sandi unit atau sandi Admin). `acuan`, `coa`, dan `units_custom` terbuka | `storage/kv.js`, `app/simpan.js`, `app/sesi.js` |
+| POS Sembako | `kdmp_pos_sembako`, store `s`, satu rekaman `state` | `tpl, barang, pelanggan, pemasok, tx, seq, versi, rev, acuan, posisiSaldoAwal` | tidak ada, POS tidak memakai sandi | `src/js/simpan.js` |
+| USP | `kdmp-usp`, store `kv`, satu rekaman `data` | `anggota, pinjaman, trx, tutup, batch, audit, seq, template, param, saldoAwal, berjangka, rev, acuan` | seluruh rekaman terenkripsi (AES-GCM, PBKDF2 200.000 iterasi), satu sandi per basis data | `src/simpan.js`, `src/layanan.js` |
+
+### KDMP Akuntansi memuat beberapa pemilik data
+
+Satu aplikasi Akuntansi dipakai dalam beberapa peran, dan tiap peran punya rekaman `d_<kode>` sendiri (`app/sesi.js`, `mulai`):
+
+- `d_USP`, `d_Sembako`, dan `d_<unit tambahan>`: buku tiap unit. Isi: `rows` (jurnal), `sub` (buku pembantu), identitas, `tahun`/`bulan`, `imporPos`/`imporUsp`, `templatPos`/`templatUsp`.
+- `d_KONSOL`: data Admin atau bendahara. Isi: `rows`, identitas, `templatId`, `imp` (paket unit yang diimpor). `units` (data unit untuk Konsolidasi) dibuat di memori saat login dan tidak disimpan.
+
+Jadi "jurnal" bukan satu tabel: ada satu per unit, dan Konsolidasi menggabungkannya saat dihitung.
+
+### Bentuk data tiap pemilik
+
+KDMP Akuntansi, per unit (`d_<unit>`):
+
+- `rows`: `{d, no, ak, db, kr, ket, kom}`. Baris ber-No Bukti `POS-` atau `USP-` berasal dari impor. Baris lain adalah jurnal manual.
+- `sub.pb`: master barang. `sub.pm`: mutasi stok (termasuk `lot` untuk retur pembelian FIFO). `sub.aset`: aset tetap. `sub.hpp`: metode biaya persediaan, `'RATA'` atau `'FIFO'` (`core/persediaan.js`).
+- `imporPos[idBatch]` dan `imporUsp[idBatch]`: catatan batch yang sudah diimpor.
+
+USP (`data`):
+
+- `anggota`: `{id, no, nama, alamat, telepon, tglMasuk, status}`.
+- `trx`: jenis `simpan`, `tarik`, `cair`, `angsur`, `adm`, `setorBank`, `awal`. Koreksi lewat transaksi pembalik.
+- `pinjaman`: `{id, no, anggotaId, pokok, tenor, metode, suku, status, pengaju, penyetuju, tglAjuan, tglCair, jadwal}`.
+- `tutup[tgl]`: kunci tutup kas harian. `param`: provisi, CRK, suku bawaan, denda.
+- `saldoAwal` dan `berjangka`: hasil impor Excel (`src/impor.js`).
+- `template`: salinan acuan dari Akuntansi. `audit`: log tindakan.
+
+POS (`state`):
+
+- `barang`: `{k, n, barcode, akun, harga, hargaBeli}`.
+- `pelanggan`: `{id, nama, anggota (benar/salah), noAnggota (teks bebas), saldoAwal}`.
+- `pemasok`: `{id, nama, akun, saldoAwal}`.
+- `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR.
+- `tpl`: template aktif. Jurnal dan mutasi stok POS **tidak disimpan**; keduanya dihitung dari `tx` oleh `mesin.hitung`.
+
+## 2. Siapa menulis dan siapa membaca (kode sekarang)
+
+T = menulis, B = membaca, kosong = tidak dipakai.
+
+| Bagian | USP | POS | Akuntansi |
+| --- | --- | --- | --- |
+| Identitas koperasi, logo | | | T (`acuan`; unit membacanya dari backup Admin) |
+| COA, komponen arus kas, pemetaan akun | B (`template`) | B (`tpl`) | T |
+| Saldo awal dan periode | B (`template`) | B (`tpl`) | T (dihitung dari `rows`) |
+| Anggota | T | | |
+| Simpanan, pinjaman, angsuran, tutup kas | T | | |
+| Barang, pelanggan, pemasok, transaksi | | T | |
+| Jurnal `rows` per unit | | | T (impor dan jurnal manual) |
+| Master barang dan mutasi stok (`pb`, `pm`) | | (dihitung dari `tx`) | T (impor) |
+| Aset tetap | | | T |
+| Sandi, kunci, titik pulih | T (sendiri) | | T (sendiri) |
+| Catatan batch impor | T (`batch`) | | T (`imporPos`, `imporUsp`) |
+
+Hal yang sering salah dikira:
+
+- **Tidak ada hubungan data antara anggota USP dan pelanggan POS.** POS menyimpan `noAnggota` sebagai teks bebas. Status `anggota` hanya menentukan komponen arus kas (`mesin.js`). `pertukaran.js` punya `konflikAnggota`, tetapi tidak ada kode aplikasi yang memanggilnya.
+- **Hitungan FIFO ada di dua tempat**: `mesin.js` (POS) dan `core/persediaan.js` (Akuntansi). Keduanya harus identik (`alat/cek-kembar.cjs`).
+- **POS bisa menghapus transaksi** (`U.hapusTx` di `ui-dasar.js`; ditolak bila ada retur yang merujuknya atau hasilnya tak seimbang). USP tidak menghapus, hanya membalik. Aturan "tidak ada penghapusan transaksi keuangan" di `CLAUDE.md` berlaku penuh hanya untuk USP.
+
+## 3. Cara data berpindah sekarang
+
+Satu format berkas pertukaran (`core/pertukaran.js`, salinan identik di tiga aplikasi): `{penanda:'kdmp-pertukaran', app, format:1, dibuat, rev, milik, acuan, checksum}`. Pemeriksaan di `periksa`: JSON, penanda, format, checksum SHA-256, kecocokan aplikasi, usia lebih dari 7 hari, dan revisi lebih lama.
+
+| Aksi | Akuntansi | POS | USP |
+| --- | --- | --- | --- |
+| Backup | `milik = {sumber, kv, template?}`; sumber `akuntansi_admin` atau `akuntansi_<unit>`; nama `kdmp_akuntansi.ddmmyy.json` | `milik` = salinan seluruh `state`; nama `KDMP_POS_backup_<tgl>.json`; tanpa `sumber` | `milik = {enkripsi, rec}` (rekaman terenkripsi); nama `KDMP_USP_backup_<tgl>.json`; tanpa `sumber`; hanya untuk Restore |
+| Berkas untuk Akuntansi | | `milik.dataKontrak`; nama `KDMP_POS_data_<unit>_<dari>_<sampai>.json` | `milik.dataKontrak` (jurnal ringkas tanpa data per anggota); nama `KDMP_USP_data_<dari>_<sampai>.json`; tombol "Backup untuk dibagikan" |
+| Restore | hanya backup Akuntansi dengan sumber yang cocok (unit hanya menerima sumber unitnya) | hanya backup POS | hanya backup USP, perlu sandi |
+| Impor | `milik.dataKontrak` dari POS atau USP, hanya di unit; idempoten per awalan `POS-`/`USP-` dan rentang tanggal | template dari backup Akuntansi (`milik.template.pos`) | template dari backup Akuntansi (`milik.template.usp`) |
+
+Catatan:
+
+- Template tidak lagi diekspor sebagai menu sendiri. Akuntansi memasukkannya ke Backup (`app/cadangan.js`: `templatAdmin`, `templatAktif`). Unit memuatnya lewat Impor dari aplikasi lain. POS juga masih bisa memuat berkas template langsung (`x.templat`).
+- Impor di Akuntansi hanya membaca `milik.dataKontrak`. Backup lengkap POS dan USP tidak bisa diimpor.
+- Kolom `acuan` di berkas pertukaran POS dan USP hanya mencatat `{akuntansi: {rev, asal, waktu}}` (cap kapan acuan diambil), bukan salinan data.
+- `rev` Akuntansi adalah detik pembuatan berkas (`storage/backup.js`). POS dan USP menambah `rev` setiap perubahan.
+- Paket unit `.kdmp.json` (`app/paket-unit.js`) hanya masih dibaca untuk Konsolidasi. Tidak ada tombol untuk mengekspornya.
+- Dirancang tetapi **belum terkode**: penyatuan transaksi dua salinan berdasar id (`gabungTransaksi`), penanda konflik nomor anggota (`konflikAnggota`), dan ringkasan sebelum terima (`ringkas`). Ketiganya ada di `core/pertukaran.js` dan diuji, tetapi tidak dipanggil dari tampilan.
+
+## 4. Arah pengembangan: satu database, pertukaran lewat backup
+
+Keputusan pemilik (9 Des 2026): pengembangan berikutnya berdasarkan database, dengan satu database yang dipakai semua aplikasi dan backup sebagai cara bertukar data. Aplikasi belum dipakai dan seluruhnya dalam kendali pengembang, jadi bentuk data boleh berubah.
+
+Yang belum diputuskan dan tidak boleh dikodekan diam-diam:
+
+- **Wujud database.** Tiga HTML terpisah tidak bisa berbagi satu IndexedDB. Pilihannya antara satu berkas database yang dibuka bergantian dan dipertukarkan sebagai backup, atau satu server. Ini menentukan hampir semua hal lain.
+- **Pembagian bagian.** Usulan di tabel berikut berasal dari tabel bagian 2 dan baru usulan.
+- **Pemilik tunggal untuk data yang sekarang ganda**: master barang dan stok FIFO (POS dan Akuntansi), anggota (USP dan POS).
+- **Akses data per anggota.** Keputusan pengurus Des 2026 tidak membagikan data per anggota USP dalam berkas yang dibagikan. Satu database yang memuat anggota memerlukan batas akses per bagian.
+- **Jurnal.** Apakah tetap disusun unit lalu diimpor idempoten, atau disusun Akuntansi dari transaksi. Apakah pratinjau dan titik pulih tetap dipertahankan.
+- **Sandi.** Satu sandi untuk semua atau per bagian. POS saat ini tanpa sandi, dan USP belum punya peran terpisah.
+
+Usulan bagian (berlaku bila database digabung):
+
+| Bagian | Pemilik tulis | Pembaca |
+| --- | --- | --- |
+| Acuan koperasi dan unit | Akuntansi | USP, POS |
+| COA, pemetaan, komponen arus kas, periode | Akuntansi | USP, POS |
+| Anggota | USP | POS, Akuntansi (bila SHU dikerjakan) |
+| Simpan pinjam | USP | Akuntansi (jurnal ringkas saja) |
+| Barang, pelanggan, pemasok, transaksi dagang, stok | POS | Akuntansi |
+| Jurnal dan buku besar per unit | Akuntansi | USP, POS (baca saja) |
+| Aset tetap | Akuntansi | |
+| Pengguna dan sandi | tiap aplikasi | |
+| Catatan posting dan impor | Akuntansi | |
+
+SHU per anggota belum ada di kode (lihat keputusan terbuka di `CLAUDE.md`). Bila dikerjakan, ia memerlukan bagian baru yang dibaca dari data anggota, simpanan, dan transaksi POS.

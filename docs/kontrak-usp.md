@@ -1,5 +1,7 @@
 # Kontrak USP ↔ KDMP Akuntansi (v1), ringkasan
 
+> **Status cara pengiriman (dicek terhadap kode):** isi kontrak di bawah (bidang, jurnal, kontrol, checksum) masih berlaku. Cara membawanya sudah berubah: template tidak diekspor dari tombol sendiri melainkan ikut di Backup KDMP Akuntansi (`milik.template.usp`), dan berkas data USP dikirim sebagai berkas pertukaran (`milik.dataKontrak`) lewat tombol "Backup untuk dibagikan" di tab Pertukaran USP. Di KDMP Akuntansi, impor dilakukan di unit USP lewat tab Data › Restore - Impor. Nama berkas dan tombol bertuliskan "Ekspor template USP" atau "Impor data USP" di bawah adalah istilah lama. Lihat catatan tahap 5 di akhir dan [database.md](database.md).
+
 Dua berkas JSON, tanpa server. Pola mengikuti kontrak POS v1.1; bedanya jenis transaksi, akun, dan tidak ada stok. Rincian per anggota (saldo simpanan, kartu pinjaman, jadwal) dipegang aplikasi USP; KDMP Akuntansi hanya menerima jurnal harian ringkas per jenis transaksi dengan saldo per akun sebagai pemeriksa.
 
 Kode: `public/kdmp-akuntansi-unit-baru-modular/src/js/core/usp-kontrak.js` (murni, diuji di Node), `src/js/app/impor-usp.js` (alur tampilan), sisi USP `public/kdmp-usp/src/inti.js` (`bangunDataUsp`). Uji: `alat/uji-usp-kontrak.js` dan `public/kdmp-usp/alat/uji-inti.js`, keduanya memakai contoh `alat/contoh/usp-data-contoh.json`.
@@ -14,7 +16,7 @@ Kode: `public/kdmp-akuntansi-unit-baru-modular/src/js/core/usp-kontrak.js` (murn
 
 ## Berkas template (KDMP Akuntansi → USP)
 
-Nama: `KDMP_USP_TEMPLATE_<unit>_<yyyy-mm-dd>.json`. Dibuat dari tab Data unit USP (tombol Ekspor template USP).
+Nama: `KDMP_USP_TEMPLATE_<unit>_<yyyy-mm-dd>.json`. Kini dibuat di dalam Backup KDMP Akuntansi (`app/cadangan.js`), bukan berkas terpisah; USP memuatnya lewat tab Pertukaran › Impor dari aplikasi lain.
 
 Bidang: `app` (`kdmp-usp-template`), `versi` (1), `idTemplat` (UUID, dikirim balik di tiap data USP), `dibuat`, `unit` (`USP`), `koperasi`, `periode {tahun,bulan}`, `dasarJasa` (`KAS`), `posisiSaldo`, `coa` (`[[kode,nama,saldoNormal]]`), `komponenArusKas`, `saldoReferensi {kode: nilai}`, `pemetaan {peran: kode}`.
 
@@ -88,7 +90,7 @@ USP menolak ekspor bila: ada kasir pada rentang itu belum tutup kas; ada No Bukt
 
 ## Perubahan di KDMP Akuntansi (sudah dikerjakan)
 
-`core/usp-kontrak.js` (bangunTemplat, validasiData, rencanaImpor, hitungChecksum), `app/impor-usp.js`, tombol Ekspor template USP dan Impor data USP di tab Data hanya untuk unit USP (`config/laporan-usp.js`), penanda baris `USP-` di tab Jurnal, `data.imporUsp` dan `data.templatUsp` ikut tersimpan terenkripsi dan masuk backup, modul didaftarkan di `src/kerangka.html`.
+`core/usp-kontrak.js` (bangunTemplat, validasiData, rencanaImpor, hitungChecksum), `app/impor-usp.js`, pembuatan template di Backup dan impor lewat Restore - Impor di tab Data, hanya untuk unit USP (`config/laporan-usp.js`), penanda baris `USP-` di tab Jurnal, `data.imporUsp` dan `data.templatUsp` ikut tersimpan terenkripsi dan masuk backup, modul didaftarkan di `src/kerangka.html`.
 
 ## Saldo awal dari Excel (ASUMSI, perlu putusan pengurus)
 

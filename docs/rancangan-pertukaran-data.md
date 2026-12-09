@@ -1,6 +1,19 @@
 # Rancangan pertukaran data: satu format berkas, tiga aksi (USUL)
 
-Status: **usulan**, belum dikodekan. Menggantikan alur template → berkas data yang sekarang (kontrak POS v1.1 dan `kontrak-usp.md`) bila disetujui pemilik repo. Butir bertanda **ASUMSI** belum diputuskan pengurus.
+Status (dicek terhadap kode, 9 Des 2026): **sebagian sudah terkode**. Peta data yang sebenarnya ada di [database.md](database.md); bila berbeda dari rancangan di bawah, database.md yang benar. Butir bertanda **ASUMSI** belum diputuskan pengurus.
+
+Sudah terkode:
+
+- Format berkas, `rev`, checksum, dan pemeriksaan (butir 1 sampai 5 di bagian pemeriksaan): `core/pertukaran.js`, salinan identik di tiga aplikasi. Peringatan impor lama memakai ambang 7 hari.
+- Aksi Backup, Restore, dan Impor di ketiga aplikasi. Template tidak lagi menu sendiri: Akuntansi memasukkannya ke Backup dan unit mengimpornya.
+- `milik.sumber` (`akuntansi_admin`, `akuntansi_<unit>`) hanya di Akuntansi. Menu template dan impor lama di Akuntansi sudah dihapus.
+
+Belum terkode (hanya ada fungsinya di `core/pertukaran.js`, tidak dipanggil dari tampilan):
+
+- Penyatuan transaksi dua salinan berdasar id (`gabungTransaksi`), penanda konflik nomor anggota (`konflikAnggota`), dan ringkasan sebelum terima (`ringkas`). ID transaksi unik antar perangkat juga belum ada di POS.
+- `acuan` sebagai salinan bagian aplikasi lain: kode hanya mencatat cap `{akuntansi: {rev, asal, waktu}}` di POS dan USP. POS tidak membaca daftar anggota dari USP.
+- `milik.sumber` untuk backup POS dan USP (nilai `pos` dan `usp`).
+- Pemeriksaan butir 7 (impor tidak boleh mengubah hari yang kasnya ditutup) dan butir 8 (konflik data master) sebagai alur impor antar aplikasi.
 
 ## Tujuan
 

@@ -34,7 +34,7 @@ Aplikasi kasir (POS) sederhana untuk gerai sembako koperasi (KDMP), berjalan sep
 | **Kas** | Setoran kas ke bank |
 | **Master** | Barang, pelanggan (anggota/non-anggota), pemasok |
 | **Riwayat** | Daftar transaksi dan jurnal |
-| **Ekspor/Impor** | Impor template dari KDMP Akuntansi, ekspor data POS (JSON + checksum) |
+| **Ekspor/Impor** | Impor template (dari backup KDMP Akuntansi atau berkas template), ekspor data POS (berkas pertukaran, JSON + checksum), Backup, Restore |
 
 ---
 
@@ -60,7 +60,7 @@ Prinsip penting: **`POS.mesin.hitung(state)` adalah fungsi murni tanpa DOM**. Ia
 
 ### Template (input dari KDMP Akuntansi)
 
-Berkas template harus memiliki:
+Berkas template (di dalam Backup KDMP Akuntansi pada `milik.template.pos`, atau berkas tersendiri) harus memiliki:
 
 ```json
 {
@@ -121,7 +121,7 @@ Nilai ini **harus identik** dengan yang dihitung oleh `KDMP Akuntansi` saat impo
 ## Cara Pakai
 
 1. Buka berkas HTML di peramban modern (Chrome/Edge/Firefox). Untuk kamera barcode, gunakan `https://` atau `localhost`.
-2. Buka **Menu › Ekspor/Impor**, impor template dari KDMP Akuntansi.
+2. Buka **Menu › Ekspor/Impor**, impor template dari backup KDMP Akuntansi (*Impor dari aplikasi lain*) atau berkas template.
 3. Lengkapi **Master** (barang, pelanggan, pemasok) atau tambahkan langsung saat transaksi (popup otomatis).
 4. Mulai transaksi di tab **Kasir**.
 5. Di akhir periode, buka **Ekspor/Impor**, pilih rentang tanggal, unduh berkas JSON, impor ke KDMP Akuntansi.
@@ -208,7 +208,7 @@ Setiap barang memiliki `akun` persediaan (biasanya awalan `1.1.4.`). Pemasok dap
 - Database: IndexedDB `kdmp_pos_sembako`, object store `s`, kunci `state`.
 - Penulisan tertunda **300 ms** setelah perubahan (`POS.simpan.jadwalkan`).
 - **Tanpa enkripsi** — POS diasumsikan berjalan di perangkat kasir yang terkontrol.
-- Backup manual: **Ekspor/Impor › unduh JSON**. Jika IndexedDB tidak tersedia, data hanya di memori (unduh backup rutin!).
+- Backup manual: **Ekspor/Impor › Unduh backup** (berkas pertukaran `KDMP_POS_backup_<tgl>.json`; Restore hanya dari backup POS). Jika IndexedDB tidak tersedia, data hanya di memori (unduh backup rutin!).
 
 ---
 

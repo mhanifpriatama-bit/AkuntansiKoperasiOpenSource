@@ -86,13 +86,13 @@ Berdasarkan izin resmi dari para mahasiswa perintis PKN STAN dan Pengurus KDMP S
 - **Database Lokal Browser (IndexedDB):** Bekerja 100% offline tanpa perlu koneksi internet atau server backend.
 - **Enkripsi Web Crypto API (AES-GCM 256-bit + PBKDF2 200.000 iterasi):** Data disimpan dalam bentuk ciphertext terenkripsi dengan sandi unit dan sandi Admin konsolidasi.
 - **Snapshot & Titik Pulih Otomatis:** Riwayat perubahan per hari disimpan secara otomatis dan dapat dipulihkan kapan saja jika terjadi salah input.
-- **Ekspor & Impor Paket (.kdmp.json & .json backup):** Unit dapat mengirim paket data ke bendahara dengan aman.
+- **Backup, Restore, dan Impor (berkas pertukaran `.json`):** Unit mengirim backup unit (`kdmp_akuntansi.ddmmyy.json`, sumber `akuntansi_<unit>`) ke bendahara; Konsolidasi juga masih membaca paket lama `.kdmp.json`. Tombol ekspor paket `.kdmp.json` sudah tidak ada di antarmuka.
 
 ### 2.6 Pertukaran Data dengan POS Sembako (v1.1)
 
 - `core/persediaan.js`: metode biaya `RATA` (bawaan) atau `FIFO`, dipilih per unit di BP Persediaan > Master Barang (`data.sub.hpp`). Retur pembelian memakai kolom `lot` (No Bukti mutasi Masuk asal).
 - `core/pos-kontrak.js`: template, validasi, rencana impor idempoten, checksum SHA-256.
-- `app/impor-pos.js`: tombol di tab Data (unit yang memakai persediaan): Ekspor template POS dan Impor data POS dengan pratinjau. Impor membuat titik pulih otomatis "Sebelum impor POS <idBatch>", mengganti baris ber-No Bukti `POS-` pada rentang tanggal berkas, dan mencatat batch di `data.imporPos`. Baris POS ditandai biru di tab Jurnal.
+- `app/impor-pos.js`: pembuatan template POS (ikut di Backup, `app/cadangan.js`) dan impor data POS dengan pratinjau lewat tab Data › Restore - Impor (unit yang memakai persediaan). Impor membuat titik pulih otomatis "Sebelum impor POS <idBatch>", mengganti baris ber-No Bukti `POS-` pada rentang tanggal berkas, dan mencatat batch di `data.imporPos`. Baris POS ditandai biru di tab Jurnal.
 - Uji: `node alat/uji-fifo.js`, `node alat/uji-pos-kontrak.js`, `node alat/uji-impor-pos.js file://$PWD/dist/kdmp-akuntansi.html 9351`.
 
 ---
@@ -185,7 +185,7 @@ Contoh:
 
 1. **Di perangkat unit:** pastikan unit tersedia (tambahkan unit dengan **kode yang sama** bila itu unit tambahan).
 2. Login unit, isi jurnal.
-3. Tab **Data** → **Ekspor paket untuk bendahara (.kdmp.json)** (atau **Unduh Backup Database**).
+3. Tab **Data** → **Backup (.json)** (nama `kdmp_akuntansi.ddmmyy.json`).
 4. Kirim berkas ke bendahara (WhatsApp, flashdisk, dsb.).
 5. **Di perangkat bendahara:** login **Konsolidasi (Admin)** → tab **Data Unit** → pilih atau seret berkas. Unit tambahan yang belum dikenal akan dikenali otomatis dari berkasnya.
 6. Buka **Neraca Konsolidasi** dan **Laba Rugi Konsolidasi**.
@@ -196,8 +196,8 @@ Paket yang lebih dari 7 hari diberi peringatan agar unit mengekspor ulang. Syara
 
 Data hilang bila data situs browser dihapus (membersihkan cache/riwayat dengan opsi "data situs" ikut menghapusnya).
 
-- **Backup:** tab **Data** → **Unduh Backup Database (.json)**. Lakukan rutin dan simpan di tempat terpisah.
-- **Pulihkan:** layar login → **Pulihkan dari file cadangan lengkap**, atau tab Data → **Pulihkan backup**. Pemulihan **menimpa** data di perangkat itu. Masuk dengan sandi **lama**.
+- **Backup:** tab **Data** → **Backup (.json)**. Lakukan rutin dan simpan di tempat terpisah.
+- **Pulihkan:** layar login → **Pulihkan dari file cadangan lengkap**, atau tab Data → **Restore - Impor**. Pemulihan **menimpa** data di perangkat itu. Masuk dengan sandi **lama**.
 - Titik pulih otomatis harian (maksimal 5) tersedia di bagian bawah tab Data.
 
 ### 3.7 Memperbarui ke versi baru
