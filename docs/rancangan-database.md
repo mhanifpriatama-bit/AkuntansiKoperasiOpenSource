@@ -154,7 +154,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 
 ## 9. Perpindahan dari bentuk sekarang
 
-1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan dan belum masuk CI (`.github/workflows/` tidak disunting tanpa izin pemilik repo).
+1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan.
 2. `idPerangkat` dan id unik: POS pindah ke id unik, jurnal Akuntansi mendapat `id`, `sumber`, dan `batch`.
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`).
 4. Penghapusan transaksi POS diganti penanda `dibatalkan`.
