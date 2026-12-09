@@ -82,6 +82,7 @@
         const mentah = await kripto.dekripsi(await kripto.turunkanKunci(app.kunci.PIN, kripto.dariBase64(o.s)), o.wU);
         const d = await bukaData(mentah, o.data);
         app.data.rows = d.rows;
+        KDMP.core.jurnalId.lengkapi(app.data.rows);
         app.data.kop = d.kop || app.data.kop;
         if (d.sub) app.data.sub = d.sub;
         KDMP.app.simpan.jadwalkan();
