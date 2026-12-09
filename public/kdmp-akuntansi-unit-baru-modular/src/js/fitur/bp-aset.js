@@ -32,8 +32,8 @@
     Object.entries(grup).forEach(([k, v]) => {
       const [b, a] = k.split('|');
       const x = Math.round(v);
-      app.data.rows.push({ d, no, ak: b + ' ' + nama(b), db: x, kr: 0, ket });
-      app.data.rows.push({ d, no, ak: a + ' ' + nama(a), db: 0, kr: x, ket });
+      app.data.rows.push({ d, no, ak: b + ' ' + nama(b), db: x, kr: 0, ket, id: KDMP.core.jurnalId.idUnik(), sumber: 'penyusutan' });
+      app.data.rows.push({ d, no, ak: a + ' ' + nama(a), db: 0, kr: x, ket, id: KDMP.core.jurnalId.idUnik(), sumber: 'penyusutan' });
     });
     KDMP.app.simpan.jadwalkan();
     KDMP.app.navigasi.pergi();

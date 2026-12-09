@@ -274,6 +274,7 @@
       ket: r.ket || '',
       kom: r.kom || '',
     }));
+    KDMP.core.jurnalId.tandaiImpor(jurnalPos, 'pos', (pos.kontrol || {}).checksum);
     const mutasiPos = (pos.mutasiStok || []).map((r) => ({
       d: r.d,
       no: r.no,

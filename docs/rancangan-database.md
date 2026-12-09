@@ -155,7 +155,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 ## 9. Perpindahan dari bentuk sekarang
 
 1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan.
-2. `idPerangkat` dan id unik: **POS sudah selesai** (id UUID untuk transaksi, pelanggan, pemasok baru; id lama tetap sah). Jurnal Akuntansi mendapat `id`, `sumber`, dan `batch`: belum.
+2. `idPerangkat` dan id unik: **POS sudah selesai** (id UUID untuk transaksi, pelanggan, pemasok baru; id lama tetap sah). **Jurnal Akuntansi sudah selesai** (`core/jurnal-id.js`): baris punya `id` (UUID untuk manual dan penyusutan; deterministik `pos:<no>#n` atau `usp:<no>#n` untuk impor), `sumber`, dan `batch` (checksum berkas impor); data lama diberi id saat dimuat; checksum kontrak tidak berubah.
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`).
 4. Penghapusan transaksi POS diganti penanda `dibatalkan`.
 5. Format `kdmp-db` dan konverter satu kali dari tiga bentuk backup lama: `kdmp_akuntansi.ddmmyy.json`, `KDMP_USP_backup_*.json`, `KDMP_POS_backup_*.json`. Aplikasi belum dipakai, jadi konverter boleh sederhana.

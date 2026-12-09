@@ -28,7 +28,7 @@
   }
 
   function tambahBaris(n) {
-    for (let i = 0; i < n; i++) app.keep.add(app.data.rows[app.data.rows.push({ d: hariIni() }) - 1]);
+    for (let i = 0; i < n; i++) app.keep.add(app.data.rows[app.data.rows.push({ d: hariIni(), id: KDMP.core.jurnalId.idUnik(), sumber: 'manual' }) - 1]);
     simpan();
     KDMP.app.navigasi.pergi();
   }

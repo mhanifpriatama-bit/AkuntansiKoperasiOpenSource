@@ -190,6 +190,7 @@
       ket: r.ket || '',
       kom: r.kom || '',
     }));
+    KDMP.core.jurnalId.tandaiImpor(jurnalUsp, 'usp', (usp.kontrol || {}).checksum);
     const lama = ctx.rows.filter((r) => adaUsp(r.no) && dalam(r.d));
     const tetap = ctx.rows.filter((r) => !(adaUsp(r.no) && dalam(r.d)));
     const noLama = new Set(lama.map((r) => r.no)),

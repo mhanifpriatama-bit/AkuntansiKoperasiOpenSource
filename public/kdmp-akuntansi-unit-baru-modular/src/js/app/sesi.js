@@ -150,6 +150,7 @@
     (app.data.rows || []).forEach((r) => {
       if (r.kom == 'Pembayaran Utang Jangka Panjang') r.kom = 'Pembayaran Pinjaman Jangka Panjang';
     });
+    KDMP.core.jurnalId.lengkapi(app.data.rows);
     app.data.sub = app.data.sub || {};
     if (app.konsol) await KDMP.app.acuan.tulisDariData();
     else await KDMP.app.acuan.pasangDariPerangkat();
