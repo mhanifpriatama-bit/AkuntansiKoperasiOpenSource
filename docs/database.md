@@ -45,7 +45,7 @@ POS (`state`):
 - `barang`: `{k, n, barcode, akun, harga, hargaBeli}`.
 - `pelanggan`: `{id, nama, anggota (benar/salah), noAnggota (teks bebas), saldoAwal}`.
 - `pemasok`: `{id, nama, akun, saldoAwal}`.
-- `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR.
+- `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR. Id transaksi, pelanggan, dan pemasok baru berupa UUID (`POS.mesin.idUnik`); data lama berid `t1`, `p1`, `s1` tetap sah dan `urut` hanya penghitung lokal.
 - `tpl`: template aktif. Jurnal dan mutasi stok POS **tidak disimpan**; keduanya dihitung dari `tx` oleh `mesin.hitung`.
 
 ## 2. Siapa menulis dan siapa membaca (kode sekarang)

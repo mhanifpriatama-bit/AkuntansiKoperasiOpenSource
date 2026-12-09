@@ -133,7 +133,7 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
     if (!n) return U.toast('Isi nama.', true);
     if (d.jenis === 'pemasok') {
       if (S.pemasok.some((p) => sama(p.nama.trim(), n))) return U.toast('Nama pemasok sudah ada.', true);
-      const p = { id: 's' + ++S.seq, nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
+      const p = { id: POS.mesin.idUnik(), nama: n, akun: S.tpl.pemetaan.utangUsaha, saldoAwal: 0 };
       S.pemasok.push(p);
       POS.simpan.jadwalkan(S);
       k.pemasok = p.id;
