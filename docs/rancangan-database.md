@@ -1,6 +1,6 @@
 # Rancangan database bersama (USUL)
 
-Status: **usulan**, belum dikodekan. Keputusan pemilik 9 Des 2026 sudah dimasukkan (bagian 1 dan 10). Dasar fakta ada di [database.md](database.md) (kode per 9 Des 2026). Butir bertanda **ASUMSI** atau di bagian "Keputusan terbuka" belum diputuskan pemilik dan tidak boleh dikodekan diam-diam.
+Status: **usulan**; langkah 1 migrasi (modul murni `db-skema.js` dan `db-gabung.js` beserta ujinya) sudah dikodekan dan belum dipakai tampilan, selebihnya belum. Keputusan pemilik 9 Des 2026 sudah dimasukkan (bagian 1 dan 10). Dasar fakta ada di [database.md](database.md) (kode per 9 Des 2026). Butir bertanda **ASUMSI** atau di bagian "Keputusan terbuka" belum diputuskan pemilik dan tidak boleh dikodekan diam-diam.
 
 Arah dari pemilik: satu database yang dipakai semua aplikasi, dan backup sebagai cara bertukar data. Aplikasi belum dipakai, jadi bentuk data boleh berubah.
 
@@ -154,7 +154,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 
 ## 9. Perpindahan dari bentuk sekarang
 
-1. Modul murni baru `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node, dan dicek identik oleh `alat/cek-kembar.cjs`.
+1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan dan belum masuk CI (`.github/workflows/` tidak disunting tanpa izin pemilik repo).
 2. `idPerangkat` dan id unik: POS pindah ke id unik, jurnal Akuntansi mendapat `id`, `sumber`, dan `batch`.
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`).
 4. Penghapusan transaksi POS diganti penanda `dibatalkan`.

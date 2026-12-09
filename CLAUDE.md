@@ -4,7 +4,7 @@ Urutan baca untuk chat baru: file ini → `docs/database.md` (data yang disimpan
 
 **Urutan kebenaran** saat dokumen dan kode berbeda: kode yang berjalan, lalu uji otomatis, lalu komentar kepala berkas, lalu dokumen. Perbaiki dokumen yang salah. Niat dan keputusan pengurus hanya ada di dokumen; tandai sebagai keputusan, usulan, atau ASUMSI, jangan dikodekan diam-diam.
 
-**Arah pengembangan (keputusan pemilik, 9 Des 2026):** berbasis database, satu database yang dipakai semua aplikasi, dengan backup sebagai cara bertukar data. Belum dikodekan. Kondisi kode sekarang: tiga IndexedDB terpisah, dan KDMP Akuntansi memuat buku tiap unit (`d_USP`, `d_Sembako`) serta buku Admin (`d_KONSOL`). Hal yang belum diputuskan tercatat di `docs/database.md` bagian 4. Usulan skemanya ada di `docs/rancangan-database.md` (usulan). Keputusan 9 Des 2026: pertukaran lewat unggah dan unduh backup sebagai inti; Google Drive dengan GAS hanya fitur tambahan setelah diuji; POS hanya membaca `anggota.ringkas`; transaksi POS tidak dihapus tetapi `dibatalkan`; jurnal disusun unit lalu diposting Akuntansi.
+**Arah pengembangan (keputusan pemilik, 9 Des 2026):** berbasis database, satu database yang dipakai semua aplikasi, dengan backup sebagai cara bertukar data. Tahap awal sudah ada: modul murni `db-skema.js` dan `db-gabung.js` (tiga salinan identik, diuji `alat/uji-db.js`) belum dipakai tampilan mana pun. Kondisi kode sekarang: tiga IndexedDB terpisah, dan KDMP Akuntansi memuat buku tiap unit (`d_USP`, `d_Sembako`) serta buku Admin (`d_KONSOL`). Hal yang belum diputuskan tercatat di `docs/database.md` bagian 4. Usulan skemanya ada di `docs/rancangan-database.md` (usulan). Keputusan 9 Des 2026: pertukaran lewat unggah dan unduh backup sebagai inti; Google Drive dengan GAS hanya fitur tambahan setelah diuji; POS hanya membaca `anggota.ringkas`; transaksi POS tidak dihapus tetapi `dibatalkan`; jurnal disusun unit lalu diposting Akuntansi.
 
 Bahasa kerja: Indonesia (komentar, pesan galat, dokumentasi). Pemilik proyek: Koperasi Merah Putih Kalurahan Sinduadi.
 
@@ -27,11 +27,11 @@ Tiga aplikasi offline satu berkas HTML. Edit **folder sumber**; berkas HTML hasi
 cd public/kdmp-usp && python3 build.py         # satu aplikasi (node build.js hasilnya identik)
 
 # Uji Node, tanpa browser (dijalankan juga oleh CI sebelum build):
-cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-impor.js && node alat/uji-pertukaran.js
-cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-pertukaran.js && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js
-cd public/kdmp-pos-sembako && node alat/uji-mesin.js && node alat/uji-pertukaran.js
+cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-impor.js && node alat/uji-pertukaran.js && node alat/uji-db.js
+cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-pertukaran.js && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js && node alat/uji-db.js
+cd public/kdmp-pos-sembako && node alat/uji-mesin.js && node alat/uji-pertukaran.js && node alat/uji-db.js
 
-node alat/cek-kembar.cjs                       # dari akar: salinan pertukaran.js dan hasil FIFO harus sama
+node alat/cek-kembar.cjs                       # dari akar: salinan pertukaran.js, db-skema.js, db-gabung.js, uji-db.js dan hasil FIFO harus sama
 
 # Uji browser (butuh Google Chrome; argumen url dan port WAJIB, tanpa itu galat `find`):
 cd public/kdmp-akuntansi-unit-baru-modular && python3 build.py

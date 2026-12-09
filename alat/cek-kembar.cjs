@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Memeriksa kode kembar antar-aplikasi: node alat/cek-kembar.cjs
- * 1. pertukaran.js di tiga aplikasi harus identik byte demi byte.
+ * 1. pertukaran.js, db-skema.js, db-gabung.js, dan uji-db.js di tiga aplikasi harus identik byte demi byte.
  * 2. FIFO KDMP Akuntansi (core/persediaan.js) dan POS (mesin.js) harus memberi hasil sama.
  *    Data uji memakai bilangan bulat, karena POS membulatkan biaya ke rupiah.
  */
@@ -15,6 +15,13 @@ const baca = (f) => fs.readFileSync(path.join(akar, f), 'utf8');
 
 const salinan = [AK + 'core/pertukaran.js', 'kdmp-pos-sembako/src/js/pertukaran.js', 'kdmp-usp/src/pertukaran.js'];
 salinan.slice(1).forEach((f) => assert.ok(baca(f) === baca(salinan[0]), f + ' berbeda dari ' + salinan[0]));
+// Modul database bersama (docs/rancangan-database.md) dan ujinya: tiga salinan identik.
+['db-skema.js', 'db-gabung.js'].forEach((n) => {
+  const s3 = [AK + 'core/' + n, 'kdmp-pos-sembako/src/js/' + n, 'kdmp-usp/src/' + n];
+  s3.slice(1).forEach((f) => assert.ok(baca(f) === baca(s3[0]), f + ' berbeda dari ' + s3[0]));
+});
+const u3 = ['kdmp-akuntansi-unit-baru-modular/alat/uji-db.js', 'kdmp-pos-sembako/alat/uji-db.js', 'kdmp-usp/alat/uji-db.js'];
+u3.slice(1).forEach((f) => assert.ok(baca(f) === baca(u3[0]), f + ' berbeda dari ' + u3[0]));
 
 const muat = (f) => new Function(baca(f)).call(globalThis);
 globalThis.window = globalThis;

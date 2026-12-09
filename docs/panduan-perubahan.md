@@ -17,6 +17,7 @@ Tujuan: memulai perbaikan tanpa membaca seluruh kode. Urutan: `CLAUDE.md` akar �
 | Hitungan laporan, saldo, arus kas | `akuntansi…/core/{laporan,saldo,arus-kas,rumus}.js` | `uji-asap.js` |
 | Kontrak data POS / USP → jurnal | `core/pos-kontrak.js`, `core/usp-kontrak.js`, sisi unit (`kontrak.js` POS, `inti.js` USP), contoh `alat/contoh/usp-data-contoh.json`, dokumen kontrak | `uji-pos-kontrak.js`, `uji-usp-kontrak.js`, `uji-inti.js`, `uji-ui.js` POS |
 | Format berkas Backup / Restore / Impor | `pertukaran.js` (**tiga salinan identik**: akuntansi `core/`, POS `src/js/`, USP `src/`), lalu UI: akuntansi `app/pertukaran.js` + `app/cadangan.js` + `storage/backup.js`; POS `ui-pertukaran.js`; USP `tabPertukaran` di `app.js` | `uji-pertukaran.js` di ketiganya |
+| Skema dan penggabungan database bersama (bagian, berkas `kdmp-db`, aturan impor) | `db-skema.js` dan `db-gabung.js` (**tiga salinan identik**: akuntansi `core/`, POS `src/js/`, USP `src/`); rancangan `docs/rancangan-database.md` | `uji-db.js` di ketiganya, `cek-kembar.cjs` |
 | Tab / layar baru KDMP Akuntansi | `fitur/*.js` + daftarkan di `src/kerangka.html` | `uji-asap.js` |
 | Sandi, enkripsi, penyimpanan | `security/`, `storage/`, USP `simpan.js`, POS `simpan.js` | uji aplikasi terkait |
 
