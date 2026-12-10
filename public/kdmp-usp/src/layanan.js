@@ -589,7 +589,18 @@
     return { ok: true, data: o };
   }
 
+  /**
+   * Isi bagian anggota.ringkas untuk POS: hanya {id, no, nama, status}. Alamat, telepon, simpanan, dan pinjaman tidak ikut.
+   * Anggota berstatus keluar tetap disertakan (status membedakan) supaya pelanggan POS yang sudah bertaut ikut diperbarui.
+   */
+  function anggotaRingkas(data) {
+    return (data.anggota || [])
+      .map((a) => ({ id: a.id, no: String(a.no == null ? '' : a.no), nama: String(a.nama || ''), status: String(a.status || 'aktif') }))
+      .sort((x, y) => (x.no < y.no ? -1 : x.no > y.no ? 1 : x.id < y.id ? -1 : 1));
+  }
+
   return {
+    anggotaRingkas,
     dataBaru,
     simpanSlip,
     balikSlip,

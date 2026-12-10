@@ -159,6 +159,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`): **sisi POS selesai** (`anggota-ringkas.js`, impor bagian `anggota.ringkas` dari berkas `kdmp-db`, tautan otomatis per nomor dan manual, status turunan). Sisi USP (membuat bagian itu) menunggu langkah 5.
 4. Penghapusan transaksi POS diganti penanda `dibatalkan`: **selesai** (`U.batalkanTx`, `mesin.aktif`; batas pembatalan terhadap periode yang sudah diposting masih ASUMSI dan belum dijaga).
 5. Format `kdmp-db` dan konverter satu kali dari tiga bentuk backup lama: `kdmp_akuntansi.ddmmyy.json`, `KDMP_USP_backup_*.json`, `KDMP_POS_backup_*.json`. Aplikasi belum dipakai, jadi konverter boleh sederhana.
+   **Sebagian selesai:** USP sudah membuat berkas `kdmp-db` berisi `anggota.ringkas` (`layanan.anggotaRingkas`, tombol di tab Pertukaran) dan POS menerimanya. Belum ada: bagian lain (`anggota`, `simpanpinjam`, `ringkasan.*`, `dagang`, Akuntansi) dan konverter dari backup lama.
 6. Akuntansi: Impor `ringkasan.*` memakai alur posting yang ada.
 7. Setelah langkah 1 sampai 6 berjalan dan diuji: lapisan sinkron GAS (bagian 8). Mulai dari uji kelayakan hal yang belum terbukti (CORS dari berkas HTML lokal, batas ukuran), baru tulis klien dan skrip.
 8. Perbarui `kontrak-usp.md`, spesifikasi POS, contoh data, checksum, dan uji di dua sisi sekaligus (aturan kontrak di `CLAUDE.md`).
