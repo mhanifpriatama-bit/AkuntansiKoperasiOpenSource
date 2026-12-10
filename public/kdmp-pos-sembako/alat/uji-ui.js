@@ -10,6 +10,7 @@ const AK = path.join(__dirname, '..', '..', 'kdmp-akuntansi-unit-baru-modular', 
   .forEach((f) => new Function(fs.readFileSync(path.join(AK, f), 'utf8')).call(globalThis));
 const K = globalThis.KDMP;
 
+function berkasJurnal(b) { return b.bagian[0].isi.jurnal.length; }
 (async () => {
   const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=' + port,
     '--user-data-dir=/tmp/uipos-' + port + '-' + Date.now(), 'about:blank'], { stdio: 'ignore' });
@@ -188,9 +189,19 @@ const K = globalThis.KDMP;
     await ok(tab('Sinkron & Backup'));
     as.ok(!(await js(teks('#isi'))).includes('Tidak bisa diekspor'), 'ada galat ekspor: ' + (await js(teks('#isi'))).slice(0, 400));
     await js(`window.__blob=null; var o=URL.createObjectURL; URL.createObjectURL=function(b){window.__blob=b;return o.call(URL,b)}; 1`);
+    // Pratinjau tampil sebelum berkas dibuat: baris tabel jurnal = jumlah jurnal yang diekspor
+    const nPra = await js(`document.querySelectorAll('table.pra')[1].querySelectorAll('tr').length - 1`);
+    as.ok(nPra > 0, 'tabel pratinjau jurnal kosong');
+    as.ok((await js(teks('#isi'))).includes('Pratinjau jurnal'));
+    await ok(klik('x.csv')); await tidur(400);
+    as.ok((await js(`window.__blob.type`)).startsWith('text/csv'), 'CSV pratinjau');
+    const csvPra = await js(`window.__blob.text()`);
+    as.deepStrictEqual(await js(`window.__blob.arrayBuffer().then(function(b){return Array.from(new Uint8Array(b).slice(0,3))})`), [239, 187, 191], 'CSV diawali BOM UTF-8');
+    as.ok(csvPra.split('\r\n')[0].startsWith('Tanggal;No bukti;'), 'kepala CSV (berkas terakhir dibuat: mutasi bila ada)');
     await ok(klik('x.ekspor')); await tidur(600);
     const bungkus = JSON.parse(await js(`window.__blob.text()`));
     as.strictEqual(bungkus.penanda, 'kdmp-db'); as.strictEqual(bungkus.app, 'kdmp-pos');
+    as.strictEqual(berkasJurnal(bungkus), nPra, 'isi berkas sama dengan pratinjau');
     as.strictEqual(bungkus.bagian.length, 1); as.strictEqual(bungkus.bagian[0].nama, 'ringkasan.pos');
     const berkas = bungkus.bagian[0].isi;
     // Lintas-validasi dengan KDMP Akuntansi

@@ -547,7 +547,11 @@
   }
 
   /** Periksa dan buat berkas data USP untuk KDMP Akuntansi. */
-  async function ekspor(data, f) {
+  /**
+   * Menyusun data ekspor tanpa efek samping (tidak mencatat batch dan audit): dipakai untuk pratinjau dan oleh ekspor().
+   * Syarat sama dengan ekspor. Mengembalikan {ok, data} atau {ok:false, galat}.
+   */
+  async function siapkanEkspor(data, f) {
     const T = data.template;
     if (!T) return gagal('Impor acuan dari KDMP Akuntansi dulu (tab Pertukaran).');
     if (!f.dari || !f.sampai || f.dari > f.sampai) return gagal('Rentang tanggal tidak valid.');
@@ -577,6 +581,15 @@
     }
     if (o.kontrol.totalDebit !== o.kontrol.totalKredit) return gagal('Total debit dan kredit tidak sama.');
     if (!o.jurnal.length) return gagal('Tidak ada transaksi pada rentang itu.');
+    return { ok: true, data: o };
+  }
+
+  /** Ekspor sungguhan: sama dengan siapkanEkspor, lalu mencatat batch dan audit. f.idBatch dan f.dibuat dari pratinjau menjaga isi berkas sama dengan yang dilihat. */
+  async function ekspor(data, f) {
+    const T = data.template;
+    const h = await siapkanEkspor(data, f);
+    if (!h.ok) return h;
+    const o = h.data;
     data.batch.push({
       idBatch: o.idBatch,
       idTemplat: T.idTemplat,
@@ -620,6 +633,7 @@
   }
 
   return {
+    siapkanEkspor,
     bagianSensitif,
     susunData,
     anggotaRingkas,

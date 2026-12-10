@@ -133,7 +133,8 @@ Hal yang perlu diketahui:
 
 ### Mengirim data
 
-1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**, klik **Unduh data POS (.json)**.
+1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**. Periksa **Pratinjau jurnal** di bawahnya (ringkasan per hari, jurnal, mutasi stok, barang baru), lalu klik **Unduh data POS (.json)**. Pratinjau bisa disalin ke Excel atau diunduh sebagai CSV untuk dicocokkan dengan buku kas.
+   Bila tidak ingin mengimpor berkas, isi pratinjau cukup untuk diketik manual di KDMP Akuntansi: jurnal di tab Jurnal (satu No Bukti per kelompok baris, isi komponen arus kas pada baris kas atau bank) dan mutasi stok di BP Persediaan.
 2. Klik **Unduh backup**.
 3. Di KDMP Akuntansi (unit Sembako): tab **Data** → **Restore - Impor**, pilih berkas data POS, periksa pratinjau, klik **Terapkan impor**. Backup lengkap POS tidak bisa diimpor; itu hanya untuk Restore di POS.
 
@@ -181,7 +182,7 @@ Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal
 
 ### Mengirim data
 
-1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Unduh backup untuk dibagikan** (jurnal saja, tanpa data per anggota).
+1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Pratinjau jurnal**. Periksa tabelnya (bisa disalin ke Excel atau diunduh sebagai CSV), lalu klik **Buat berkas untuk Akuntansi** (jurnal saja, tanpa data per anggota). Berkas baru dicatat sebagai batch saat tombol itu ditekan, bukan saat pratinjau dibuka. Isi pratinjau juga cukup untuk diketik manual di tab Jurnal KDMP Akuntansi.
 2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor KDMP Akuntansi.
 3. Di KDMP Akuntansi (unit USP): tab **Data** → **Restore - Impor**, pilih berkas dari langkah 1, periksa pratinjau, klik **Terapkan impor**.
 

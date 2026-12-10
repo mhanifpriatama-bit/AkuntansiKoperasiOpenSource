@@ -5,7 +5,7 @@ Hasil:
   dist/kdmp-usp.html   satu berkas HTML mandiri (yang dibagikan ke pengguna)
 
 Urutan modul (harus begini: inti dulu, tampilan terakhir):
-  inti.js -> pertukaran.js -> db-skema.js -> db-gabung.js -> layanan.js -> impor.js -> simpan.js -> app.js
+  inti.js -> pertukaran.js -> db-skema.js -> db-gabung.js -> pratinjau.js -> layanan.js -> impor.js -> simpan.js -> app.js
 Kerangka halaman ada di src/app.html; penanda <!--SKRIP--> diganti isi semua modul.
 Hasilnya identik dengan `node build.js`.
 
@@ -17,7 +17,7 @@ import sys
 
 AKAR = pathlib.Path(__file__).resolve().parent
 SRC = AKAR / 'src'
-MODUL = ['inti.js', 'pertukaran.js', 'db-skema.js', 'db-gabung.js', 'layanan.js', 'impor.js', 'simpan.js', 'app.js']
+MODUL = ['inti.js', 'pertukaran.js', 'db-skema.js', 'db-gabung.js', 'pratinjau.js', 'layanan.js', 'impor.js', 'simpan.js', 'app.js']
 PENANDA = '<!--SKRIP-->'
 
 
