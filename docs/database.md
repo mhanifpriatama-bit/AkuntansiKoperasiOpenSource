@@ -43,7 +43,8 @@ USP (`data`):
 POS (`state`):
 
 - `barang`: `{k, n, barcode, akun, harga, hargaBeli}`.
-- `pelanggan`: `{id, nama, anggota (benar/salah), noAnggota (teks bebas), saldoAwal}`.
+- `pelanggan`: `{id, nama, anggota (benar/salah), noAnggota, anggotaId (opsional), saldoAwal}`. `anggotaId` merujuk `anggotaRingkas`; bila ada, `anggota` dan `noAnggota` disegarkan dari rujukan itu.
+- `anggotaRingkas`: `[{id, no, nama, status}]`, salinan bagian `anggota.ringkas` dari USP (tanpa alamat dan telepon). Masuk lewat impor berkas `kdmp-db`; `acuan.usp` mencatat rev dan asalnya.
 - `pemasok`: `{id, nama, akun, saldoAwal}`.
 - `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR. Id transaksi, pelanggan, dan pemasok baru berupa UUID (`POS.mesin.idUnik`); data lama berid `t1`, `p1`, `s1` tetap sah dan `urut` hanya penghitung lokal.
 - `tpl`: template aktif. Jurnal dan mutasi stok POS **tidak disimpan**; keduanya dihitung dari `tx` oleh `mesin.hitung`.
@@ -68,7 +69,7 @@ T = menulis, B = membaca, kosong = tidak dipakai.
 
 Hal yang sering salah dikira:
 
-- **Tidak ada hubungan data antara anggota USP dan pelanggan POS.** POS menyimpan `noAnggota` sebagai teks bebas. Status `anggota` hanya menentukan komponen arus kas (`mesin.js`). `pertukaran.js` punya `konflikAnggota`, tetapi tidak ada kode aplikasi yang memanggilnya.
+- **Hubungan anggota USP dan pelanggan POS sudah ada di sisi POS, tetapi belum dipakai dari sisi USP.** POS menerima daftar `anggota.ringkas` dari berkas `kdmp-db` dan menautkan pelanggan lewat `anggotaId` (otomatis per nomor, atau manual). Status `anggota` pelanggan bertaut diturunkan dari status di USP (`keluar` = bukan anggota) dan menentukan komponen arus kas (`mesin.js`, lewat `anggota-ringkas.js`). USP belum bisa membuat berkas `kdmp-db` itu (langkah migrasi 5), jadi untuk sekarang tautan hanya bisa diisi dari berkas uji. Tanpa daftar ringkas, POS memakai centang `anggota` lama. `pertukaran.js` punya `konflikAnggota`, tetapi tidak ada kode aplikasi yang memanggilnya.
 - **Hitungan FIFO ada di dua tempat**: `mesin.js` (POS) dan `core/persediaan.js` (Akuntansi). Keduanya harus identik (`alat/cek-kembar.cjs`).
 - **POS bisa menghapus transaksi** (`U.hapusTx` di `ui-dasar.js`; ditolak bila ada retur yang merujuknya atau hasilnya tak seimbang). USP tidak menghapus, hanya membalik. Aturan "tidak ada penghapusan transaksi keuangan" di `CLAUDE.md` berlaku penuh hanya untuk USP.
 

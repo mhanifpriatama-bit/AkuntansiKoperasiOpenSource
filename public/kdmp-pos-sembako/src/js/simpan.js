@@ -22,7 +22,7 @@
       r.onerror = () => gagal(r.error);
     });
 
-  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], pemasok: [], tx: [], seq: 0, versi: 1, rev: 0 });
+  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], anggotaRingkas: [], pemasok: [], tx: [], seq: 0, versi: 1, rev: 0 });
 
   async function muat() {
     try {
