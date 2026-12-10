@@ -11,7 +11,7 @@ main{padding:16px;max-width:1100px;margin:auto}h3,h4{margin:.6em 0 .3em}
 .k{background:#fff;border:1px solid var(--l);border-radius:8px;padding:12px;margin:0 0 12px}
 .baris{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.baris label{display:flex;flex-direction:column;font-size:12px;gap:2px}
 input,select,button{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}button{cursor:pointer;background:#fff}button.p{background:var(--m);color:#fff;border-color:var(--m)}
-table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px solid var(--l);padding:5px 8px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+div.praPanel{border:2px solid #1F3864;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fff}table.pra td.n,table.pra th.n{text-align:right}table.pra tr.kel td{border-top:2px solid #9aa5b5}table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px solid var(--l);padding:5px 8px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .c{color:#6b7280;font-size:12px}.no{color:var(--m)}.ok{color:#15803d}#pesan{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:8px;color:#fff;display:none;z-index:9}
 #kunci{max-width:360px;margin:12vh auto}
 .slipf td{padding:3px 8px}.slipf input[type=number]{width:170px;text-align:right}.total{font-size:16px;font-weight:700}
@@ -996,6 +996,93 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
 
 ;
 /*
+ * Pratinjau jurnal sebelum berkas dibuat (POS dan USP): tabel yang cukup lengkap untuk dicek, dicocokkan dengan buku kas,
+ * dan diketik manual di KDMP Akuntansi bila perlu. Logika murni tanpa DOM, bisa diuji di Node.
+ * Modul ini sama di POS dan USP; bila diubah, ubah keduanya (dicek alat/cek-kembar.cjs).
+ *
+ *   JURNAL, MUTASI, BARANG   definisi kolom [kunci, judul, rata]; rata 'n' = angka (rata kanan)
+ *   total(jurnal)            -> {baris, debit, kredit, seimbang}
+ *   perHari(jurnal)          -> [{d, baris, debit, kredit}] urut tanggal
+ *   html(baris, kolom, opsi) -> tabel HTML (semua nilai di-escape); opsi.kelompok = kunci untuk garis pemisah antar kelompok (mis. 'no')
+ *   tsv(baris, kolom)        -> teks tab-delimited untuk ditempel ke Excel (dengan judul kolom)
+ *   csv(baris, kolom)        -> teks CSV pemisah titik koma, tanpa BOM (pemanggil menambah BOM bila mengunduh)
+ *   rp(n)                    -> angka berformat id-ID
+ */
+(function (root, buat) {
+  if (typeof module === 'object' && module.exports) module.exports = buat();
+  else root.PRA = buat();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const JURNAL = [['d', 'Tanggal'], ['no', 'No bukti'], ['ak', 'Akun'], ['db', 'Debit', 'n'], ['kr', 'Kredit', 'n'], ['kom', 'Komponen kas'], ['ket', 'Keterangan']];
+  const MUTASI = [['d', 'Tanggal'], ['no', 'No bukti'], ['k', 'Kode barang'], ['j', 'Jenis'], ['q', 'Jumlah', 'n'], ['h', 'Harga satuan', 'n'], ['nilai', 'Nilai', 'n'], ['lot', 'Lot'], ['ket', 'Keterangan']];
+  const BARANG = [['k', 'Kode'], ['n', 'Nama'], ['akun', 'Akun persediaan']];
+
+  const rp = (n) => (typeof n === 'number' && isFinite(n) ? n.toLocaleString('id-ID') : n == null ? '' : String(n));
+  const teks = (x) => (x == null ? '' : String(x));
+  const esc = (x) => teks(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function total(jurnal) {
+    let debit = 0,
+      kredit = 0;
+    (jurnal || []).forEach((r) => {
+      debit += +r.db || 0;
+      kredit += +r.kr || 0;
+    });
+    return { baris: (jurnal || []).length, debit, kredit, seimbang: Math.round(debit * 100) === Math.round(kredit * 100) };
+  }
+
+  function perHari(jurnal) {
+    const peta = {};
+    (jurnal || []).forEach((r) => {
+      const x = (peta[r.d] = peta[r.d] || { d: r.d, baris: 0, debit: 0, kredit: 0 });
+      x.baris++;
+      x.debit += +r.db || 0;
+      x.kredit += +r.kr || 0;
+    });
+    return Object.keys(peta).sort().map((d) => peta[d]);
+  }
+
+  function html(baris, kolom, opsi) {
+    opsi = opsi || {};
+    if (!baris || !baris.length) return '<p class=c>Tidak ada baris.</p>';
+    let akhir;
+    const kepala = kolom.map((c) => '<th' + (c[2] === 'n' ? ' class=n' : '') + '>' + esc(c[1]) + '</th>').join('');
+    const isi = baris
+      .map((r) => {
+        const kel = opsi.kelompok ? teks(r[opsi.kelompok]) : '';
+        const ganti = opsi.kelompok && akhir !== undefined && kel !== akhir;
+        akhir = kel;
+        return (
+          '<tr' + (ganti ? ' class=kel' : '') + '>' +
+          kolom.map((c) => '<td' + (c[2] === 'n' ? ' class=n' : '') + '>' + esc(c[2] === 'n' ? rp(r[c[0]]) : r[c[0]]) + '</td>').join('') +
+          '</tr>'
+        );
+      })
+      .join('');
+    return '<div style="overflow-x:auto"><table class=pra><tr>' + kepala + '</tr>' + isi + '</table></div>';
+  }
+
+  const bersih = (x) => teks(x).replace(/[\t\r\n]+/g, ' ');
+  function tsv(baris, kolom) {
+    const h = kolom.map((c) => c[1]).join('\t');
+    return [h].concat((baris || []).map((r) => kolom.map((c) => bersih(r[c[0]])).join('\t'))).join('\n') + '\n';
+  }
+  function csv(baris, kolom) {
+    const sel = (x) => {
+      const s = teks(x).replace(/[\r\n]+/g, ' ');
+      // sel yang diawali = + - @ dianggap rumus oleh Excel: awali apostrof agar dibaca sebagai teks
+      const aman = /^[=+@]/.test(s) || /^-[^0-9]/.test(s) ? "'" + s : s;
+      return /[;"]/.test(aman) ? '"' + aman.replace(/"/g, '""') + '"' : aman;
+    };
+    const h = kolom.map((c) => sel(c[1])).join(';');
+    return [h].concat((baris || []).map((r) => kolom.map((c) => sel(r[c[0]])).join(';'))).join('\r\n') + '\r\n';
+  }
+
+  return { JURNAL, MUTASI, BARANG, rp, total, perHari, html, tsv, csv };
+});
+
+;
+/*
  * Aturan transaksi aplikasi USP: logika murni di atas objek data (tanpa tampilan, tanpa penyimpanan).
  * Setiap fungsi mengubah `data` hanya bila sah, dan mengembalikan {ok:true, ...} atau {ok:false, galat:'...'}.
  * Tidak ada penghapusan: kesalahan dikoreksi dengan transaksi pembalik.
@@ -1544,7 +1631,11 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   }
 
   /** Periksa dan buat berkas data USP untuk KDMP Akuntansi. */
-  async function ekspor(data, f) {
+  /**
+   * Menyusun data ekspor tanpa efek samping (tidak mencatat batch dan audit): dipakai untuk pratinjau dan oleh ekspor().
+   * Syarat sama dengan ekspor. Mengembalikan {ok, data} atau {ok:false, galat}.
+   */
+  async function siapkanEkspor(data, f) {
     const T = data.template;
     if (!T) return gagal('Impor acuan dari KDMP Akuntansi dulu (tab Pertukaran).');
     if (!f.dari || !f.sampai || f.dari > f.sampai) return gagal('Rentang tanggal tidak valid.');
@@ -1574,6 +1665,15 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     }
     if (o.kontrol.totalDebit !== o.kontrol.totalKredit) return gagal('Total debit dan kredit tidak sama.');
     if (!o.jurnal.length) return gagal('Tidak ada transaksi pada rentang itu.');
+    return { ok: true, data: o };
+  }
+
+  /** Ekspor sungguhan: sama dengan siapkanEkspor, lalu mencatat batch dan audit. f.idBatch dan f.dibuat dari pratinjau menjaga isi berkas sama dengan yang dilihat. */
+  async function ekspor(data, f) {
+    const T = data.template;
+    const h = await siapkanEkspor(data, f);
+    if (!h.ok) return h;
+    const o = h.data;
     data.batch.push({
       idBatch: o.idBatch,
       idTemplat: T.idTemplat,
@@ -1617,6 +1717,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
   }
 
   return {
+    siapkanEkspor,
     bagianSensitif,
     susunData,
     anggotaRingkas,
@@ -2924,10 +3025,10 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     }</div>`;
   }
 
-  const unduh = (nama, obj) => {
+  const unduh = (nama, obj, tipe) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(
-      new Blob([typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)], { type: 'application/json' }),
+      new Blob([typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)], { type: tipe || 'application/json' }),
     );
     a.download = nama;
     a.click();
@@ -3028,6 +3129,21 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
       return DBS.idPerangkat();
     }
   }
+  /** Panel pratinjau: isi berkas dilihat dulu, bisa disalin ke Excel atau diketik manual di KDMP Akuntansi, baru dibuat. */
+  function panelPratinjau() {
+    const p = S.pra;
+    if (!p) return '';
+    const o = p.o,
+      t = PRA.total(o.jurnal),
+      basi = p.rev !== (D().rev | 0);
+    return `<div class=praPanel><strong>Pratinjau jurnal ${esc(p.f.dari)} s.d. ${esc(p.f.sampai)}</strong>
+<p class=${t.seimbang ? 'ok' : 'no'}>${t.baris} baris jurnal · debit ${PRA.rp(t.debit)} · kredit ${PRA.rp(t.kredit)} · ${t.seimbang ? 'seimbang' : 'TIDAK SEIMBANG'}</p>
+${basi ? '<p class=no>Data berubah sejak pratinjau dibuat. Buka pratinjau lagi sebelum membuat berkas.</p>' : ''}
+<h5>Ringkasan per hari</h5>${PRA.html(PRA.perHari(o.jurnal).map((x) => ({ d: x.d, baris: x.baris, db: x.debit, kr: x.kredit })), [['d', 'Tanggal'], ['baris', 'Baris', 'n'], ['db', 'Debit', 'n'], ['kr', 'Kredit', 'n']])}
+<h5>Jurnal</h5>${PRA.html(o.jurnal, PRA.JURNAL, { kelompok: 'no' })}
+<p class=c>Untuk memasukkan manual di KDMP Akuntansi: tab Jurnal, satu No Bukti per kelompok, isi komponen arus kas pada baris kas atau bank. Berkas ini tidak berisi data per anggota.</p>
+<button data-a=pratinjauSalin>Salin untuk Excel</button> <button data-a=pratinjauCsv>Unduh CSV (hanya untuk dilihat)</button> <button class=p data-a=ekspor ${basi || !t.seimbang ? 'disabled' : ''}>Buat berkas untuk Akuntansi</button> <button data-a=pratinjauTutup>Tutup</button></div>`;
+  }
   function kotakBagikan() {
     const T = D().template,
       r = rentangBulan();
@@ -3041,7 +3157,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px s
     h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${r.dari.slice(0, 7)} · posisi saldo ${T.posisiSaldo}</p>
 <p class=c>Berisi jurnal ringkas dan total kontrol bulan ${r.dari.slice(0, 7)}, <b>tanpa data per anggota dan tidak terenkripsi</b>. Dibuat dari transaksi, tidak diketik. Impor di KDMP Akuntansi idempoten dan tidak menyentuh jurnal manual.</p>
 ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup kas hari itu dulu di tab Kas Harian.</p>` : '<p class=ok>Semua hari bertransaksi sudah ditutup.</p>'}
-<button class=p data-a=ekspor ${buka.length ? 'disabled' : ''}>Unduh backup untuk dibagikan</button>`;
+<button class=p data-a=pratinjau ${buka.length ? 'disabled' : ''}>Pratinjau jurnal</button>${panelPratinjau()}`;
     h += `<h5>Riwayat berkas yang dibuat</h5><table><tr>${kolom(['Batch', 'Rentang', 'Dibuat', 'Checksum'])}</tr>${
       D()
         .batch.slice()
@@ -3471,11 +3587,43 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
         'Kas ditutup',
       );
     },
-    async ekspor(el) {
+    async pratinjau() {
       const f = rentangBulan();
       if (!f) return pesan('Impor acuan dari KDMP Akuntansi dulu.', true);
+      const r = await L.siapkanEkspor(D(), { dari: f.dari, sampai: f.sampai });
+      if (!r.ok) return pesan(r.galat, true);
+      S.pra = { f, o: r.data, rev: D().rev | 0 };
+      render();
+    },
+    pratinjauTutup() {
+      S.pra = null;
+      render();
+    },
+    async pratinjauSalin() {
+      const tsv = PRA.tsv(S.pra.o.jurnal, PRA.JURNAL);
+      try {
+        await navigator.clipboard.writeText(tsv);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = tsv;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      pesan('Jurnal disalin (' + S.pra.o.jurnal.length + ' baris). Tempel di Excel.');
+    },
+    pratinjauCsv() {
+      const p = S.pra;
+      unduh('KDMP_USP_pratinjau_' + p.f.dari.replace(/-/g, '') + '_' + p.f.sampai.replace(/-/g, '') + '.csv', '\ufeff' + PRA.csv(p.o.jurnal, PRA.JURNAL), 'text/csv;charset=utf-8');
+    },
+    async ekspor(el) {
+      const p = S.pra;
+      if (!p) return pesan('Buka pratinjau jurnal dulu.', true);
+      if (p.rev !== (D().rev | 0)) return pesan('Data berubah sejak pratinjau. Buka pratinjau lagi.', true);
+      const f = p.f;
       if (!confirm('Buat berkas data USP untuk ' + f.dari + ' s.d. ' + f.sampai + '?')) return;
-      const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir });
+      const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir, idBatch: p.o.idBatch, dibuat: p.o.dibuat });
       if (!r.ok) return pesan(r.galat, true);
       const raw = await SIMPAN.mentah();
       void raw;
@@ -3484,6 +3632,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       const bagian = await DBS.bangunBagian({ nama: 'ringkasan.usp', rev: D().rev | 0, rentang: r.data.periode, isi: r.data });
       const bk = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [bagian] });
       unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
+      S.pra = null;
       pesan('Backup untuk dibagikan dibuat: ' + r.data.jurnal.length + ' baris jurnal');
       render();
     },
