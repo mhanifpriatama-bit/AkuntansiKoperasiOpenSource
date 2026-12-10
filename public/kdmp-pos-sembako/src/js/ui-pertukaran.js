@@ -239,6 +239,52 @@ ${S.pemasok
     const d = String(p.bulan).padStart(2, '0');
     return [p.tahun + '-' + d + '-01', new Date(Date.UTC(p.tahun, p.bulan, 0)).toISOString().slice(0, 10)];
   };
+  /** Pratinjau isi berkas: persis baris yang akan diekspor, cukup lengkap untuk dicek atau diketik manual di KDMP Akuntansi. */
+  const pratinjauPos = (S, J, M) => {
+    const t = PRA.total(J),
+      baru = POS.kontrak.barangBaru(S);
+    return `<details open><summary><b>Pratinjau jurnal</b>${t.seimbang ? '' : ' <span class=galat>tidak seimbang</span>'}</summary>
+<h4>Ringkasan per hari</h4>${PRA.html(PRA.perHari(J).map((x) => ({ d: x.d, baris: x.baris, db: x.debit, kr: x.kredit })), [['d', 'Tanggal'], ['baris', 'Baris', 'n'], ['db', 'Debit', 'n'], ['kr', 'Kredit', 'n']])}
+<h4>Jurnal (${J.length} baris)</h4>${PRA.html(J, PRA.JURNAL, { kelompok: 'no' })}
+${M.length ? `<h4>Mutasi stok (${M.length})</h4>${PRA.html(M, PRA.MUTASI, { kelompok: 'no' })}` : ''}
+${baru.length ? `<h4>Barang baru (belum ada di template Akuntansi)</h4>${PRA.html(baru, PRA.BARANG)}` : ''}
+<p class=c>Untuk memasukkan manual di KDMP Akuntansi: tab Jurnal (satu No Bukti per kelompok, isi komponen arus kas pada baris kas atau bank) dan BP Persediaan &rsaquo; Mutasi Stok.</p>
+<div class=bar><button data-a="x.salin">Salin jurnal untuk Excel</button><button data-a="x.salinMutasi" ${M.length ? '' : 'disabled'}>Salin mutasi stok</button><button data-a="x.csv">Unduh CSV (hanya untuk dilihat)</button></div></details>`;
+  };
+  const dalamRentang = () => {
+    const f = F.ekspor,
+      H = U.hasil(),
+      dalam = (r) => r.d >= f.dari && r.d <= f.sampai;
+    return { J: H.jurnal.filter(dalam), M: H.mutasi.filter(dalam) };
+  };
+  const salinTeks = async (teks, ket) => {
+    try {
+      await navigator.clipboard.writeText(teks);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = teks;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    U.toast(ket + ' disalin. Tempel di Excel.');
+  };
+  A['x.salin'] = () => {
+    const { J } = dalamRentang();
+    salinTeks(PRA.tsv(J, PRA.JURNAL), J.length + ' baris jurnal');
+  };
+  A['x.salinMutasi'] = () => {
+    const { M } = dalamRentang();
+    salinTeks(PRA.tsv(M, PRA.MUTASI), M.length + ' mutasi stok');
+  };
+  A['x.csv'] = () => {
+    const { J, M } = dalamRentang(),
+      f = F.ekspor,
+      dasar = 'KDMP_POS_pratinjau_' + U.s().tpl.unit + '_' + f.dari + '_' + f.sampai;
+    unduh(dasar + '_jurnal.csv', '\ufeff' + PRA.csv(J, PRA.JURNAL), 'text/csv;charset=utf-8');
+    if (M.length) unduh(dasar + '_mutasi.csv', '\ufeff' + PRA.csv(M, PRA.MUTASI), 'text/csv;charset=utf-8');
+  };
   R['Sinkron & Backup'] = () => {
     const S = U.s(),
       t = S.tpl;
@@ -257,6 +303,7 @@ ${S.pemasok
         M = H.mutasi.filter(dalam);
       h += `<div class=card><h3>2. Data POS untuk KDMP Akuntansi</h3><div class=bar><label>Dari<input type=date value="${f.dari}" data-f="ekspor.dari" data-r="x.segar"></label><label>Sampai<input type=date value="${f.sampai}" data-f="ekspor.sampai" data-r="x.segar"></label></div>
 <p>${J.length} baris jurnal, ${M.length} mutasi stok. Total debit ${rp(J.reduce((s, r) => s + r.db, 0))}, kredit ${rp(J.reduce((s, r) => s + r.kr, 0))}.</p>
+${J.length || M.length ? pratinjauPos(S, J, M) : ''}
 ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
 <button class=p data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh data POS (.json)</button>
 <p class=c>Impor di KDMP Akuntansi: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;

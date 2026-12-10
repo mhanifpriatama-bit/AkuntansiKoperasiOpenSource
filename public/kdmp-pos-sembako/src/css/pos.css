@@ -16,7 +16,7 @@ button.x{background:#fff;border:1px solid var(--b);border-radius:6px;padding:7px
 button.k{background:none;border:0;color:var(--no);cursor:pointer;padding:2px 6px}
 table{border-collapse:collapse;width:100%;background:#fff}
 th,td{border:1px solid var(--b);padding:5px 8px;text-align:left;vertical-align:middle}
-th{background:#eef0f4;font-size:12px}td.n,th.n{text-align:right}
+th{background:#eef0f4;font-size:12px}td.n,th.n{text-align:right}table.pra tr.kel td{border-top:2px solid #9aa5b5}details{margin:8px 0}summary{cursor:pointer}
 .tot{font-size:20px;font-weight:600}tr.batal{opacity:.55}.c{color:#667}.ok{color:var(--ok)}.no{color:var(--no)}
 .galat{background:#fdecea;border:1px solid #f3b5ae;padding:8px 12px;border-radius:6px;margin:8px 0}
 .info{background:#eaf3ff;border:1px solid #b6d4fe;padding:8px 12px;border-radius:6px;margin:8px 0}

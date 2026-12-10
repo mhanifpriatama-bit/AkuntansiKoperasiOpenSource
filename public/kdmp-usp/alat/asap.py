@@ -56,7 +56,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('text=Diajukan'); pg.click('[data-a=setuju]'); pg.wait_for_selector('text=Disetujui'); pg.click('[data-a=cairkan]'); pg.wait_for_selector('#lembar .slip'); pg.click('[data-a=tutupSlip]'); pg.wait_for_selector('td:has-text("Aktif")')
     # belum ada kas yang ditutup: tombol backup untuk dibagikan harus mati
     tab('Pertukaran'); pg.wait_for_selector('text=Kas belum ditutup pada')
-    assert pg.is_disabled('[data-a=ekspor]'), 'tombol backup untuk dibagikan harus mati sebelum kas ditutup'
+    assert pg.is_disabled('[data-a=pratinjau]'), 'tombol pratinjau harus mati sebelum kas ditutup'
     # kas harian: tutup
     tab('Kas Harian')
     sist = pg.locator('p b').first.inner_text()
@@ -68,12 +68,24 @@ with sync_playwright() as p:
     pg.wait_for_selector('text=Ditutup oleh Rina')
     # ekspor: unduh berkas dan periksa isinya
     tab('Pertukaran')
+    # pratinjau lebih dulu: tidak mencatat batch, memuat tabel jurnal, bisa disalin
+    assert pg.locator('[data-a=ekspor]').count() == 0, 'tombol buat berkas baru muncul setelah pratinjau'
+    pg.click('[data-a=pratinjau]'); pg.wait_for_selector('text=Pratinjau jurnal')
+    baris_pra = pg.locator('table.pra').nth(1).locator('tr').count() - 1
+    assert 'seimbang' in pg.locator('.ok:has-text("baris jurnal")').inner_text()
+    assert pg.evaluate("document.querySelectorAll('table:has(th)').length") > 0
+    with pg.expect_download() as dc:
+        pg.click('[data-a=pratinjauCsv]')
+    csv = open(dc.value.path(), encoding='utf-8-sig', newline='').read().split('\r\n')
+    assert csv[0] == 'Tanggal;No bukti;Akun;Debit;Kredit;Komponen kas;Keterangan', csv[0]
+    assert len([x for x in csv[1:] if x]) == baris_pra, (len(csv), baris_pra)
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
     bungkus = json.load(open(dl.value.path()))
     assert bungkus['penanda'] == 'kdmp-db' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
     assert [x['nama'] for x in bungkus['bagian']] == ['ringkasan.usp']
     arsip = bungkus['bagian'][0]['isi']
+    assert len(arsip['jurnal']) == baris_pra, 'isi berkas sama dengan pratinjau'
     assert arsip['app'] == 'kdmp-usp-data' and arsip['kontrol']['totalDebit'] == arsip['kontrol']['totalKredit'] > 0, arsip['kontrol']
     json.dump(arsip, open('/tmp/usp-ekspor.json','w'))
     print('ekspor:', len(arsip['jurnal']), 'baris, checksum', arsip['kontrol']['checksum'][:12])
