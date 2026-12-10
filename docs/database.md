@@ -71,7 +71,7 @@ Hal yang sering salah dikira:
 
 - **Hubungan anggota USP dan pelanggan POS sudah ada di sisi POS, tetapi belum dipakai dari sisi USP.** POS menerima daftar `anggota.ringkas` dari berkas `kdmp-db` dan menautkan pelanggan lewat `anggotaId` (otomatis per nomor, atau manual). Status `anggota` pelanggan bertaut diturunkan dari status di USP (`keluar` = bukan anggota) dan menentukan komponen arus kas (`mesin.js`, lewat `anggota-ringkas.js`). USP belum bisa membuat berkas `kdmp-db` itu (langkah migrasi 5), jadi untuk sekarang tautan hanya bisa diisi dari berkas uji. Tanpa daftar ringkas, POS memakai centang `anggota` lama. `pertukaran.js` punya `konflikAnggota`, tetapi tidak ada kode aplikasi yang memanggilnya.
 - **Hitungan FIFO ada di dua tempat**: `mesin.js` (POS) dan `core/persediaan.js` (Akuntansi). Keduanya harus identik (`alat/cek-kembar.cjs`).
-- **POS bisa menghapus transaksi** (`U.hapusTx` di `ui-dasar.js`; ditolak bila ada retur yang merujuknya atau hasilnya tak seimbang). USP tidak menghapus, hanya membalik. Aturan "tidak ada penghapusan transaksi keuangan" di `CLAUDE.md` berlaku penuh hanya untuk USP.
+- **POS tidak menghapus transaksi lagi.** `U.batalkanTx` (`ui-dasar.js`) memberi penanda `dibatalkan: {alasan, waktu}`; transaksi tetap tersimpan, diabaikan semua hitungan (`mesin.aktif`), dan tidak bisa diretur. Pembatalan ditolak bila ada retur berlaku yang merujuknya, bila alasan kosong, atau bila hasilnya tak seimbang. USP tidak menghapus, hanya membalik.
 
 ## 3. Cara data berpindah sekarang
 

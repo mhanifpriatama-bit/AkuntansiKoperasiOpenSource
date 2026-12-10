@@ -91,20 +91,24 @@
     POS.simpan.jadwalkan(S);
     return true;
   };
-  U.hapusTx = (id) => {
-    const i = S.tx.findIndex((t) => t.id === id);
-    if (i < 0) return false;
-    const [t] = S.tx.splice(i, 1);
-    const adaRujukan = S.tx.some((x) => x.ref === id);
+  /** Membatalkan transaksi (tidak dihapus): memberi penanda `dibatalkan` {alasan, waktu}. Ditolak bila dirujuk retur yang masih berlaku atau membuat hitungan galat. */
+  U.batalkanTx = (id, alasan) => {
+    const t = S.tx.find((x) => x.id === id);
+    if (!t || t.dibatalkan) return false;
+    alasan = String(alasan || '').trim();
+    if (!alasan) {
+      toast('Isi alasan pembatalan.', true);
+      return false;
+    }
+    if (S.tx.some((x) => x.ref === id && !x.dibatalkan)) {
+      toast('Transaksi ini dirujuk transaksi lain (retur); batalkan returnya dulu.', true);
+      return false;
+    }
+    t.dibatalkan = { alasan, waktu: new Date().toISOString() };
     const h = U.hasil();
-    if (adaRujukan || h.galat.length) {
-      S.tx.splice(i, 0, t);
-      toast(
-        adaRujukan
-          ? 'Transaksi ini dirujuk transaksi lain (retur); hapus returnya dulu.'
-          : 'Tidak bisa dihapus: ' + h.galat[0],
-        true,
-      );
+    if (h.galat.length) {
+      delete t.dibatalkan;
+      toast('Tidak bisa dibatalkan: ' + h.galat[0], true);
       return false;
     }
     POS.simpan.jadwalkan(S);
@@ -189,7 +193,7 @@
         p = S.tpl.pemetaan;
       return 'Tunai ' + U.rp(s[p.kasTunai] || 0) + ' · Bank ' + U.rp(s[p.bank] || 0);
     }
-    if (judul === 'Riwayat transaksi') return S.tx.length + ' transaksi';
+    if (judul === 'Riwayat transaksi') return S.tx.filter((t) => !t.dibatalkan).length + ' transaksi';
     const daftar = { Barang: S.barang, Pelanggan: S.pelanggan, Pemasok: S.pemasok }[judul];
     return daftar ? daftar.length + ' data' : '';
   };

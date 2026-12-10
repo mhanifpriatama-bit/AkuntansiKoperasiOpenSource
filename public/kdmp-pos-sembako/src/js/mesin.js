@@ -63,6 +63,8 @@
   }
 
   /** Urutan pemrosesan: tanggal, lalu `urut` (penghitung lokal), lalu id (agar tetap pasti bila dua perangkat memakai `urut` sama). */
+  /** Transaksi yang berlaku: belum diberi penanda `dibatalkan` {alasan, waktu}. Yang dibatalkan tetap tersimpan tetapi diabaikan semua hitungan. */
+  const aktif = (t) => !t.dibatalkan;
   const urutTx = (tx) =>
     tx.slice().sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.urut - b.urut || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
 
@@ -94,7 +96,7 @@
    */
   function barisRetur(S, id) {
     const asal = S.tx.find((t) => t.id === id);
-    if (!asal || (asal.jenis !== 'JUAL' && asal.jenis !== 'BELI')) return [];
+    if (!asal || !aktif(asal) || (asal.jenis !== 'JUAL' && asal.jenis !== 'BELI')) return [];
     const J = asal.jenis === 'JUAL';
     const baris = [];
     asal.item.forEach((x) => {
@@ -102,7 +104,7 @@
       if (b) b.q = bulatQty(b.q + x.q);
       else baris.push(J ? { k: x.k, harga: x.harga, q: x.q } : { k: x.k, q: x.q });
     });
-    const sudah = [].concat(...S.tx.filter((t) => t.ref === id && t.jenis === 'R' + asal.jenis).map((t) => t.item));
+    const sudah = [].concat(...S.tx.filter((t) => aktif(t) && t.ref === id && t.jenis === 'R' + asal.jenis).map((t) => t.item));
     const jumlah = (daftar, cocok) => daftar.filter(cocok).reduce((s, x) => s + x.q, 0);
     baris.forEach((b) => {
       const sebaris = jumlah(sudah, (x) => x.k === b.k && (!J || hargaRetur(x, asal) === b.harga));
@@ -151,7 +153,7 @@
   function hitung(S) {
     const pem = S.tpl.pemetaan;
     const galat = [];
-    const tx = urutTx(S.tx);
+    const tx = urutTx(S.tx.filter(aktif));
     const kasAkun = (cara) => (cara === 'bank' ? pem.bank : pem.kasTunai);
     const utangAkun = (id) => {
       const p = S.pemasok.find((x) => x.id === id);
@@ -668,7 +670,7 @@
     const lewat = (x) => x.tgl <= t.posisiStok;
     const cari = (id) => S.tx.find((a) => a.id === id);
     // Hanya mungkin pada data lama: retur bertanggal sebelum transaksi asalnya
-    const terbalik = S.tx.filter((x) => {
+    const terbalik = S.tx.filter(aktif).filter((x) => {
       const a = x.ref && cari(x.ref);
       return a && lewat(x) && !lewat(a);
     });
@@ -676,14 +678,14 @@
       return tolak(
         'Retur bertanggal ' +
           [...new Set(terbalik.map((x) => tglId(x.tgl)))].join(', ') +
-          ' mendahului transaksi asalnya. Di Keuangan › Riwayat Transaksi, hapus retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.',
+          ' mendahului transaksi asalnya. Di Keuangan › Riwayat Transaksi, batalkan retur itu, catat ulang dengan tanggal yang tidak sebelum transaksi asal, lalu muat template lagi.',
       );
     const dibuang = S.tx.filter(lewat).length;
     const H = S.tpl ? hitung(S) : null;
     const saldo = H && H.pihakPada(t.posisiStok);
     const asal = {}; // id retur -> salinan transaksi asal
     S.tx.forEach((x) => {
-      const a = x.ref && cari(x.ref);
+      const a = aktif(x) && x.ref && cari(x.ref);
       if (!H || !a || lewat(x) || !lewat(a)) return;
       if (a.jenis === 'BELI') {
         asal[x.id] = { tgl: a.tgl, pemasok: a.pemasok, no: H.nomorBeli[a.id] };
@@ -732,6 +734,7 @@
 
   POS.mesin = {
     idUnik,
+    aktif,
     hitung,
     fifo,
     KOM,

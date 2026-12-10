@@ -129,7 +129,7 @@ Hal yang perlu diketahui:
 - Total pembayaran harus sama dengan total belanja. Catat tunai sebesar total, bukan uang yang diterima sebelum kembalian.
 - Penjualan kredit hanya untuk pelanggan terdaftar. Tanpa nama pelanggan dianggap non-anggota.
 - Transaksi yang membuat stok minus ditolak. Catat pembelian lebih dulu.
-- Salah catat: **Menu → Riwayat → hapus**. Transaksi yang sudah punya retur harus dihapus returnya dulu. Selama uji coba, catat alasan setiap penghapusan di buku.
+- Salah catat: **Menu → Riwayat → batalkan**, lalu tulis alasannya. Transaksi tidak dihapus; ia tetap tampil dicoret bersama alasannya dan tidak dihitung. Transaksi yang sudah punya retur berlaku harus dibatalkan returnya dulu.
 
 ### Mengirim data
 

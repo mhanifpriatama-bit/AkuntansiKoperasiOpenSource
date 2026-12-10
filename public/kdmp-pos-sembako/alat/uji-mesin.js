@@ -202,5 +202,16 @@ const K = globalThis.KDMP, P = globalThis.POS;
   const A1 = { id: 'aaa', urut: 1, tgl: '2027-01-12', jenis: 'SETOR', jumlah: 100 }, B1 = { id: 'bbb', urut: 1, tgl: '2027-01-12', jenis: 'SETOR', jumlah: 200 };
   const J = (tx) => JSON.stringify(P.mesin.hitung({ ...U2, tx: [...U2.tx, ...tx] }).jurnal);
   as.strictEqual(J([A1, B1]), J([B1, A1]), 'urutan harus pasti walau urut sama');
+  // --- penanda dibatalkan: transaksi tersimpan tetapi diabaikan semua hitungan
+  const V = (tx) => ({ ...U2, tx });
+  const batal = { alasan: 'salah catat', waktu: '2027-01-07T00:00:00.000Z' };
+  const tanpaRetur = U2.tx.filter((t) => t.id !== idR), returBatal = U2.tx.map((t) => (t.id === idR ? { ...t, dibatalkan: batal } : t));
+  as.strictEqual(JSON.stringify(P.mesin.hitung(V(returBatal)).jurnal), JSON.stringify(P.mesin.hitung(V(tanpaRetur)).jurnal), 'retur dibatalkan = tidak ada');
+  as.strictEqual(P.mesin.barisRetur(V(returBatal), idJ)[0].sisa, 10, 'retur dibatalkan tidak mengurangi sisa retur');
+  const jualBatal = tanpaRetur.map((t) => (t.id === idJ ? { ...t, dibatalkan: batal } : t));
+  as.deepStrictEqual(P.mesin.barisRetur(V(jualBatal), idJ), [], 'transaksi dibatalkan tidak bisa diretur');
+  as.deepStrictEqual(P.mesin.hitung(V(jualBatal)).galat, []);
+  as.strictEqual(JSON.stringify(P.mesin.hitung(V(jualBatal)).stok['BRS-5KG']), JSON.stringify(P.mesin.hitung(V(tanpaRetur.filter((t) => t.id !== idJ))).stok['BRS-5KG']), 'stok kembali');
+  as.ok(P.mesin.aktif({}) && !P.mesin.aktif({ dibatalkan: batal }));
   console.log('uji mesin POS lolos');
 })().catch((e) => { console.error('GAGAL', e); process.exit(1); });

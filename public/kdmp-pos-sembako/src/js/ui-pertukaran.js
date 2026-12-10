@@ -213,14 +213,14 @@ ${S.pemasok
   R['Riwayat Transaksi'] = () => {
     const S = U.s();
     const daftar = S.tx.slice().sort((a, b) => (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.urut - a.urut || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)));
-    return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${esc(ringkas(t))}</td><td><button class=k data-a="r.hapus" data-id="${esc(t.id)}">hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
+    return `<h2>Riwayat transaksi</h2><div class=card><table><tr><th>Tanggal</th><th>Jenis</th><th>Ringkasan</th><th></th></tr>${daftar.map((t) => `<tr${t.dibatalkan ? ' class=batal' : ''}><td>${U.tglId(t.tgl)}</td><td>${esc(t.jenis)}</td><td>${t.dibatalkan ? '<s>' + esc(ringkas(t)) + '</s> <span class=c>dibatalkan: ' + esc(t.dibatalkan.alasan) + '</span>' : esc(ringkas(t))}</td><td>${t.dibatalkan ? '' : `<button class=k data-a="r.batal" data-id="${esc(t.id)}">batalkan</button>`}</td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada transaksi.</td></tr>'}</table></div>`;
   };
-  A['r.hapus'] = (el) => {
-    if (confirm('Hapus transaksi ini?')) {
-      if (U.hapusTx(el.dataset.id)) {
-        U.toast('Dihapus');
-        U.render();
-      }
+  A['r.batal'] = (el) => {
+    const alasan = prompt('Batalkan transaksi ini? Transaksi tetap tersimpan sebagai dibatalkan. Tulis alasannya:');
+    if (alasan === null) return;
+    if (U.batalkanTx(el.dataset.id, alasan)) {
+      U.toast('Dibatalkan');
+      U.render();
     }
   };
 

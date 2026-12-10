@@ -157,7 +157,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan.
 2. `idPerangkat` dan id unik: **POS sudah selesai** (id UUID untuk transaksi, pelanggan, pemasok baru; id lama tetap sah). **Jurnal Akuntansi sudah selesai** (`core/jurnal-id.js`): baris punya `id` (UUID untuk manual dan penyusutan; deterministik `pos:<no>#n` atau `usp:<no>#n` untuk impor), `sumber`, dan `batch` (checksum berkas impor); data lama diberi id saat dimuat; checksum kontrak tidak berubah.
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`): **sisi POS selesai** (`anggota-ringkas.js`, impor bagian `anggota.ringkas` dari berkas `kdmp-db`, tautan otomatis per nomor dan manual, status turunan). Sisi USP (membuat bagian itu) menunggu langkah 5.
-4. Penghapusan transaksi POS diganti penanda `dibatalkan`.
+4. Penghapusan transaksi POS diganti penanda `dibatalkan`: **selesai** (`U.batalkanTx`, `mesin.aktif`; batas pembatalan terhadap periode yang sudah diposting masih ASUMSI dan belum dijaga).
 5. Format `kdmp-db` dan konverter satu kali dari tiga bentuk backup lama: `kdmp_akuntansi.ddmmyy.json`, `KDMP_USP_backup_*.json`, `KDMP_POS_backup_*.json`. Aplikasi belum dipakai, jadi konverter boleh sederhana.
 6. Akuntansi: Impor `ringkasan.*` memakai alur posting yang ada.
 7. Setelah langkah 1 sampai 6 berjalan dan diuji: lapisan sinkron GAS (bagian 8). Mulai dari uji kelayakan hal yang belum terbukti (CORS dari berkas HTML lokal, batas ukuran), baru tulis klien dan skrip.

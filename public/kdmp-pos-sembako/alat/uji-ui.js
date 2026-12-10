@@ -199,11 +199,20 @@ const K = globalThis.KDMP;
     as.deepStrictEqual(v.peringatan, [], JSON.stringify(v.peringatan));
     as.ok(berkas.jurnal.length > 10 && berkas.mutasiStok.length >= 4);
 
-    // Hapus transaksi yang dirujuk retur ditolak; hapus setoran boleh
+    // Batalkan transaksi yang dirujuk retur ditolak; tanpa alasan ditolak
     await ok(tab('Riwayat Transaksi'));
-    as.strictEqual(await js(`POS.u.hapusTx(POS.S.tx[1].id)`), false);
+    as.strictEqual(await js(`POS.u.batalkanTx(POS.S.tx[1].id, 'salah catat')`), false);
     as.ok((await toast()).includes('dirujuk'), await toast());
     as.strictEqual(await js(`POS.S.tx.length`), 7);
+    // Batalkan tanpa alasan ditolak; dengan alasan berhasil, transaksi tetap tersimpan dan tampil sebagai dibatalkan
+    const idSetor = await js(`(POS.S.tx.find((t) => t.jenis === 'SETOR') || {}).id || ''`);
+    if (idSetor) {
+      as.strictEqual(await js(`POS.u.batalkanTx(${JSON.stringify(idSetor)}, '  ')`), false);
+      as.strictEqual(await js(`POS.u.batalkanTx(${JSON.stringify(idSetor)}, 'salah catat')`), true);
+      as.strictEqual(await js(`POS.S.tx.length`), 7);
+      as.strictEqual(await js(`POS.S.tx.find((t) => t.id === ${JSON.stringify(idSetor)}).dibatalkan.alasan`), 'salah catat');
+      as.strictEqual(await js(`POS.u.batalkanTx(${JSON.stringify(idSetor)}, 'lagi')`), false, 'tidak dibatalkan dua kali');
+    }
 
     // Persistensi: muat ulang halaman, data tetap ada
     await tidur(600);
