@@ -3750,12 +3750,9 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
   };
   A['x.backup'] = async () => {
     const S = U.s();
-    const b = await PERT.bangun({
-      app: PERT.APP.pos,
-      rev: S.rev | 0,
-      milik: JSON.parse(JSON.stringify(S)),
-      acuan: S.acuan || {},
-    });
+    // Bagian dagang (internal, tanpa sandi): seluruh state POS, termasuk daftar anggota ringkas dan acuan.
+    const bagian = await DBS.bangunBagian({ nama: 'dagang', rev: S.rev | 0, isi: JSON.parse(JSON.stringify(S)) });
+    const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('KDMP_POS_backup_' + U.hariIni() + '.json', JSON.stringify(b));
     U.toast('Backup diunduh');
   };
@@ -3763,9 +3760,23 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     const berkas = el.files && el.files[0];
     el.value = '';
     if (!berkas) return;
-    const r = await PERT.periksa(await berkas.text(), { aksi: 'restore', app: PERT.APP.pos, revLokal: U.s().rev | 0 });
-    if (!r.ok) return U.toast(r.galat[0], true);
-    const m = r.berkas.milik;
+    const teks = await berkas.text();
+    let db2 = false;
+    try {
+      db2 = JSON.parse(teks).penanda === DBS.PENANDA;
+    } catch (e) {}
+    let r, m;
+    if (db2) {
+      r = await DBS.periksa(teks, { aksi: 'restore', app: DBS.APP.pos, revLokal: { dagang: U.s().rev | 0 } });
+      if (!r.ok) return U.toast(r.galat[0], true);
+      const bg = r.berkas.bagian.find((x) => x.nama === 'dagang');
+      if (!bg) return U.toast('Backup POS ini tidak memuat bagian dagang.', true);
+      m = bg.isi;
+    } else {
+      r = await PERT.periksa(teks, { aksi: 'restore', app: PERT.APP.pos, revLokal: U.s().rev | 0 });
+      if (!r.ok) return U.toast(r.galat[0], true);
+      m = r.berkas.milik;
+    }
     if (!m || !Array.isArray(m.tx) || !Array.isArray(m.barang)) return U.toast('Isi backup POS tidak lengkap.', true);
     if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
     if (!confirm('Restore akan MENGGANTI seluruh data POS di perangkat ini. Lanjutkan?')) return;
