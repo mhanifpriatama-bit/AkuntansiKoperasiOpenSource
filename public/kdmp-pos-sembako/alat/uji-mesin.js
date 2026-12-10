@@ -6,7 +6,7 @@ const muat = (akar, daftar) => daftar.forEach((f) => new Function(fs.readFileSyn
 const AK = path.join(__dirname, '..', '..', 'kdmp-akuntansi-unit-baru-modular', 'src');
 const urut = [...fs.readFileSync(path.join(AK, 'kerangka.html'), 'utf8').matchAll(/<!--@js (\S+?)-->/g)].map((m) => m[1]).filter((f) => /^js\/(config|core)\//.test(f) || f === 'js/namespace.js');
 muat(AK, urut);
-muat(path.join(__dirname, '..', 'src'), ['js/mesin.js', 'js/kontrak.js']);
+muat(path.join(__dirname, '..', 'src'), ['js/anggota-ringkas.js', 'js/mesin.js', 'js/kontrak.js']);
 const K = globalThis.KDMP, P = globalThis.POS;
 
 (async () => {

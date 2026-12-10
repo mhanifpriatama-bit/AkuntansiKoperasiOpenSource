@@ -15,6 +15,14 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
+  const tautanPilih = (S, p) => {
+    const D = S.anggotaRingkas || [];
+    if (!D.length) return '<span class=c>belum ada daftar anggota</span>';
+    const dipakai = new Set(S.pelanggan.filter((x) => x.id !== p.id && x.anggotaId).map((x) => x.anggotaId));
+    return `<select data-b="m.tautan" data-id="${esc(p.id)}"><option value="">(tidak ditautkan)</option>${D.filter((r) => !dipakai.has(r.id))
+      .map((r) => `<option value="${esc(r.id)}" ${r.id === p.anggotaId ? 'selected' : ''}>${esc(r.no)} - ${esc(r.nama)}${r.status === 'keluar' ? ' (keluar)' : ''}</option>`)
+      .join('')}</select>`;
+  };
   const pakai = (S, jenis, f) => S.tx.some((t) => f(t));
 
   // ---------- Master
@@ -41,17 +49,18 @@ ${S.barang
   .join('')}</table>
 <div class=bar><button class=x data-a="m.tambahB">+ Barang baru</button></div>
 <p class=c>Barcode hanya ada di POS (tidak dikirim ke KDMP Akuntansi). Pemindai fisik cukup diarahkan ke kolom Barcode lalu scan. Barang dari template tidak bisa dihapus atau diganti kodenya. Barang baru dikirim ke KDMP Akuntansi sebagai barangBaru — pastikan akun persediaannya terisi.</p></div>
-<div class=card><h3>Pelanggan</h3><table><tr><th>No. anggota</th><th>Nama</th><th>Anggota</th><th class=n>Saldo awal piutang</th><th></th></tr>
+<div class=card><h3>Pelanggan</h3><table><tr><th>No. anggota</th><th>Nama</th><th>Anggota</th><th>Tautan anggota USP</th><th class=n>Saldo awal piutang</th><th></th></tr>
 ${S.pelanggan
   .map(
     (
       p,
       i,
-    ) => `<tr><td><input class=s value="${esc(p.noAnggota || '')}" data-f="m.p.${i}.noAnggota" data-r="m.ubah"></td><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td><input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah"></td>
+    ) => `<tr><td><input class=s value="${esc(p.noAnggota || '')}" data-f="m.p.${i}.noAnggota" data-r="m.ubah"></td><td><input value="${esc(p.nama)}" data-f="m.p.${i}.nama" data-r="m.ubah"></td><td>${p.anggotaId ? (POS.anggotaRingkas.status(S, p) ? 'Anggota' : 'Keluar') : `<input type=checkbox ${p.anggota ? 'checked' : ''} data-f="m.p.${i}.anggota" data-r="m.ubah">`}</td><td>${tautanPilih(S, p)}</td>
 <td class=n><input class=n value="${p.saldoAwal || ''}" data-t=num data-f="m.p.${i}.saldoAwal" data-r="m.ubah"></td><td><button class=k data-a="m.hapusP" data-i="${i}">hapus</button></td></tr>`,
   )
   .join('')}</table>
 <div class=bar><button class=x data-a="m.tambahP">+ Pelanggan</button></div>
+<p class=c>Daftar anggota ringkas (${(S.anggotaRingkas || []).length} anggota${S.acuan && S.acuan.usp ? ', dari USP ' + esc(String(S.acuan.usp.asal || '').slice(0, 10)) : ''}) diimpor dari backup USP lewat Sinkron &amp; Backup. Pelanggan yang ditautkan memakai status anggota dari USP.</p>
 <p class=c>Status anggota menentukan komponen arus kas penerimaan (anggota atau non-anggota). Penjualan tanpa pelanggan dianggap non-anggota.</p></div>
 <div class=card><h3>Pemasok</h3><table><tr><th>Nama</th><th>Akun utang usaha</th><th class=n>Saldo awal utang</th><th></th></tr>
 ${S.pemasok
@@ -245,7 +254,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     }
     const ac = S.acuan && S.acuan.akuntansi;
     h += `<div class=card><h3>3. Backup, Restore, dan Impor (format pertukaran)</h3>
-<p class=c>Backup = seluruh data POS dalam satu berkas (revisi ${S.rev | 0}). Restore hanya dari backup POS sendiri dan mengganti semua data di perangkat ini. Impor mengambil bagian tertentu dari backup aplikasi lain (template dari KDMP Akuntansi).${ac ? ' Terakhir diimpor: revisi ' + ac.rev + ', ' + ac.waktu.slice(0, 10) + '.' : ''}</p>
+<p class=c>Backup = seluruh data POS dalam satu berkas (revisi ${S.rev | 0}). Restore hanya dari backup POS sendiri dan mengganti semua data di perangkat ini. Impor mengambil bagian tertentu dari backup aplikasi lain (template dari KDMP Akuntansi; daftar anggota ringkas dari USP).${ac ? ' Terakhir diimpor: revisi ' + ac.rev + ', ' + ac.waktu.slice(0, 10) + '.' : ''}</p>
 <div class=bar><button class=x data-a="x.backup">Unduh backup</button><label>Restore dari backup POS<input type=file accept=.json data-b="x.pulih"></label><label>Impor dari aplikasi lain<input type=file accept=.json data-b="x.imporApp"></label><button class=k data-a="x.reset">Hapus semua data POS</button></div></div>`;
     return h;
   };
@@ -368,11 +377,41 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     U.toast('Backup dipulihkan');
     U.render();
   };
+  A['m.tautan'] = (el) => {
+    const h = POS.anggotaRingkas.tautkan(U.s(), el.dataset.id, el.value);
+    if (!h.ok) U.toast(h.galat, true);
+    else simpan();
+    U.render();
+  };
+  /** Berkas kdmp-db (format 2) dari USP: hanya bagian anggota.ringkas yang diambil; bagian lain diabaikan. */
+  async function imporRingkas(teks) {
+    const r = await DBS.periksa(teks, { aksi: 'impor', app: DBS.APP.pos });
+    if (!r.ok) return U.toast(r.galat[0], true);
+    const b = r.berkas.bagian.find((x) => x.nama === 'anggota.ringkas');
+    if (r.berkas.app !== DBS.APP.usp || !b) return U.toast('Berkas ini tidak memuat daftar anggota ringkas dari USP.', true);
+    const s = POS.anggotaRingkas.saring(b.isi);
+    if (s.galat.length) return U.toast(s.galat[0], true);
+    const lama = U.s().acuan && U.s().acuan.usp;
+    if (lama && Number.isInteger(lama.rev) && b.rev < lama.rev && !confirm('Daftar anggota di berkas (rev ' + b.rev + ') lebih lama dari yang sudah ada (rev ' + lama.rev + '). Tetap impor?')) return;
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
+    const S = U.s();
+    const h = POS.anggotaRingkas.terapkan(S, s.daftar);
+    S.acuan = Object.assign({}, S.acuan, { usp: { rev: b.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() } });
+    simpan();
+    U.toast(s.daftar.length + ' anggota diterima; ' + h.tertaut + ' pelanggan bertaut' + (h.belumCocok ? ', ' + h.belumCocok + ' belum cocok nomor' : ''));
+    U.render();
+  }
   A['x.imporApp'] = async (el) => {
     const berkas = el.files && el.files[0];
     el.value = '';
     if (!berkas) return;
-    const r = await PERT.periksa(await berkas.text(), { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] });
+    const teks = await berkas.text();
+    let db2 = false;
+    try {
+      db2 = JSON.parse(teks).penanda === DBS.PENANDA;
+    } catch (e) {}
+    if (db2) return imporRingkas(teks);
+    const r = await PERT.periksa(teks, { aksi: 'impor', app: PERT.APP.pos, bagian: ['template'] });
     if (!r.ok) return U.toast(r.galat[0], true);
     if (r.berkas.app !== PERT.APP.akuntansi)
       return U.toast('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai POS.', true);

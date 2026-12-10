@@ -37,7 +37,7 @@ Unit USP dan Sembako membuka aplikasi KDMP Akuntansi dengan sandi unit, dan jurn
 
 Buku anggota ada di USP. Nomor anggota diisi manual, unik (huruf besar/kecil dianggap sama), dan tidak boleh berubah atau dipakai ulang.
 
-Menurut kode, **POS tidak membaca daftar anggota USP**. POS menyimpan pelanggan sendiri (`nama`, centang `anggota`, `noAnggota` teks bebas, `saldoAwal`). Centang itu hanya menentukan komponen arus kas penerimaan, dan nomor anggota POS tidak dicocokkan dengan USP. Kesamaan nomor hanya aturan kerja, belum dijaga program. SHU per anggota belum dikonsolidasikan; lihat keputusan terbuka di `CLAUDE.md`.
+Menurut kode, POS menyimpan pelanggannya sendiri (`nama`, centang `anggota`, `noAnggota`, `anggotaId` opsional, `saldoAwal`). POS dapat menerima daftar anggota ringkas dari USP (berkas `kdmp-db`, bagian `anggota.ringkas`) dan menautkan pelanggan ke anggota; status anggota pelanggan bertaut mengikuti USP dan menentukan komponen arus kas penerimaan. USP belum membuat berkas itu, sehingga di aplikasi nyata tautan belum bisa terisi. SHU per anggota belum dikonsolidasikan; lihat keputusan terbuka di `CLAUDE.md`.
 
 ## Status USP
 

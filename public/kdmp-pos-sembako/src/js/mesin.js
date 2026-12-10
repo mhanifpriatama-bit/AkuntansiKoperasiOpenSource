@@ -136,10 +136,9 @@
    */
   const asalRetur = (tx, t) => tx.find((x) => x.id === t.ref) || t.asal || null;
 
-  /** Status anggota pelanggan; transaksi tanpa pelanggan = non-anggota. */
+  /** Status anggota pelanggan (turunan dari rujukan anggotaId bila ada); transaksi tanpa pelanggan = non-anggota. */
   const anggota = (S, id) => {
-    const p = S.pelanggan.find((x) => x.id === id);
-    return !!(p && p.anggota);
+    return POS.anggotaRingkas.status(S, S.pelanggan.find((x) => x.id === id));
   };
   const akunBarang = (S, k) => {
     const b = S.barang.find((x) => x.k === k);

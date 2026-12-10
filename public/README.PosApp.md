@@ -134,7 +134,8 @@ Nilai ini **harus identik** dengan yang dihitung oleh `KDMP Akuntansi` saat impo
 {
   tpl: null,          // template dari KDMP Akuntansi
   barang: [],         // { k, n, akun, harga, hargaBeli, barcode? }
-  pelanggan: [],      // { id, nama, anggota, noAnggota, saldoAwal }
+  pelanggan: [],      // { id, nama, anggota, noAnggota, anggotaId?, saldoAwal }
+  anggotaRingkas: [], // [{ id, no, nama, status }] dari USP (anggota.ringkas)
   pemasok: [],        // { id, nama, akun, saldoAwal }
   tx: [],             // daftar transaksi (lihat di bawah)
   seq: 0,             // counter id
