@@ -251,7 +251,7 @@ Setiap barang memiliki `akun` persediaan (biasanya awalan `1.1.4.`). Pemasok dap
 - **Satu perangkat, satu state**: tidak ada sinkronisasi multi-kasir.
 - **Tanpa autentikasi**: siapa pun yang membuka berkas dapat mengakses data.
 - **Stok minus ditolak**: transaksi yang menyebabkan stok negatif tidak disimpan (kecuali opname yang divalidasi terpisah).
-- **Retur terikat transaksi asal**: hapus retur dulu sebelum menghapus transaksi asal.
+- **Retur terikat transaksi asal**: batalkan retur dulu sebelum membatalkan transaksi asal. Transaksi dibatalkan (bukan dihapus) dan tetap tampil di Riwayat bersama alasannya.
 - **Kredit butuh pelanggan terdaftar**: penjualan kredit tidak boleh untuk "Umum".
 - **Kembalian hanya dari tunai**: kelebihan bayar non-tunai ditolak.
 - **Opname butuh harga beli** untuk menilai selisih lebih; jika tidak ada, muncul galat.

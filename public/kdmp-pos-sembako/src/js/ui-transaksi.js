@@ -18,7 +18,7 @@
   const blokRetur = (judul, jenis, tgl, ref, cara, q, caraOpsi, kunci) => {
     const S = U.s();
     const daftar = S.tx
-      .filter((t) => t.jenis === jenis)
+      .filter((t) => t.jenis === jenis && !t.dibatalkan)
       .slice()
       .reverse();
     const asal = S.tx.find((t) => t.id === ref);
