@@ -8,6 +8,7 @@ on:
       - 'public/kdmp-pos-sembako/**'
       - 'public/kdmp-usp/**'
       - 'public/index.html'
+      - 'public/pages/**'
   workflow_dispatch: # Tombol jalankan manual di tab Actions
 
 permissions:
@@ -91,6 +92,7 @@ jobs:
         run: |
           mkdir _site
           cp public/index.html public/kdmp-akuntansi.html public/kdmp-pos-sembako.html public/kdmp-usp.html _site/
+          cp -r public/pages _site/pages
 
       - uses: actions/configure-pages@v5
 

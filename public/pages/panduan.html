@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panduan Penggunaan — KDMP Akuntansi, POS Sembako, dan USP</title>
+<style>
+  :root{--biru:#1F3864;--akt:#1F3864;--usp:#7a4a00;--pos:#1b6b3a;--garis:#d9dde3;--latar:#f6f7f9;--teks:#1b2430;--redup:#5a6472}
+  *{box-sizing:border-box}
+  body{font:16px/1.55 system-ui,sans-serif;margin:0;color:var(--teks);background:var(--latar)}
+  .bungkus{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+  header{background:var(--biru);color:#fff;padding:26px 16px}
+  header .bungkus{padding:0 16px}
+  header h1{margin:0 0 4px;font-size:1.7rem}
+  header p{margin:0;opacity:.9}
+  nav.atas{margin:14px 0 0;font-size:.95rem}
+  nav.atas a{color:#cfe0ff;margin-right:14px}
+  h2{color:var(--biru);margin:34px 0 10px;font-size:1.3rem}
+  .kartu{background:#fff;border:1px solid var(--garis);border-radius:10px;padding:16px 18px;margin:12px 0}
+  .tiga{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .app{border-top:5px solid var(--biru)}
+  .app.usp{border-color:var(--usp)} .app.pos{border-color:var(--pos)}
+  .app h3{margin:0 0 4px;font-size:1.05rem}
+  .app p{margin:4px 0;color:var(--redup);font-size:.93rem}
+  .lencana{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff;background:var(--biru);margin-right:6px;vertical-align:middle}
+  .lencana.usp{background:var(--usp)} .lencana.pos{background:var(--pos)} .lencana.semua{background:#555}
+  svg{width:100%;height:auto;display:block}
+  .tahap{position:relative;margin:18px 0 0;padding-left:0}
+  .tahap>h3{margin:0 0 8px;font-size:1.1rem;color:var(--biru);display:flex;align-items:center;gap:10px}
+  .tahap>h3 .no{background:var(--biru);color:#fff;border-radius:8px;padding:2px 10px;font-size:.9rem}
+  ol.langkah{list-style:none;margin:0;padding:0;counter-reset:l}
+  ol.langkah li{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--garis);border-left:5px solid var(--biru);border-radius:8px;padding:10px 12px;margin:8px 0}
+  ol.langkah li.usp{border-left-color:var(--usp)} ol.langkah li.pos{border-left-color:var(--pos)} ol.langkah li.semua{border-left-color:#777}
+  ol.langkah li::before{counter-increment:l;content:attr(data-n);flex:none;min-width:30px;height:30px;border-radius:50%;background:var(--biru);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem}
+  ol.langkah li.usp::before{background:var(--usp)} ol.langkah li.pos::before{background:var(--pos)} ol.langkah li.semua::before{background:#777}
+  ol.langkah li div{flex:1}
+  ol.langkah li b.jalur{display:block;font-size:.8rem;color:var(--redup);font-weight:600;margin-bottom:1px}
+  ul.legenda{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:.93rem}
+  ul.legenda b{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#444;color:#fff;align-items:center;justify-content:center;font-size:.78rem;margin-right:6px}
+  .catatan-kecil{color:var(--redup);font-size:.9rem;margin:8px 0 0}
+  .berkas{display:inline-block;background:#eef2f9;border:1px solid #c9d4ea;border-radius:5px;padding:0 6px;font-size:.88rem}
+  table{width:100%;border-collapse:collapse;font-size:.92rem;background:#fff}
+  th,td{border:1px solid var(--garis);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#eef2f9;color:var(--biru)}
+  .aturan{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+  .aturan div{background:#fff8e1;border:1px solid #f0d58a;border-radius:8px;padding:10px 14px;font-size:.93rem}
+  .aturan div b{display:block;margin-bottom:2px}
+  .putaran{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .putaran span{background:#fff;border:1px solid var(--garis);border-radius:99px;padding:6px 14px;font-size:.9rem}
+  .putaran i{color:var(--redup);font-style:normal}
+  footer{margin-top:34px;font-size:.9rem;color:var(--redup)}
+  a{color:#1a4fa3}
+  @media print{header{background:#fff;color:#000;border-bottom:2px solid #000}header a{display:none}.kartu,ol.langkah li{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="bungkus">
+  <h1>Panduan Penggunaan</h1>
+  <p>Urutan pakai untuk pemasangan baru: KDMP Akuntansi, POS Sembako, dan USP</p>
+  <nav class="atas"><a href="../index.html">← Beranda</a><a href="#gambaran">Gambaran</a><a href="#tahap1">Mulai dari sini</a><a href="#harian">Harian</a><a href="#bulan">Akhir bulan</a><a href="#cadangan">Cadangan</a><a href="#aturan">Aturan penting</a></nav>
+</div></header>
+
+<div class="bungkus">
+
+<h2 id="gambaran">Gambaran: siapa mengirim apa</h2>
+<div class="tiga">
+  <div class="kartu app"><h3>KDMP Akuntansi</h3><p>Pembukuan. Dipegang bendahara. Pemilik daftar akun, saldo awal, dan template bulanan.</p></div>
+  <div class="kartu app usp"><h3>USP — simpan pinjam</h3><p>Anggota, simpanan, pinjaman, kas harian. Pemilik daftar anggota. Data terenkripsi sandi.</p></div>
+  <div class="kartu app pos"><h3>POS Sembako</h3><p>Kasir toko, stok FIFO. Hanya membaca daftar anggota ringkas dari USP.</p></div>
+</div>
+<div class="kartu">
+<svg viewBox="0 0 760 310" role="img" aria-label="Alur berkas antar tiga aplikasi">
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#444"/></marker>
+  </defs>
+  <rect x="280" y="10" width="200" height="64" rx="10" fill="#1F3864"/>
+  <text x="380" y="40" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">KDMP Akuntansi</text>
+  <text x="380" y="60" text-anchor="middle" fill="#cfe0ff" font-size="12">pembukuan, laporan</text>
+  <rect x="30" y="236" width="200" height="64" rx="10" fill="#7a4a00"/>
+  <text x="130" y="266" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">USP</text>
+  <text x="130" y="286" text-anchor="middle" fill="#ffe3b3" font-size="12">simpan pinjam</text>
+  <rect x="530" y="236" width="200" height="64" rx="10" fill="#1b6b3a"/>
+  <text x="630" y="266" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">POS Sembako</text>
+  <text x="630" y="286" text-anchor="middle" fill="#c9f0d7" font-size="12">kasir, stok</text>
+  <!-- Akuntansi -> USP / POS (template) -->
+  <line x1="300" y1="78" x2="150" y2="230" stroke="#444" stroke-width="2" marker-end="url(#p)"/>
+  <line x1="460" y1="78" x2="610" y2="230" stroke="#444" stroke-width="2" marker-end="url(#p)"/>
+  <!-- USP / POS -> Akuntansi (jurnal ringkas) -->
+  <line x1="205" y1="232" x2="352" y2="80" stroke="#7a4a00" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#p)"/>
+  <line x1="555" y1="232" x2="408" y2="80" stroke="#1b6b3a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#p)"/>
+  <g font-size="13" font-weight="700" text-anchor="middle" fill="#fff">
+    <circle cx="225" cy="154" r="12" fill="#444"/><text x="225" y="159">1</text>
+    <circle cx="535" cy="154" r="12" fill="#444"/><text x="535" y="159">1</text>
+    <circle cx="278" cy="156" r="12" fill="#7a4a00"/><text x="278" y="161">3</text>
+    <circle cx="482" cy="156" r="12" fill="#1b6b3a"/><text x="482" y="161">3</text>
+  </g>
+  <!-- USP -> POS -->
+  <line x1="234" y1="268" x2="526" y2="268" stroke="#444" stroke-width="2" marker-end="url(#p)"/>
+  <g font-size="13" font-weight="700" text-anchor="middle" fill="#fff"><circle cx="380" cy="268" r="12" fill="#444"/><text x="380" y="273">2</text></g>
+</svg>
+<ul class="legenda">
+  <li><b>1</b> Backup Akuntansi (memuat template bulan itu) → USP dan POS</li>
+  <li><b>2</b> Daftar anggota (nomor, nama, status saja) USP → POS</li>
+  <li><b>3</b> Jurnal ringkas bulan itu: USP dan POS → Akuntansi (garis putus-putus)</li>
+</ul>
+<p class="catatan-kecil">Semua pertukaran lewat berkas (.json): unduh di satu aplikasi, impor di aplikasi lain.</p>
+</div>
+
+<h2 id="tahap1">Mulai dari sini: pemasangan baru</h2>
+<p>Ikuti berurutan. Akuntansi harus lebih dulu: POS dan USP baru bisa mencatat setelah memuat template dari Akuntansi.</p>
+
+<section class="tahap">
+<h3><span class="no">Tahap 1</span>Siapkan KDMP Akuntansi <span class="lencana">bendahara</span></h3>
+<ol class="langkah">
+  <li data-n="1"><div><b class="jalur">KDMP Akuntansi</b>Buka <span class="berkas">kdmp-akuntansi.html</span>. Isi tiga sandi (Admin, USP, Sembako; minimal 6 karakter), klik <b>Buat</b>. Catat sandi: tidak bisa dipulihkan.</div></li>
+  <li data-n="2"><div><b class="jalur">KDMP Akuntansi</b>Periksa <b>Daftar akun</b>, sesuaikan bila perlu.</div></li>
+  <li data-n="3"><div><b class="jalur">KDMP Akuntansi › saldo awal</b><b>Jurnal</b>: satu No Bukti (mis. <span class="berkas">SA-2026</span>), total debit = kredit. <b>BP Aset</b>: daftar aset tetap. <b>BP Persediaan</b>: Master Barang (metode FIFO untuk Sembako), lalu stok awal jenis Saldo Awal.</div></li>
+  <li data-n="4"><div><b class="jalur">KDMP Akuntansi</b>Cocokkan rekonsiliasi aset dan persediaan sampai berstatus <b>Sesuai</b>.</div></li>
+  <li data-n="5"><div><b class="jalur">KDMP Akuntansi › tiap unit</b>Buka unit Sembako, pilih periode bulan yang dicatat, tab <b>Data</b> → <b>Backup</b>. Ulangi di unit USP. Template ikut di dalam backup.</div></li>
+</ol>
+</section>
+
+<section class="tahap">
+<h3><span class="no">Tahap 2</span>Siapkan USP <span class="lencana usp">petugas simpan pinjam</span></h3>
+<ol class="langkah">
+  <li class="usp" data-n="6"><div><b class="jalur">USP</b>Buka <span class="berkas">kdmp-usp.html</span>, buat sandi (minimal 8 karakter), klik <b>Buat</b>.</div></li>
+  <li class="usp" data-n="7"><div><b class="jalur">USP › Pertukaran</b><b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit USP.</div></li>
+  <li class="usp" data-n="8"><div><b class="jalur">USP › Pengaturan</b>Periksa provisi, Dana CRK, jasa, denda; simpan parameter sesuai keputusan pengurus.</div></li>
+  <li class="usp" data-n="9"><div><b class="jalur">USP › Anggota</b>Daftarkan anggota. <b>Nomor anggota tidak bisa diubah.</b></div></li>
+  <li class="usp" data-n="10"><div><b class="jalur">USP › Pertukaran</b><b>Unduh daftar anggota untuk POS</b>. Berkas ini hanya berisi nomor, nama, dan status; dipakai di langkah 13.</div></li>
+</ol>
+</section>
+
+<section class="tahap">
+<h3><span class="no">Tahap 3</span>Siapkan POS <span class="lencana pos">petugas toko</span></h3>
+<ol class="langkah">
+  <li class="pos" data-n="11"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Buka <span class="berkas">kdmp-pos-sembako.html</span>. <b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit Sembako.</div></li>
+  <li class="pos" data-n="12"><div><b class="jalur">POS › Master</b>Isi atau periksa barang (barcode, harga), pelanggan, pemasok, dan saldo awal piutang/utang. Totalnya harus sama dengan Buku Besar Akuntansi.</div></li>
+  <li class="pos" data-n="13"><div><b class="jalur">POS › Sinkron &amp; Backup</b><b>Impor dari aplikasi lain</b>, pilih berkas daftar anggota dari langkah 10. Pelanggan bernomor anggota sama tertaut otomatis; sisanya dipilih manual di Master.</div></li>
+</ol>
+</section>
+
+<h2 id="harian">Pekerjaan harian</h2>
+<div class="tiga">
+  <div class="kartu app pos"><h3>POS</h3><p>Catat penjualan, pembelian, retur, pelunasan. Salah catat: <b>Riwayat → batalkan</b> dengan alasan (tidak dihapus).</p></div>
+  <div class="kartu app usp"><h3>USP</h3><p>Catat simpanan dan angsuran. Pinjaman melewati tiga peran: ajukan → setujui → cairkan. Tutup kas tiap hari di <b>Kas Harian</b>.</p></div>
+  <div class="kartu app"><h3>Akuntansi</h3><p>Jurnal manual, penyusutan bulanan, laporan. Baris kas/bank wajib punya komponen arus kas.</p></div>
+</div>
+
+<h2 id="bulan">Akhir bulan</h2>
+<section class="tahap">
+<ol class="langkah">
+  <li class="usp" data-n="14"><div><b class="jalur">USP › Pertukaran</b>Pastikan semua hari bertransaksi sudah tutup kas, lalu <b>Unduh backup untuk dibagikan</b>.</div></li>
+  <li class="pos" data-n="15"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Atur <b>Dari</b> dan <b>Sampai</b> sebulan penuh, klik <b>Unduh data POS</b>.</div></li>
+  <li data-n="16"><div><b class="jalur">Akuntansi › unit USP / Sembako › Data</b><b>Restore - Impor</b>, pilih berkasnya, periksa pratinjau, <b>Terapkan impor</b>. Mengimpor ulang berkas yang sama aman (baris diganti, tidak dobel).</div></li>
+  <li data-n="17"><div><b class="jalur">Akuntansi</b>Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.</div></li>
+  <li class="semua" data-n="18"><div><b class="jalur">Ketiga aplikasi</b>Unduh cadangan masing-masing.</div></li>
+</ol>
+</section>
+
+<h3 style="margin:22px 0 4px;color:var(--biru)">Pindah ke bulan baru</h3>
+<div class="putaran">
+  <span>Akuntansi: pindah periode</span><i>→</i><span>unduh Backup baru tiap unit</span><i>→</i><span>POS: catat saldo piutang &amp; utang</span><i>→</i><span>muat template baru di POS dan USP</span><i>→</i><span>cek saldo, ulangi harian</span>
+</div>
+<p style="color:var(--redup);font-size:.93rem">Sebelum memuat template baru di POS, catat saldo di <b>Piutang &amp; Utang</b>; retur yang belum memotong saldo perlu dikurangi manual. Baca bagian 7 panduan lengkap.</p>
+
+<h2 id="cadangan">Cadangan: apa, di mana, untuk apa</h2>
+<div class="kartu" style="overflow-x:auto">
+<table>
+  <tr><th>Aplikasi</th><th>Cadangan lengkap</th><th>Berkas yang dibagikan</th><th>Pulihkan</th></tr>
+  <tr><td><span class="lencana">Akuntansi</span></td><td>Data → <b>Backup</b>; tiga sandi (Admin, USP, Sembako)</td><td>Backup unit (memuat template untuk POS dan USP)</td><td>Data → Restore (hanya backup Akuntansi sendiri)</td></tr>
+  <tr><td><span class="lencana usp">USP</span></td><td>Pertukaran → <b>Unduh backup lengkap</b> (terenkripsi sandi USP)</td><td><b>Backup untuk dibagikan</b> (jurnal ringkas, tanpa data per anggota) dan <b>daftar anggota untuk POS</b></td><td>Pertukaran → Restore (perlu sandi backup)</td></tr>
+  <tr><td><span class="lencana pos">POS</span></td><td>Sinkron &amp; Backup → <b>Unduh backup</b> (tanpa sandi)</td><td><b>Unduh data POS</b> (jurnal ringkas + mutasi stok)</td><td>Restore dari backup POS sendiri; mengganti seluruh data</td></tr>
+</table>
+<p style="color:var(--redup);font-size:.9rem;margin:8px 0 0">Backup lengkap USP dan POS tidak bisa diimpor ke Akuntansi; keduanya hanya untuk Restore di aplikasinya sendiri.</p>
+</div>
+
+<h2 id="aturan">Aturan penting</h2>
+<div class="aturan">
+  <div><b>Data ada di browser</b>Versi online dan berkas unduhan menyimpan data terpisah. Pilih satu cara pakai dan unduh backup rutin.</div>
+  <div><b>Sandi tidak bisa dipulihkan</b>Catat sandi Admin, USP, Sembako, dan sandi USP di tempat aman. POS belum memakai sandi: jaga perangkatnya.</div>
+  <div><b>Nomor anggota tetap</b>Tidak bisa diubah atau dipakai ulang, dan harus sama antara USP dan pelanggan POS agar tertaut.</div>
+  <div><b>Tidak ada hapus transaksi</b>POS membatalkan dengan alasan; USP membalik dengan transaksi pembalik. Jejaknya tetap ada.</div>
+  <div><b>Tutup kas dulu</b>USP baru bisa membuat berkas untuk Akuntansi setelah semua hari bertransaksi ditutup.</div>
+  <div><b>Impor aman diulang</b>Mengimpor berkas yang sama menggantikan baris bulan itu, bukan menambah. Titik pulih dibuat otomatis sebelum impor.</div>
+</div>
+
+<footer>
+  <p>Panduan ini meringkas <a href="https://github.com/mhanifpriatama-bit/AkuntansiKoperasiOpenSource/blob/main/docs/panduan-penggunaan.md">docs/panduan-penggunaan.md</a>, yang lebih lengkap (termasuk ganti template, uji coba lapangan, dan batasan). Aplikasi masih tahap uji coba: jalankan satu bulan data tiruan sebelum dipakai sungguhan.</p>
+  <p><a href="../index.html">← Kembali ke beranda</a></p>
+</footer>
+</div>
+</body>
+</html>
