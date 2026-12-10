@@ -3415,6 +3415,15 @@ ${k.langkah === 'barang' && POS.kamera.tersedia() ? '<button class=x data-a="fak
       .map((r) => `<option value="${esc(r.id)}" ${r.id === p.anggotaId ? 'selected' : ''}>${esc(r.no)} - ${esc(r.nama)}${r.status === 'keluar' ? ' (keluar)' : ''}</option>`)
       .join('')}</select>`;
   };
+  const idPerangkat = () => {
+    try {
+      let x = localStorage.getItem('kdmp-pos-perangkat');
+      if (!x) localStorage.setItem('kdmp-pos-perangkat', (x = DBS.idPerangkat()));
+      return x;
+    } catch (e) {
+      return DBS.idPerangkat();
+    }
+  };
   const pakai = (S, jenis, f) => S.tx.some((t) => f(t));
 
   // ---------- Master
@@ -3733,12 +3742,9 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
       idBatch: id,
       now: new Date().toISOString(),
     });
-    const b = await PERT.bangun({
-      app: PERT.APP.pos,
-      rev: S.rev | 0,
-      milik: { dataKontrak: pos },
-      acuan: S.acuan || {},
-    }); // ASUMSI: varian "untuk dibagikan" = berkas pertukaran berisi data kontrak
+    // Bagian ringkasan.pos (turunan, internal): berkas kdmp-db berisi data kontrak POS apa adanya.
+    const bagian = await DBS.bangunBagian({ nama: 'ringkasan.pos', rev: S.rev | 0, rentang: pos.periode, isi: pos });
+    const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('KDMP_POS_data_' + S.tpl.unit + '_' + f.dari + '_' + f.sampai + '.json', JSON.stringify(b));
     U.toast('Data POS diunduh (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };

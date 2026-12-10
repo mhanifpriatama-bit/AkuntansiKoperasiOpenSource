@@ -3422,13 +3422,9 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       const raw = await SIMPAN.mentah();
       void raw;
       await simpan();
-      // ASUMSI: varian "untuk dibagikan" = berkas pertukaran berisi data kontrak (milik.dataKontrak), menunggu keputusan pengurus
-      const bk = await PERT.bangun({
-        app: PERT.APP.usp,
-        rev: D().rev | 0,
-        milik: { dataKontrak: r.data },
-        acuan: D().acuan || {},
-      });
+      // Bagian ringkasan.usp (turunan, internal): berkas kdmp-db berisi data kontrak USP apa adanya.
+      const bagian = await DBS.bangunBagian({ nama: 'ringkasan.usp', rev: D().rev | 0, rentang: r.data.periode, isi: r.data });
+      const bk = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [bagian] });
       unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
       pesan('Backup untuk dibagikan dibuat: ' + r.data.jurnal.length + ' baris jurnal');
       render();
