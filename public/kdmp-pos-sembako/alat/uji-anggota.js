@@ -39,5 +39,16 @@ as.ok(M && typeof M.hitung === 'function');
   const f = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: 'dev-1', bagian: [b] });
   const r = await DBS.periksa(JSON.stringify(f), { aksi: 'impor', app: DBS.APP.pos });
   as.ok(r.ok, r.galat.join()); as.deepStrictEqual(AR.saring(r.berkas.bagian[0].isi).daftar, R);
+  // dari ujung ke ujung: daftar yang dibuat USP diterima POS dan menaut pelanggan
+  const L = require(path.join(__dirname, '..', '..', 'kdmp-usp', 'src', 'layanan.js'));
+  const d = L.dataBaru();
+  d.anggota.push({ id: 'u1', no: 'A-001', nama: 'Budi', status: 'aktif', alamat: 'x', telepon: 'y' }, { id: 'u2', no: 'A-002', nama: 'Sari', status: 'keluar', alamat: 'x', telepon: 'y' });
+  const bag = await DBS.bangunBagian({ nama: 'anggota.ringkas', rev: 1, isi: L.anggotaRingkas(d) });
+  const f2 = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: 'dev-usp', bagian: [bag] });
+  const r2 = await DBS.periksa(JSON.stringify(f2), { aksi: 'impor', app: DBS.APP.pos });
+  as.ok(r2.ok);
+  const s2 = S(); const sr2 = AR.saring(r2.berkas.bagian[0].isi); as.deepStrictEqual(sr2.galat, []);
+  as.deepStrictEqual(AR.terapkan(s2, sr2.daftar), { tertaut: 2, otomatis: 2, belumCocok: 1 });
+  as.ok(!JSON.stringify(s2.anggotaRingkas).match(/alamat|telepon/));
   console.log('uji anggota ringkas POS lolos');
 })();

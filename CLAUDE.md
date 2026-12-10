@@ -70,7 +70,7 @@ Rancangan: `docs/rancangan-pertukaran-data.md`. Di KDMP Akuntansi hanya ada tiga
 - Rupiah = bilangan bulat. Tanggal = `YYYY-MM-DD`. Jangan memakai angka desimal untuk uang.
 - Logika murni (hitung, aturan) dipisah dari tampilan dan penyimpanan agar bisa diuji di Node. Tambahkan uji untuk setiap aturan baru.
 - Tidak ada penghapusan transaksi keuangan; koreksi lewat transaksi pembalik. Catatan kode: USP menjalankannya (`balik`); POS masih punya hapus transaksi (`U.hapusTx`, ditolak bila ada retur yang merujuk).
-- **Nomor anggota** diisi manual, unik tanpa membedakan huruf besar kecil, dan harus sama di POS dan USP. Nomor tidak boleh berubah atau dipakai ulang. Catatan kode: USP menjaga keunikan. POS dapat menautkan pelanggan ke daftar anggota ringkas dari USP lewat `anggotaId` (`anggota-ringkas.js`), satu anggota untuk satu pelanggan; tanpa daftar itu `noAnggota` tetap teks bebas. USP belum membuat berkas `kdmp-db` pembawa daftarnya.
+- **Nomor anggota** diisi manual, unik tanpa membedakan huruf besar kecil, dan harus sama di POS dan USP. Nomor tidak boleh berubah atau dipakai ulang. Catatan kode: USP menjaga keunikan. POS dapat menautkan pelanggan ke daftar anggota ringkas dari USP lewat `anggotaId` (`anggota-ringkas.js`), satu anggota untuk satu pelanggan; tanpa daftar itu `noAnggota` tetap teks bebas. USP membuatnya lewat tab Pertukaran (`layanan.anggotaRingkas`).
 - Jangan menebak aturan bisnis. Bila belum diputuskan pengurus atau bendahara, catat sebagai keputusan terbuka atau asumsi bertanda "ASUMSI", jangan diam-diam dikodekan.
 
 ## Keputusan yang masih terbuka (jangan dianggap final)

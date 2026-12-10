@@ -611,6 +611,18 @@
     const bln = T.periode.tahun + '-' + String(T.periode.bulan).padStart(2, '0');
     return { dari: bln + '-01', sampai: bln + '-' + String(new Date(Date.UTC(T.periode.tahun, T.periode.bulan, 0)).getUTCDate()).padStart(2, '0') };
   }
+  function kotakRingkas() {
+    return `<div class=k><h4>Daftar anggota untuk POS</h4><p class=c>Berkas berisi nomor, nama, dan status anggota (${D().anggota.length} anggota), <b>tanpa alamat, telepon, simpanan, atau pinjaman dan tidak terenkripsi</b>. Impor di POS: Sinkron &amp; Backup › Impor dari aplikasi lain. POS memakai daftar ini untuk menautkan pelanggan ke anggota.</p><button class=p data-a=ringkasPos>Unduh daftar anggota untuk POS</button></div>`;
+  }
+  function idPerangkat() {
+    try {
+      let x = localStorage.getItem('kdmp-usp-perangkat');
+      if (!x) localStorage.setItem('kdmp-usp-perangkat', (x = DBS.idPerangkat()));
+      return x;
+    } catch (e) {
+      return DBS.idPerangkat();
+    }
+  }
   function kotakBagikan() {
     const T = D().template,
       r = rentangBulan();
@@ -641,6 +653,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     const T = D().acuan && D().acuan.akuntansi;
     return `<div class=k><h4>Backup lengkap</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor KDMP Akuntansi; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
     ${kotakBagikan()}
+    ${kotakRingkas()}
     <div class=k><h4>Restore</h4><p class=c>Mengembalikan seluruh data USP dari backup USP sendiri. <b>Mengganti semua data di browser ini.</b> Backup aplikasi lain ditolak.</p><label>Berkas backup USP <input type=file accept=.json data-a=pulihkan></label></div>
     <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup KDMP Akuntansi (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
   }
@@ -1085,6 +1098,12 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
         ? { mode: f.dendaMode, nilai: f.dendaMode === 'persen' ? angka(f.dendaNilai) / 100 : angka(f.dendaNilai) }
         : null;
       return jalan({ ok: true }, 'Parameter disimpan');
+    },
+    async ringkasPos() {
+      const b = await DBS.bangunBagian({ nama: 'anggota.ringkas', rev: D().rev | 0, isi: L.anggotaRingkas(D()) });
+      const f = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [b] });
+      unduh('KDMP_USP_anggota_ringkas_' + hariIni() + '.json', f);
+      pesan('Daftar anggota untuk POS diunduh (' + b.isi.length + ' anggota)');
     },
     async backup() {
       const b = await PERT.bangun({
