@@ -329,4 +329,4 @@ Sembilan hal yang tadinya terbuka sudah ditetapkan mengikuti rekomendasi (21 Nov
 
 ## Catatan tahap 5: pembungkus pertukaran
 
-Berkas data POS untuk KDMP Akuntansi kini dikirim di dalam berkas pertukaran: `{penanda:'kdmp-pertukaran', app:'kdmp-pos', milik:{dataKontrak: <berkas data v1>}}`. Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: POS mengambilnya dari backup KDMP Akuntansi (`milik.template.pos`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.
+Berkas data POS untuk KDMP Akuntansi kini dikirim sebagai bagian `ringkasan.pos` dalam berkas `kdmp-db`: `{penanda:'kdmp-db', format:2, app, bagian:[{nama:'ringkasan.pos', rev, rentang, isi: <berkas data v1>, checksum}], ...}` (format lama `kdmp-pertukaran` dengan `milik.dataKontrak` masih diterima). Isi `dataKontrak`, checksum, dan aturan impor tidak berubah. Template tidak lagi diekspor sendiri: POS mengambilnya dari backup KDMP Akuntansi (`milik.template.pos`). ASUMSI: varian "untuk dibagikan" ini sementara, menunggu keputusan pengurus.

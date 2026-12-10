@@ -71,8 +71,9 @@ with sync_playwright() as p:
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
     bungkus = json.load(open(dl.value.path()))
-    assert bungkus['penanda'] == 'kdmp-pertukaran' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
-    arsip = bungkus['milik']['dataKontrak']
+    assert bungkus['penanda'] == 'kdmp-db' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
+    assert [x['nama'] for x in bungkus['bagian']] == ['ringkasan.usp']
+    arsip = bungkus['bagian'][0]['isi']
     assert arsip['app'] == 'kdmp-usp-data' and arsip['kontrol']['totalDebit'] == arsip['kontrol']['totalKredit'] > 0, arsip['kontrol']
     json.dump(arsip, open('/tmp/usp-ekspor.json','w'))
     print('ekspor:', len(arsip['jurnal']), 'baris, checksum', arsip['kontrol']['checksum'][:12])

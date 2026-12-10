@@ -27,6 +27,11 @@
     tampil('');
     if (app.konsol || !app.unit) return tampil('<p class=no>Buka unit USP atau Sembako dulu, lalu impor.</p>');
     const teks = await berkas.text();
+    let db2 = false;
+    try {
+      db2 = JSON.parse(teks).penanda === globalThis.DBS.PENANDA;
+    } catch (e) {}
+    if (db2) return imporDb(teks, berkas.name);
     const r = await P().periksa(teks, { aksi: 'impor', app: P().APP.akuntansi, bagian: ['dataKontrak'] });
     if (!r.ok) return tampil(`<p class=no>${esc(r.galat[0])}</p>`);
     const b = r.berkas,
@@ -41,6 +46,26 @@
       );
     if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
     await (b.app === P().APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(b.milik.dataKontrak, berkas.name);
+  }
+
+  /** Berkas kdmp-db (format 2) dari USP atau POS: hanya bagian ringkasan.usp / ringkasan.pos yang diposting; isinya data kontrak yang sama dengan format lama. */
+  async function imporDb(teks, namaBerkas) {
+    const D = globalThis.DBS;
+    const r = await D.periksa(teks, { aksi: 'impor', app: D.APP.akuntansi });
+    if (!r.ok) return tampil(`<p class=no>${esc(r.galat[0])}</p>`);
+    const b = r.berkas,
+      nama = D.NAMA[b.app],
+      bagian = b.bagian.find((x) => x.nama === 'ringkasan.usp' || x.nama === 'ringkasan.pos');
+    if (b.app !== D.APP.usp && b.app !== D.APP.pos)
+      return tampil(`<p class=no>Berkas dari ${esc(nama)} tidak berisi data yang bisa diimpor sebagai transaksi.</p>`);
+    if (!bagian)
+      return tampil(`<p class=no>Berkas ${esc(nama)} ini tidak memuat ringkasan transaksi (ringkasan.${b.app === D.APP.usp ? 'usp' : 'pos'}). Minta berkas data untuk KDMP Akuntansi.</p>`);
+    if (b.app === D.APP.usp && app.unit !== 'USP')
+      return tampil('<p class=no>Berkas dari USP hanya bisa diimpor di unit USP.</p>');
+    if (b.app === D.APP.pos && !KDMP.core.unit.punyaPersediaan(app.unit))
+      return tampil('<p class=no>Berkas dari POS hanya bisa diimpor di unit yang memakai persediaan (Sembako).</p>');
+    if (r.peringatan.length) tampil(`<p class=c>${r.peringatan.map(esc).join('<br>')}</p>`);
+    await (b.app === D.APP.pos ? KDMP.app.imporPos : KDMP.app.imporUsp).proses(bagian.isi, namaBerkas);
   }
 
   async function restoreImpor(el) {

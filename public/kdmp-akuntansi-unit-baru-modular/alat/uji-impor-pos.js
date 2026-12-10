@@ -89,6 +89,19 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     // Berkas dari USP tidak boleh masuk ke unit Sembako
     await pilihBerkas('window.__pos', 'usp.json', 'kdmp-usp'); await tidur(600);
     as.ok((await js(teks('#imporbox'))).includes('hanya bisa diimpor di unit USP'), 'berkas USP di Sembako: ' + await js(teks('#imporbox')));
+    // Berkas kdmp-db (format 2): bagian ringkasan.pos diposting lewat alur yang sama; idempoten
+    const pilihDb = async (app, nama, bagian, isi, namaBerkas) => { await js(`(async function(){var b=await DBS.bangunBagian({nama:'${nama}',rev:3,${bagian}isi:${isi}});window.__bk=JSON.stringify(await DBS.bangunBerkas({app:'${app}',perangkat:'dev-1',bagian:[b]}));return 1})()`); return pilihMentah('window.__bk', namaBerkas, 'pertukaran.restoreImpor'); };
+    await js(`KDMP.app.navigasi.pergi('Data'); 1`);
+    await pilihDb('kdmp-pos', 'ringkasan.pos', 'rentang:window.__pos.periode,', 'window.__pos', 'db-pos.json'); await tidur(800);
+    kotak = await js(teks('#posbox'));
+    as.ok(kotak.includes('Pratinjau impor') && kotak.includes('Terapkan impor') && !/galat — impor ditolak/.test(kotak), 'pratinjau kdmp-db: ' + kotak.slice(0, 200));
+    await js(`document.querySelector('[data-aksi="pos.terapkan"]').click(); 1`); await tidur(1500);
+    as.strictEqual(await js(`KDMP.app.state.data.rows.length`), 6, 'impor kdmp-db idempoten');
+    await js(`KDMP.app.navigasi.pergi('Data'); 1`);
+    await pilihDb('kdmp-usp', 'ringkasan.usp', '', 'window.__pos', 'db-usp.json'); await tidur(600);
+    as.ok((await js(teks('#imporbox'))).includes('hanya bisa diimpor di unit USP'), 'kdmp-db USP di Sembako: ' + await js(teks('#imporbox')));
+    await pilihDb('kdmp-usp', 'anggota.ringkas', '', '[]', 'db-anggota.json'); await tidur(600);
+    as.ok((await js(teks('#imporbox'))).includes('tidak berisi data yang bisa diimpor') || (await js(teks('#imporbox'))).includes('tidak memuat ringkasan'), 'anggota.ringkas bukan transaksi: ' + await js(teks('#imporbox')));
     // Backup KDMP Akuntansi sendiri tidak bisa diimpor (hanya Restore)
     await pilihBerkas('window.__pos', 'sendiri.json', 'kdmp-akuntansi'); await tidur(600);
     as.ok((await js(teks('#imporbox'))).includes('Gunakan Restore'), 'backup sendiri: ' + await js(teks('#imporbox')));
