@@ -80,14 +80,14 @@ Satu format berkas pertukaran (`core/pertukaran.js`, salinan identik di tiga apl
 | Aksi | Akuntansi | POS | USP |
 | --- | --- | --- | --- |
 | Backup | `milik = {sumber, kv, template?}`; sumber `akuntansi_admin` atau `akuntansi_<unit>`; nama `kdmp_akuntansi.ddmmyy.json` | `milik` = salinan seluruh `state`; nama `KDMP_POS_backup_<tgl>.json`; tanpa `sumber` | `milik = {enkripsi, rec}` (rekaman terenkripsi); nama `KDMP_USP_backup_<tgl>.json`; tanpa `sumber`; hanya untuk Restore |
-| Berkas untuk Akuntansi | | `milik.dataKontrak`; nama `KDMP_POS_data_<unit>_<dari>_<sampai>.json` | `milik.dataKontrak` (jurnal ringkas tanpa data per anggota); nama `KDMP_USP_data_<dari>_<sampai>.json`; tombol "Backup untuk dibagikan" |
+| Berkas untuk Akuntansi | | berkas `kdmp-db` bagian `ringkasan.pos` (isi = data kontrak); nama `KDMP_POS_data_<unit>_<dari>_<sampai>.json` | berkas `kdmp-db` bagian `ringkasan.usp` (isi = data kontrak, jurnal ringkas tanpa data per anggota); nama `KDMP_USP_data_<dari>_<sampai>.json`; tombol "Backup untuk dibagikan" |
 | Restore | hanya backup Akuntansi dengan sumber yang cocok (unit hanya menerima sumber unitnya) | hanya backup POS | hanya backup USP, perlu sandi |
-| Impor | `milik.dataKontrak` dari POS atau USP, hanya di unit; idempoten per awalan `POS-`/`USP-` dan rentang tanggal | template dari backup Akuntansi (`milik.template.pos`) | template dari backup Akuntansi (`milik.template.usp`) |
+| Impor | bagian `ringkasan.*` dari berkas `kdmp-db` (atau `milik.dataKontrak` dari berkas lama), hanya di unit; idempoten per awalan `POS-`/`USP-` dan rentang tanggal | template dari backup Akuntansi (`milik.template.pos`) | template dari backup Akuntansi (`milik.template.usp`) |
 
 Catatan:
 
 - Template tidak lagi diekspor sebagai menu sendiri. Akuntansi memasukkannya ke Backup (`app/cadangan.js`: `templatAdmin`, `templatAktif`). Unit memuatnya lewat Impor dari aplikasi lain. POS juga masih bisa memuat berkas template langsung (`x.templat`).
-- Impor di Akuntansi hanya membaca `milik.dataKontrak`. Backup lengkap POS dan USP tidak bisa diimpor.
+- Impor di Akuntansi hanya membaca bagian `ringkasan.usp` / `ringkasan.pos` dari berkas `kdmp-db`, atau `milik.dataKontrak` dari berkas `kdmp-pertukaran` lama (masih diterima). Backup lengkap POS dan USP tidak bisa diimpor.
 - Kolom `acuan` di berkas pertukaran POS dan USP hanya mencatat `{akuntansi: {rev, asal, waktu}}` (cap kapan acuan diambil), bukan salinan data.
 - `rev` Akuntansi adalah detik pembuatan berkas (`storage/backup.js`). POS dan USP menambah `rev` setiap perubahan.
 - Paket unit `.kdmp.json` (`app/paket-unit.js`) hanya masih dibaca untuk Konsolidasi. Tidak ada tombol untuk mengekspornya.

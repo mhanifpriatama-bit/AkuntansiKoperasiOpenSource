@@ -33,7 +33,7 @@ Tujuan: memulai perbaikan tanpa membaca seluruh kode. Urutan: `CLAUDE.md` akar â
 
 - Argumen `url` dan `port` uji browser wajib; tanpa itu galat `find`/`undefined`.
 - Hasil build (`index.html` di folder aplikasi, `dist/`) berubah saat build lokal; jangan ikut dikomit, CI membangunnya.
-- Bentuk berkas yang diimpor: berkas pertukaran dengan `milik.dataKontrak`, bukan berkas data mentah. Template berada di `milik.template.pos` / `.usp` pada backup KDMP Akuntansi.
+- Bentuk berkas yang diimpor: berkas `kdmp-db` dengan bagian `ringkasan.pos` / `ringkasan.usp` (atau berkas pertukaran lama dengan `milik.dataKontrak`), bukan berkas data mentah. Template berada di `milik.template.pos` / `.usp` pada backup KDMP Akuntansi.
 - Backup POS harus memakai salinan state (`JSON.parse(JSON.stringify(S))`), bukan referensi hidup, kalau tidak checksum tidak cocok.
 - Form di kartu USP yang diminimalkan tidak bisa diisi uji; buka kartunya dulu.
 - Mengubah kontrak = ubah contoh, checksum, dokumen, dan uji di dua sisi sekaligus.

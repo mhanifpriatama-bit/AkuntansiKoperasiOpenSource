@@ -1,7 +1,7 @@
 # KDMP POS Sembako
 
 Aplikasi kasir untuk unit Sembako, satu berkas HTML offline (`dist/kdmp-pos-sembako.html`). Data disimpan di IndexedDB perangkat.
-Terhubung ke KDMP Akuntansi lewat berkas pertukaran JSON (isi mengikuti kontrak v1.1): **template** (ikut di Backup KDMP Akuntansi, `milik.template.pos`) dan **data POS** (`milik.dataKontrak`). Peta data aplikasi ini: `docs/database.md`.
+Terhubung ke KDMP Akuntansi lewat berkas pertukaran JSON (isi mengikuti kontrak v1.1): **template** (ikut di Backup KDMP Akuntansi, `milik.template.pos`) dan **data POS** (berkas `kdmp-db`, bagian `ringkasan.pos`). Peta data aplikasi ini: `docs/database.md`.
 
 ## Alur
 1. KDMP Akuntansi (unit Sembako) › Data › *Backup (.json)* (pastikan metode biaya FIFO). Template POS ikut di backup itu.

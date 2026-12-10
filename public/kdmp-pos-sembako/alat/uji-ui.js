@@ -190,8 +190,9 @@ const K = globalThis.KDMP;
     await js(`window.__blob=null; var o=URL.createObjectURL; URL.createObjectURL=function(b){window.__blob=b;return o.call(URL,b)}; 1`);
     await ok(klik('x.ekspor')); await tidur(600);
     const bungkus = JSON.parse(await js(`window.__blob.text()`));
-    as.strictEqual(bungkus.penanda, 'kdmp-pertukaran'); as.strictEqual(bungkus.app, 'kdmp-pos');
-    const berkas = bungkus.milik.dataKontrak;
+    as.strictEqual(bungkus.penanda, 'kdmp-db'); as.strictEqual(bungkus.app, 'kdmp-pos');
+    as.strictEqual(bungkus.bagian.length, 1); as.strictEqual(bungkus.bagian[0].nama, 'ringkasan.pos');
+    const berkas = bungkus.bagian[0].isi;
     // Lintas-validasi dengan KDMP Akuntansi
     const ctx = { unit: 'Sembako', rows, barang: barangA, mutasi: mutasiA, impor: {}, templatDikenal: ['T-UI'], coaAda: (k) => !!K.core.coa.saldoNormal[k], komponen };
     const v = await K.core.posKontrak.validasiData(berkas, ctx);
