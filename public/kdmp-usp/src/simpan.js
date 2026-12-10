@@ -79,6 +79,16 @@
     async tulis(k, data) {
       await taruh(await enkripsi(k, data));
     },
+    /** Kunci baru dari sandi dengan garam acak (untuk uji dan pembuatan kunci tanpa menyentuh penyimpanan). */
+    kunciBaru: (sandi) => kunci(sandi, crypto.getRandomValues(new Uint8Array(16))),
+    /** Enkripsi satu objek dengan kunci yang sudah ada (garam sama; iv baru). Untuk bagian sensitif berkas kdmp-db. */
+    enkripsi,
+    /** Membuka rekaman `rec` dengan sandi: {k, data}. Rekaman lain dengan garam sama dibuka lewat dekripsiDengan(k, rec). */
+    async bukaRekaman(rec, sandi) {
+      const k = await kunci(sandi, dariB64(rec.garam));
+      return { k, data: await dekripsi(k, rec) };
+    },
+    dekripsiDengan: dekripsi,
     async mentah() {
       return ambil();
     },

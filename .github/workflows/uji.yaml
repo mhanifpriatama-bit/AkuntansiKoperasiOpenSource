@@ -18,7 +18,7 @@ jobs:
       - name: Uji Node (tanpa browser)
         run: |
           set -e
-          (cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-impor.js && node alat/uji-pertukaran.js && node alat/uji-db.js && node alat/uji-ringkas.js)
+          (cd public/kdmp-usp && node alat/uji-inti.js && node alat/uji-layanan.js && node alat/uji-impor.js && node alat/uji-pertukaran.js && node alat/uji-db.js && node alat/uji-ringkas.js && node alat/uji-backup.js)
           (cd public/kdmp-akuntansi-unit-baru-modular && node alat/uji-pertukaran.js && node alat/uji-fifo.js && node alat/uji-pos-kontrak.js && node alat/uji-usp-kontrak.js && node alat/uji-db.js && node alat/uji-jurnal-id.js)
           (cd public/kdmp-pos-sembako && node alat/uji-mesin.js && node alat/uji-pertukaran.js && node alat/uji-db.js && node alat/uji-anggota.js)
       - name: Periksa kode kembar dan peta kode

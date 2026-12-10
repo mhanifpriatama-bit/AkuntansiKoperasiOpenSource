@@ -614,6 +614,32 @@
   function kotakRingkas() {
     return `<div class=k><h4>Daftar anggota untuk POS</h4><p class=c>Berkas berisi nomor, nama, dan status anggota (${D().anggota.length} anggota), <b>tanpa alamat, telepon, simpanan, atau pinjaman dan tidak terenkripsi</b>. Impor di POS: Sinkron &amp; Backup › Impor dari aplikasi lain. POS memakai daftar ini untuk menautkan pelanggan ke anggota.</p><button class=p data-a=ringkasPos>Unduh daftar anggota untuk POS</button></div>`;
   }
+  /** Restore dari backup kdmp-db USP: harus memuat bagian anggota dan simpanpinjam; mengganti semua data di perangkat ini (USP satu perangkat). */
+  async function pulihkanDb(teks) {
+    const rev = D().rev | 0;
+    const r = await DBS.periksa(teks, { aksi: 'restore', app: DBS.APP.usp, revLokal: { anggota: rev, simpanpinjam: rev } });
+    if (!r.ok) return pesan(r.galat[0], true);
+    const bA = r.berkas.bagian.find((x) => x.nama === 'anggota'),
+      bS = r.berkas.bagian.find((x) => x.nama === 'simpanpinjam');
+    if (!bA || !bS) return pesan('Backup USP ini tidak lengkap: bagian anggota atau simpan pinjam tidak ada.', true);
+    if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
+    const sandi = prompt('Kata sandi backup itu:');
+    if (!sandi) return;
+    if (!confirm('Restore akan MENGGANTI semua data di browser ini. Lanjutkan?')) return;
+    try {
+      const x = await SIMPAN.bukaRekaman(bA.terenkripsi, sandi);
+      const y = await SIMPAN.dekripsiDengan(x.k, bS.terenkripsi);
+      const h = L.susunData(x.data, y);
+      if (!h.ok) return pesan(h.galat, true);
+      await SIMPAN.tulis(x.k, h.data);
+      S.k = x.k;
+      S.data = h.data;
+      pesan('Data dipulihkan');
+      render();
+    } catch (e) {
+      pesan('Gagal: kata sandi salah atau berkas rusak.', true);
+    }
+  }
   function idPerangkat() {
     try {
       let x = localStorage.getItem('kdmp-usp-perangkat');
@@ -1102,12 +1128,12 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       pesan('Daftar anggota untuk POS diunduh (' + b.isi.length + ' anggota)');
     },
     async backup() {
-      const b = await PERT.bangun({
-        app: PERT.APP.usp,
-        rev: D().rev | 0,
-        milik: { enkripsi: true, rec: await SIMPAN.mentah() },
-        acuan: D().acuan || {},
-      });
+      // Berkas kdmp-db: bagian sensitif `anggota` dan `simpanpinjam`, keduanya terenkripsi dengan sandi USP (garam sama, iv berbeda).
+      const p = L.bagianSensitif(D()),
+        rev = D().rev | 0;
+      const bA = await DBS.bangunBagian({ nama: 'anggota', rev, terenkripsi: await SIMPAN.enkripsi(S.k, p.anggota) });
+      const bS = await DBS.bangunBagian({ nama: 'simpanpinjam', rev, terenkripsi: await SIMPAN.enkripsi(S.k, p.simpanpinjam) });
+      const b = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [bA, bS] });
       unduh('KDMP_USP_backup_' + hariIni() + '.json', b);
       pesan('Backup diunduh');
     },
@@ -1115,7 +1141,13 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       const b = el.files[0];
       el.value = '';
       if (!b) return;
-      const r = await PERT.periksa(await b.text(), { aksi: 'restore', app: PERT.APP.usp, revLokal: D().rev | 0 });
+      const teks = await b.text();
+      let db2 = false;
+      try {
+        db2 = JSON.parse(teks).penanda === DBS.PENANDA;
+      } catch (e) {}
+      if (db2) return pulihkanDb(teks);
+      const r = await PERT.periksa(teks, { aksi: 'restore', app: PERT.APP.usp, revLokal: D().rev | 0 });
       if (!r.ok) return pesan(r.galat[0], true);
       if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap restore?')) return;
       const sandi = prompt('Kata sandi backup itu:');
@@ -1135,7 +1167,17 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       const b = el.files[0];
       el.value = '';
       if (!b) return;
-      const r = await PERT.periksa(await b.text(), { aksi: 'impor', app: PERT.APP.usp, bagian: ['template'] });
+      const teks = await b.text();
+      let db2 = false;
+      try {
+        db2 = JSON.parse(teks).penanda === DBS.PENANDA;
+      } catch (e) {}
+      if (db2) {
+        // Berkas kdmp-db: USP hanya mengimpor template dari backup Akuntansi lama; berkas format baru dari aplikasi lain belum membawa template.
+        const x = await DBS.periksa(teks, { aksi: 'impor', app: DBS.APP.usp });
+        return pesan(x.ok ? 'Berkas ' + DBS.NAMA[x.berkas.app] + ' ini belum memuat data yang dipakai USP.' : x.galat[0], true);
+      }
+      const r = await PERT.periksa(teks, { aksi: 'impor', app: PERT.APP.usp, bagian: ['template'] });
       if (!r.ok) return pesan(r.galat[0], true);
       if (r.berkas.app !== PERT.APP.akuntansi)
         return pesan('Backup ' + PERT.NAMA[r.berkas.app] + ' belum memuat data yang dipakai USP.', true);

@@ -34,7 +34,7 @@ Setiap rekaman punya `id` unik antar perangkat (UUID, atau `<idPerangkat>-<urut>
 | `akun` | Akuntansi | `coa [{kode, nama, saldoNormal, kustom}]`, `komponenArusKas[]`, `pemetaan[unit][peran] = kode` | terbuka | kv `coa`, `config/arus-kas.js`, `template.pemetaan` |
 | `anggota` | USP | `{id, no, nama, alamat, telepon, tglMasuk, status}`; `no` unik tanpa beda huruf besar kecil | sensitif | `USP.data.anggota` |
 | `anggota.ringkas` | USP (turunan) | `{id, no, nama, status}` saja, tanpa alamat dan telepon; satu-satunya data anggota yang dibaca POS | internal | turunan dari `USP.data.anggota` |
-| `simpanpinjam` | USP | `trx`, `pinjaman` (berisi jadwal), `tutup[tgl]`, `param`, `saldoAwal`, `berjangka`, `audit` | sensitif | `USP.data.*` |
+| `simpanpinjam` | USP | `trx`, `pinjaman` (berisi jadwal), `tutup[tgl]`, `param`, `saldoAwal`, `berjangka`, `audit`, serta `seq`, `template`, `acuan`, `batch`, `rev` (praktisnya: semua isi data USP selain `anggota`, supaya restore tanpa kehilangan) | sensitif | `USP.data.*` |
 | `ringkasan.usp` | USP (turunan) | jurnal ringkas `USP-` dan total kontrol per rentang tanggal, tanpa data per anggota | internal | `bangunDataUsp` |
 | `dagang` | POS | `barang`, `pelanggan`, `pemasok`, `tx`, stok awal | internal | `POS.state` |
 | `ringkasan.pos` | POS (turunan) | jurnal ringkas `POS-`, `mutasiStok`, total kontrol | internal | `POS.kontrak.bangunData` |
@@ -161,6 +161,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 5. Format `kdmp-db` dan konverter satu kali dari tiga bentuk backup lama: `kdmp_akuntansi.ddmmyy.json`, `KDMP_USP_backup_*.json`, `KDMP_POS_backup_*.json`. Aplikasi belum dipakai, jadi konverter boleh sederhana.
    **Sebagian selesai:** USP sudah membuat berkas `kdmp-db` berisi `anggota.ringkas` (`layanan.anggotaRingkas`, tombol di tab Pertukaran) dan POS menerimanya. Belum ada: bagian lain (`anggota`, `simpanpinjam`, `ringkasan.*`, `dagang`, Akuntansi) dan konverter dari backup lama.
 6. Akuntansi: Impor `ringkasan.*` memakai alur posting yang ada. **Selesai:** POS dan USP mengekspor `ringkasan.pos` / `ringkasan.usp` sebagai berkas `kdmp-db`; Akuntansi menerimanya (juga format lama) lewat alur posting yang sama.
+   **Backup USP:** bagian `anggota` dan `simpanpinjam` sudah dipakai untuk Backup lengkap dan Restore USP (satu perangkat, restore mengganti seluruh data; tanpa penyatuan per id karena USP satu perangkat, keputusan 10 Des 2026). Bagian sensitif tidak pernah ikut berkas yang dibagikan.
 7. Setelah langkah 1 sampai 6 berjalan dan diuji: lapisan sinkron GAS (bagian 8). Mulai dari uji kelayakan hal yang belum terbukti (CORS dari berkas HTML lokal, batas ukuran), baru tulis klien dan skrip.
 8. Perbarui `kontrak-usp.md`, spesifikasi POS, contoh data, checksum, dan uji di dua sisi sekaligus (aturan kontrak di `CLAUDE.md`).
 
