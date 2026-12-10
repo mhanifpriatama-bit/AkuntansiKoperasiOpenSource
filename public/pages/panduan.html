@@ -116,7 +116,7 @@
   <li data-n="2"><div><b class="jalur">KDMP Akuntansi</b>Periksa <b>Daftar akun</b>, sesuaikan bila perlu.</div></li>
   <li data-n="3"><div><b class="jalur">KDMP Akuntansi › saldo awal</b><b>Jurnal</b>: satu No Bukti (mis. <span class="berkas">SA-2026</span>), total debit = kredit. <b>BP Aset</b>: daftar aset tetap. <b>BP Persediaan</b>: Master Barang (metode FIFO untuk Sembako), lalu stok awal jenis Saldo Awal.</div></li>
   <li data-n="4"><div><b class="jalur">KDMP Akuntansi</b>Cocokkan rekonsiliasi aset dan persediaan sampai berstatus <b>Sesuai</b>.</div></li>
-  <li data-n="5"><div><b class="jalur">KDMP Akuntansi › tiap unit</b>Buka unit Sembako, pilih periode bulan yang dicatat, tab <b>Data</b> → <b>Backup</b>. Ulangi di unit USP. Template ikut di dalam backup.</div></li>
+  <li data-n="5"><div><b class="jalur">KDMP Akuntansi › tiap unit</b>Buka unit Sembako, pilih periode bulan yang dicatat, tab <b>Data</b> → <b>Backup</b>. Ulangi di unit USP. Template ikut di dalam backup. Berkasnya bernama <span class="berkas">kdmp_akuntansi.101226.json</span> (hhbbtt). Backup unit dan backup Admin <b>bernama sama</b>: ganti nama manual, mis. <span class="berkas">kdmp_akuntansi.101226.sembako.json</span>, supaya tidak tertukar.</div></li>
 </ol>
 </section>
 
@@ -124,19 +124,19 @@
 <h3><span class="no">Tahap 2</span>Siapkan USP <span class="lencana usp">petugas simpan pinjam</span></h3>
 <ol class="langkah">
   <li class="usp" data-n="6"><div><b class="jalur">USP</b>Buka <span class="berkas">kdmp-usp.html</span>, buat sandi (minimal 8 karakter), klik <b>Buat</b>.</div></li>
-  <li class="usp" data-n="7"><div><b class="jalur">USP › Pertukaran</b><b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit USP.</div></li>
+  <li class="usp" data-n="7"><div><b class="jalur">USP › Pertukaran</b><b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit USP (mis. <span class="berkas">kdmp_akuntansi.101226.usp.json</span>).</div></li>
   <li class="usp" data-n="8"><div><b class="jalur">USP › Pengaturan</b>Periksa provisi, Dana CRK, jasa, denda; simpan parameter sesuai keputusan pengurus.</div></li>
   <li class="usp" data-n="9"><div><b class="jalur">USP › Anggota</b>Daftarkan anggota. <b>Nomor anggota tidak bisa diubah.</b></div></li>
-  <li class="usp" data-n="10"><div><b class="jalur">USP › Pertukaran</b><b>Unduh daftar anggota untuk POS</b>. Berkas ini hanya berisi nomor, nama, dan status; dipakai di langkah 13.</div></li>
+  <li class="usp" data-n="10"><div><b class="jalur">USP › Pertukaran</b><b>Unduh daftar anggota untuk POS</b>. Berkas <span class="berkas">KDMP_USP_anggota_ringkas_2026-12-10.json</span> hanya berisi nomor, nama, dan status; dipakai di langkah 13.</div></li>
 </ol>
 </section>
 
 <section class="tahap">
 <h3><span class="no">Tahap 3</span>Siapkan POS <span class="lencana pos">petugas toko</span></h3>
 <ol class="langkah">
-  <li class="pos" data-n="11"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Buka <span class="berkas">kdmp-pos-sembako.html</span>. <b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit Sembako.</div></li>
+  <li class="pos" data-n="11"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Buka <span class="berkas">kdmp-pos-sembako.html</span>. <b>Impor dari aplikasi lain</b>, pilih backup Akuntansi unit Sembako (mis. <span class="berkas">kdmp_akuntansi.101226.sembako.json</span>).</div></li>
   <li class="pos" data-n="12"><div><b class="jalur">POS › Master</b>Isi atau periksa barang (barcode, harga), pelanggan, pemasok, dan saldo awal piutang/utang. Totalnya harus sama dengan Buku Besar Akuntansi.</div></li>
-  <li class="pos" data-n="13"><div><b class="jalur">POS › Sinkron &amp; Backup</b><b>Impor dari aplikasi lain</b>, pilih berkas daftar anggota dari langkah 10. Pelanggan bernomor anggota sama tertaut otomatis; sisanya dipilih manual di Master.</div></li>
+  <li class="pos" data-n="13"><div><b class="jalur">POS › Sinkron &amp; Backup</b><b>Impor dari aplikasi lain</b>, pilih <span class="berkas">KDMP_USP_anggota_ringkas_….json</span> dari langkah 10. Pelanggan bernomor anggota sama tertaut otomatis; sisanya dipilih manual di Master.</div></li>
 </ol>
 </section>
 
@@ -150,11 +150,11 @@
 <h2 id="bulan">Akhir bulan</h2>
 <section class="tahap">
 <ol class="langkah">
-  <li class="usp" data-n="14"><div><b class="jalur">USP › Pertukaran</b>Pastikan semua hari bertransaksi sudah tutup kas, klik <b>Pratinjau jurnal</b> dan periksa tabelnya, lalu <b>Buat berkas untuk Akuntansi</b>.</div></li>
-  <li class="pos" data-n="15"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Atur <b>Dari</b> dan <b>Sampai</b> sebulan penuh, periksa <b>Pratinjau jurnal</b>, lalu klik <b>Unduh data POS</b>.</div></li>
-  <li data-n="16"><div><b class="jalur">Akuntansi › unit USP / Sembako › Data</b><b>Restore - Impor</b>, pilih berkasnya, periksa pratinjau, <b>Terapkan impor</b>. Mengimpor ulang berkas yang sama aman (baris diganti, tidak dobel).</div></li>
+  <li class="usp" data-n="14"><div><b class="jalur">USP › Pertukaran</b>Pastikan semua hari bertransaksi sudah tutup kas, klik <b>Pratinjau jurnal</b> dan periksa tabelnya, lalu <b>Buat berkas untuk Akuntansi</b>. Hasilnya <span class="berkas">KDMP_USP_data_20261201_20261231.json</span>.</div></li>
+  <li class="pos" data-n="15"><div><b class="jalur">POS › Sinkron &amp; Backup</b>Atur <b>Dari</b> dan <b>Sampai</b> sebulan penuh, periksa <b>Pratinjau jurnal</b>, lalu klik <b>Unduh data POS</b>. Hasilnya <span class="berkas">KDMP_POS_data_Sembako_2026-12-01_2026-12-31.json</span>.</div></li>
+  <li data-n="16"><div><b class="jalur">Akuntansi › unit USP / Sembako › Data</b><b>Restore - Impor</b>, pilih berkasnya (<span class="berkas">KDMP_USP_data_…</span> di unit USP, <span class="berkas">KDMP_POS_data_…</span> di unit Sembako), periksa pratinjau, <b>Terapkan impor</b>. Mengimpor ulang berkas yang sama aman (baris diganti, tidak dobel).</div></li>
   <li data-n="17"><div><b class="jalur">Akuntansi</b>Catat jurnal manual dan penyusutan, periksa laporan dan rekonsiliasi.</div></li>
-  <li class="semua" data-n="18"><div><b class="jalur">Ketiga aplikasi</b>Unduh cadangan masing-masing.</div></li>
+  <li class="semua" data-n="18"><div><b class="jalur">Ketiga aplikasi</b>Unduh cadangan masing-masing: <span class="berkas">kdmp_akuntansi.<tanggal>.json</span>, <span class="berkas">KDMP_USP_backup_2026-12-10.json</span>, <span class="berkas">KDMP_POS_backup_2026-12-10.json</span>. Daftar lengkap ada di tabel nama berkas di bawah.</div></li>
 </ol>
 </section>
 
@@ -173,6 +173,23 @@
   <tr><td><span class="lencana pos">POS</span></td><td>Sinkron &amp; Backup → <b>Unduh backup</b> (tanpa sandi)</td><td><b>Unduh data POS</b> (jurnal ringkas + mutasi stok)</td><td>Restore dari backup POS sendiri; mengganti seluruh data</td></tr>
 </table>
 <p style="color:var(--redup);font-size:.9rem;margin:8px 0 0">Backup lengkap USP dan POS tidak bisa diimpor ke Akuntansi; keduanya hanya untuk Restore di aplikasinya sendiri.</p>
+</div>
+
+<h3 style="margin:22px 0 6px;color:var(--biru)">Nama berkas</h3>
+<div class="kartu" style="overflow-x:auto">
+<table>
+  <tr><th>Berkas</th><th>Contoh nama</th><th>Dari</th><th>Dipakai di</th></tr>
+  <tr><td>Backup Akuntansi (unit atau Admin)</td><td><span class="berkas">kdmp_akuntansi.101226.json</span></td><td>Akuntansi › Data › Backup</td><td>Restore di Akuntansi; sebagai template di POS dan USP (backup unit)</td></tr>
+  <tr><td>Paket unit</td><td><span class="berkas">KDMP_Sembako_2026-12-10.kdmp.json</span><br><span class="berkas">KDMP_USP_2026-12-10.kdmp.json</span></td><td>Akuntansi › Data › Ekspor paket untuk bendahara</td><td>Konsolidasi di perangkat bendahara, atau pindah komputer</td></tr>
+  <tr><td>Daftar akun</td><td><span class="berkas">KDMP_COA.json</span></td><td>Akuntansi › Master akun</td><td>Cadangan atau pindah daftar akun</td></tr>
+  <tr><td>Data POS</td><td><span class="berkas">KDMP_POS_data_Sembako_2026-12-01_2026-12-31.json</span></td><td>POS › Sinkron &amp; Backup</td><td>Akuntansi › Restore - Impor (unit Sembako)</td></tr>
+  <tr><td>Backup POS</td><td><span class="berkas">KDMP_POS_backup_2026-12-10.json</span></td><td>POS › Sinkron &amp; Backup</td><td>Restore di POS</td></tr>
+  <tr><td>Data USP (dibagikan)</td><td><span class="berkas">KDMP_USP_data_20261201_20261231.json</span></td><td>USP › Pertukaran › Buat berkas untuk Akuntansi</td><td>Akuntansi › Restore - Impor (unit USP)</td></tr>
+  <tr><td>Daftar anggota untuk POS</td><td><span class="berkas">KDMP_USP_anggota_ringkas_2026-12-10.json</span></td><td>USP › Pertukaran</td><td>POS › Impor dari aplikasi lain</td></tr>
+  <tr><td>Backup lengkap USP</td><td><span class="berkas">KDMP_USP_backup_2026-12-10.json</span></td><td>USP › Pertukaran</td><td>Restore di USP (butuh sandi)</td></tr>
+  <tr><td>Pratinjau (hanya dilihat)</td><td><span class="berkas">KDMP_POS_pratinjau_Sembako_2026-12-01_2026-12-31_jurnal.csv</span><br><span class="berkas">KDMP_USP_pratinjau_20261201_20261231.csv</span></td><td>Tombol Unduh CSV pada pratinjau</td><td>Dibuka di Excel; tidak bisa diimpor</td></tr>
+</table>
+<p style="color:var(--redup);font-size:.9rem;margin:8px 0 0">Format tanggal berbeda per aplikasi: Akuntansi <b>hhbbtt</b>, POS dan USP <b>tttt-bb-hh</b>, data USP <b>ttttbbhh</b>. Nama unit POS diambil dari template (mis. Sembako). Jangan mengubah isi berkas; nama boleh diganti.</p>
 </div>
 
 <h2 id="aturan">Aturan penting</h2>
