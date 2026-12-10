@@ -84,7 +84,7 @@ with sync_playwright() as p:
     tab('Pertukaran'); pg.wait_for_selector('[data-a=backup]')
     with pg.expect_download() as dl2: pg.click('[data-a=backup]')
     dl2.value.save_as('/tmp/usp-backup.json'); bk = json.load(open('/tmp/usp-backup.json'))
-    assert bk['penanda'] == 'kdmp-pertukaran' and bk['app'] == 'kdmp-usp' and bk['milik']['enkripsi'] is True and bk['rev'] > 0, bk.keys()
+    assert bk['penanda'] == 'kdmp-db' and bk['app'] == 'kdmp-usp' and [x['nama'] for x in bk['bagian']] == ['anggota', 'simpanpinjam'] and all('terenkripsi' in x and 'isi' not in x and x['rev'] > 0 for x in bk['bagian']), bk.keys()
     assert 'Siti' not in json.dumps(bk), 'backup tidak terenkripsi'
     def node(js): return subprocess.run(['node', '-e', js], capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).stdout
     node("const P=require('./src/pertukaran.js');(async()=>require('fs').writeFileSync('/tmp/pos-backup.json',JSON.stringify(await P.bangun({app:P.APP.pos,rev:3,milik:{x:1}}))))()")

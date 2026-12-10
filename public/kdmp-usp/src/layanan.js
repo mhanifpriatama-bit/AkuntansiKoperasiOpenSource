@@ -599,7 +599,29 @@
       .sort((x, y) => (x.no < y.no ? -1 : x.no > y.no ? 1 : x.id < y.id ? -1 : 1));
   }
 
+  /**
+   * Memecah data USP menjadi dua isi bagian sensitif kdmp-db (keduanya dienkripsi pemanggil):
+   * `anggota` = {anggota: [...]}, `simpanpinjam` = semua isi data selain daftar anggota (trx, pinjaman, tutup, param, saldoAwal, audit, seq, template, acuan, batch, rev, ...).
+   * Pembagian ini tanpa kehilangan: susunData(...) mengembalikan data yang sama.
+   */
+  function bagianSensitif(data) {
+    const salin = (x) => JSON.parse(JSON.stringify(x));
+    const sisa = salin(data);
+    delete sisa.anggota;
+    return { anggota: { anggota: salin(data.anggota || []) }, simpanpinjam: sisa };
+  }
+  /** Kebalikan bagianSensitif. Mengembalikan {ok, data} atau {ok:false, galat}. */
+  function susunData(anggota, simpanpinjam) {
+    if (!anggota || !Array.isArray(anggota.anggota)) return { ok: false, galat: 'Bagian anggota tidak lengkap.' };
+    const s = simpanpinjam;
+    if (!s || typeof s !== 'object' || !Array.isArray(s.trx) || !Array.isArray(s.pinjaman) || !s.param || typeof s.tutup !== 'object')
+      return { ok: false, galat: 'Bagian simpan pinjam tidak lengkap.' };
+    return { ok: true, data: Object.assign({}, s, { anggota: anggota.anggota }) };
+  }
+
   return {
+    bagianSensitif,
+    susunData,
     anggotaRingkas,
     dataBaru,
     simpanSlip,
