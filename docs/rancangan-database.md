@@ -162,6 +162,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
    **Sebagian selesai:** USP sudah membuat berkas `kdmp-db` berisi `anggota.ringkas` (`layanan.anggotaRingkas`, tombol di tab Pertukaran) dan POS menerimanya. Belum ada: bagian lain (`anggota`, `simpanpinjam`, `ringkasan.*`, `dagang`, Akuntansi) dan konverter dari backup lama.
 6. Akuntansi: Impor `ringkasan.*` memakai alur posting yang ada. **Selesai:** POS dan USP mengekspor `ringkasan.pos` / `ringkasan.usp` sebagai berkas `kdmp-db`; Akuntansi menerimanya (juga format lama) lewat alur posting yang sama.
    **Backup USP:** bagian `anggota` dan `simpanpinjam` sudah dipakai untuk Backup lengkap dan Restore USP (satu perangkat, restore mengganti seluruh data; tanpa penyatuan per id karena USP satu perangkat, keputusan 10 Des 2026). Bagian sensitif tidak pernah ikut berkas yang dibagikan.
+   **Backup POS:** bagian `dagang` dipakai untuk Backup dan Restore POS (internal, tanpa sandi, keputusan 10 Des 2026: POS tetap tanpa sandi untuk sekarang; restore mengganti seluruh data).
 7. Setelah langkah 1 sampai 6 berjalan dan diuji: lapisan sinkron GAS (bagian 8). Mulai dari uji kelayakan hal yang belum terbukti (CORS dari berkas HTML lokal, batas ukuran), baru tulis klien dan skrip.
 8. Perbarui `kontrak-usp.md`, spesifikasi POS, contoh data, checksum, dan uji di dua sisi sekaligus (aturan kontrak di `CLAUDE.md`).
 

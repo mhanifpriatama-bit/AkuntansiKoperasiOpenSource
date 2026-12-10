@@ -274,7 +274,7 @@ const K = globalThis.KDMP;
     as.ok((await toast()).includes('melebihi piutang'), await toast());
     // Pertukaran: backup berformat baru, restore hanya dari backup POS sendiri, impor template dari backup KDMP Akuntansi
     await ok(tab('Sinkron & Backup'));
-    await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(){return true}; PERT.bangun({app:PERT.APP.pos,rev:POS.S.rev,milik:JSON.parse(JSON.stringify(POS.S)),acuan:{}}).then(function(b){window.__bk=b}); PERT.bangun({app:PERT.APP.akuntansi,rev:4,milik:{template:{pos:window.__tpl}}}).then(function(b){window.__akt=b}); PERT.bangun({app:PERT.APP.usp,rev:2,milik:{enkripsi:true}}).then(function(b){window.__usp=b}); 1`); await tidur(500);
+    await js(`window.__tpl=${JSON.stringify(tplFeb)}; window.confirm=function(){return true}; DBS.bangunBagian({nama:'dagang',rev:POS.S.rev,isi:JSON.parse(JSON.stringify(POS.S))}).then(function(g){return DBS.bangunBerkas({app:DBS.APP.pos,perangkat:'dev',bagian:[g]})}).then(function(b){window.__bk=b}); PERT.bangun({app:PERT.APP.pos,rev:POS.S.rev,milik:JSON.parse(JSON.stringify(POS.S)),acuan:{}}).then(function(b){window.__bk1=b}); PERT.bangun({app:PERT.APP.akuntansi,rev:4,milik:{template:{pos:window.__tpl}}}).then(function(b){window.__akt=b}); PERT.bangun({app:PERT.APP.usp,rev:2,milik:{enkripsi:true}}).then(function(b){window.__usp=b}); 1`); await tidur(500);
     as.ok((await js(`POS.S.rev`)) > 0, 'rev harus naik setiap perubahan');
     await ok(pilihBerkas('x.pulih', 'window.__usp', 'usp.json')); await tidur(400);
     as.ok((await toast()).includes('bukan backup POS'), 'restore dari backup aplikasi lain harus ditolak: ' + await toast());
@@ -288,6 +288,13 @@ const K = globalThis.KDMP;
     await ok(pilihBerkas('x.pulih', 'window.__bk', 'pos.json')); await tidur(600);
     as.ok((await toast()).includes('dipulihkan'), await toast());
     as.strictEqual(await js(`POS.S.tx.length`), txSebelum);
+    // Backup format lama (kdmp-pertukaran) tetap bisa dipulihkan
+    await ok(pilihBerkas('x.pulih', 'window.__bk1', 'pos-lama.json')); await tidur(600);
+    as.ok((await toast()).includes('dipulihkan'), 'format lama: ' + await toast());
+    as.strictEqual(await js(`POS.S.tx.length`), txSebelum);
+    // Backup baru berisi satu bagian dagang tanpa enkripsi dan memuat anggotaRingkas
+    as.strictEqual(await js(`window.__bk.bagian.map(function(x){return x.nama+':'+('isi' in x)}).join()`), 'dagang:true');
+    as.ok(await js(`Array.isArray(window.__bk.bagian[0].isi.anggotaRingkas)`));
     as.deepStrictEqual(galat, []);
     console.log('uji UI POS lolos');
     ws.close();
