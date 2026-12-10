@@ -2791,6 +2791,65 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
+ * Identitas baris jurnal: id, sumber, batch. Logika murni tanpa DOM.
+ *
+ *   idUnik(c)                 UUID v4 (crypto.randomUUID; cadangan getRandomValues)
+ *   sumberDari(no)            'pos' (awalan POS-), 'usp' (awalan USP-), 'penyusutan' (awalan DEP-), selain itu 'manual'
+ *   idImpor(sumber, no, n)    id deterministik baris impor: '<sumber>:<no>#<n>' (n = urutan baris dalam no bukti, mulai 1)
+ *   tandaiImpor(rows, sumber, batch)   memberi id/sumber/batch pada baris hasil impor (urut per no); mengubah rows di tempat
+ *   lengkapi(rows)            memberi id/sumber pada baris lama yang belum punya (lazy saat dimuat); mengembalikan jumlah yang diubah
+ *
+ * Checksum kontrak POS/USP hanya mencakup d,no,ak,db,kr,ket,kom, sehingga id/sumber/batch tidak mengubahnya.
+ */
+(function (KDMP) {
+  'use strict';
+  function idUnik(c) {
+    c = c || globalThis.crypto;
+    if (c && c.randomUUID) return c.randomUUID();
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+  }
+  function sumberDari(no) {
+    const s = String(no || '');
+    if (s.startsWith('POS-')) return 'pos';
+    if (s.startsWith('USP-')) return 'usp';
+    if (s.startsWith('DEP-')) return 'penyusutan';
+    return 'manual';
+  }
+  const idImpor = (sumber, no, n) => sumber + ':' + no + '#' + n;
+  function tandaiImpor(rows, sumber, batch) {
+    const hitung = {};
+    rows.forEach((r) => {
+      const n = (hitung[r.no] = (hitung[r.no] || 0) + 1);
+      r.id = idImpor(sumber, r.no, n);
+      r.sumber = sumber;
+      if (batch) r.batch = batch;
+    });
+    return rows;
+  }
+  function lengkapi(rows) {
+    let u = 0;
+    const hitung = {};
+    (rows || []).forEach((r) => {
+      const s = sumberDari(r.no);
+      const n = (hitung[r.no] = (hitung[r.no] || 0) + 1);
+      let ubah = false;
+      if (!r.sumber) (r.sumber = s), (ubah = true);
+      if (!r.id) (r.id = s === 'pos' || s === 'usp' ? idImpor(s, r.no, n) : idUnik()), (ubah = true);
+      if (ubah) u++;
+    });
+    return u;
+  }
+  KDMP.core.jurnalId = { idUnik, sumberDari, idImpor, tandaiImpor, lengkapi };
+})(window.KDMP);
+
+</script>
+<script>
+/*
  * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (KDMP Akuntansi -> POS) dan data POS (POS -> KDMP Akuntansi).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
@@ -3066,6 +3125,7 @@ KDMP.config.konsolidasi={
       ket: r.ket || '',
       kom: r.kom || '',
     }));
+    KDMP.core.jurnalId.tandaiImpor(jurnalPos, 'pos', (pos.kontrol || {}).checksum);
     const mutasiPos = (pos.mutasiStok || []).map((r) => ({
       d: r.d,
       no: r.no,
@@ -3318,6 +3378,7 @@ KDMP.config.konsolidasi={
       ket: r.ket || '',
       kom: r.kom || '',
     }));
+    KDMP.core.jurnalId.tandaiImpor(jurnalUsp, 'usp', (usp.kontrol || {}).checksum);
     const lama = ctx.rows.filter((r) => adaUsp(r.no) && dalam(r.d));
     const tetap = ctx.rows.filter((r) => !(adaUsp(r.no) && dalam(r.d)));
     const noLama = new Set(lama.map((r) => r.no)),
@@ -5333,6 +5394,7 @@ KDMP.config.konsolidasi={
         const mentah = await kripto.dekripsi(await kripto.turunkanKunci(app.kunci.PIN, kripto.dariBase64(o.s)), o.wU);
         const d = await bukaData(mentah, o.data);
         app.data.rows = d.rows;
+        KDMP.core.jurnalId.lengkapi(app.data.rows);
         app.data.kop = d.kop || app.data.kop;
         if (d.sub) app.data.sub = d.sub;
         KDMP.app.simpan.jadwalkan();
@@ -6224,6 +6286,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
     (app.data.rows || []).forEach((r) => {
       if (r.kom == 'Pembayaran Utang Jangka Panjang') r.kom = 'Pembayaran Pinjaman Jangka Panjang';
     });
+    KDMP.core.jurnalId.lengkapi(app.data.rows);
     app.data.sub = app.data.sub || {};
     if (app.konsol) await KDMP.app.acuan.tulisDariData();
     else await KDMP.app.acuan.pasangDariPerangkat();
@@ -6323,7 +6386,7 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
   }
 
   function tambahBaris(n) {
-    for (let i = 0; i < n; i++) app.keep.add(app.data.rows[app.data.rows.push({ d: hariIni() }) - 1]);
+    for (let i = 0; i < n; i++) app.keep.add(app.data.rows[app.data.rows.push({ d: hariIni(), id: KDMP.core.jurnalId.idUnik(), sumber: 'manual' }) - 1]);
     simpan();
     KDMP.app.navigasi.pergi();
   }
@@ -6898,8 +6961,8 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
     Object.entries(grup).forEach(([k, v]) => {
       const [b, a] = k.split('|');
       const x = Math.round(v);
-      app.data.rows.push({ d, no, ak: b + ' ' + nama(b), db: x, kr: 0, ket });
-      app.data.rows.push({ d, no, ak: a + ' ' + nama(a), db: 0, kr: x, ket });
+      app.data.rows.push({ d, no, ak: b + ' ' + nama(b), db: x, kr: 0, ket, id: KDMP.core.jurnalId.idUnik(), sumber: 'penyusutan' });
+      app.data.rows.push({ d, no, ak: a + ' ' + nama(a), db: 0, kr: x, ket, id: KDMP.core.jurnalId.idUnik(), sumber: 'penyusutan' });
     });
     KDMP.app.simpan.jadwalkan();
     KDMP.app.navigasi.pergi();
