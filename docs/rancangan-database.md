@@ -157,7 +157,7 @@ Aplikasi tetap bisa dipakai penuh tanpa jaringan. Sinkron hanya aksi tambahan de
 1. **Selesai:** modul murni `db-skema.js` dan `db-gabung.js` (identik di tiga aplikasi), diuji di Node (`alat/uji-db.js`), dicek identik oleh `alat/cek-kembar.cjs`. Belum ada yang memanggilnya dari tampilan.
 2. `idPerangkat` dan id unik: **POS sudah selesai** (id UUID untuk transaksi, pelanggan, pemasok baru; id lama tetap sah). **Jurnal Akuntansi sudah selesai** (`core/jurnal-id.js`): baris punya `id` (UUID untuk manual dan penyusutan; deterministik `pos:<no>#n` atau `usp:<no>#n` untuk impor), `sumber`, dan `batch` (checksum berkas impor); data lama diberi id saat dimuat; checksum kontrak tidak berubah.
 3. Pelanggan POS dihubungkan ke anggota (`anggotaId`): **sisi POS selesai** (`anggota-ringkas.js`, impor bagian `anggota.ringkas` dari berkas `kdmp-db`, tautan otomatis per nomor dan manual, status turunan). Sisi USP (membuat bagian itu) menunggu langkah 5.
-4. Penghapusan transaksi POS diganti penanda `dibatalkan`: **selesai** (`U.batalkanTx`, `mesin.aktif`; batas pembatalan terhadap periode yang sudah diposting masih ASUMSI dan belum dijaga).
+4. Penghapusan transaksi POS diganti penanda `dibatalkan`: **selesai** (`U.batalkanTx`, `mesin.aktif`; batas pembatalan: transaksi pada rentang yang sudah diunduh sebagai jurnal-pos tidak bisa dibatalkan, dijaga lewat `S.kirim` dan `mesin.sudahDikirim`; yang dipakai adalah status "sudah dikirim", belum status "diposting" di Akuntansi karena bagian `posting` belum ada).
 5. Format `kdmp-db` dan konverter satu kali dari tiga bentuk backup lama: `backup-akuntansi[-usp|-pos]-tttt-bb-hh.json`, `backup-usp-*.json`, `backup-pos-*.json`. Aplikasi belum dipakai, jadi konverter boleh sederhana.
    **Sebagian selesai:** USP sudah membuat berkas `kdmp-db` berisi `anggota.ringkas` (`layanan.anggotaRingkas`, tombol di tab Pertukaran) dan POS menerimanya. Belum ada: bagian lain (`anggota`, `simpanpinjam`, `ringkasan.*`, `dagang`, Akuntansi) dan konverter dari backup lama.
 6. Akuntansi: Impor `ringkasan.*` memakai alur posting yang ada. **Selesai:** POS dan USP mengekspor `ringkasan.pos` / `ringkasan.usp` sebagai berkas `kdmp-db`; Akuntansi menerimanya (juga format lama) lewat alur posting yang sama.
@@ -175,7 +175,7 @@ Sudah diputuskan (9 Des 2026): pertukaran lewat backup berkas sebagai inti, GAS 
 Masih terbuka:
 
 1. **Bagian sensitif di Drive** (hanya relevan bila GAS ditambahkan): disimpan terenkripsi di server (usul, memudahkan Restore), atau tidak pernah dikirim ke server.
-2. **Batas pembatalan transaksi POS** terhadap periode yang sudah diposting (ASUMSI di bagian 3).
+2. **Batas pembatalan transaksi POS**: sudah dijaga terhadap rentang yang sudah dikirim (jurnal-pos diunduh). Penjagaan terhadap status diposting di Akuntansi menunggu bagian `posting` di `kdmp-db`.
 3. **Ambang usia impor** (sekarang 7 hari, ASUMSI).
 4. **Beberapa perangkat untuk aplikasi yang sama** (mis. dua kasir POS): dibutuhkan sekarang atau ditunda. Bila ditunda, penyatuan per `id` bisa menyusul dan `rev` per bagian cukup.
 5. **SHU per anggota**: membutuhkan bagian baru yang menggabungkan anggota, simpanan, dan transaksi POS. Belum dirancang karena basis SHU masih terbuka di `CLAUDE.md`.
