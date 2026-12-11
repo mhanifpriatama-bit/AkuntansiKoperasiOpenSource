@@ -66,7 +66,7 @@
       '<div id=dlg-acuan style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center">' +
         '<div style="background:#fff;max-width:460px;padding:20px 24px;border-radius:8px;border-top:5px solid #1F3864">' +
         '<h3 style="margin-top:0">Impor database dari Bendahara</h3>' +
-        '<p>Data acuan (identitas koperasi dan akun) belum ada di perangkat ini. <b>Minta database ke Bendahara</b> (berkas <code>kdmp_akuntansi.ddmmyy.json</code>), lalu pilih berkasnya di sini.</p>' +
+        '<p>Data acuan (identitas koperasi dan akun) belum ada di perangkat ini. <b>Minta database ke Bendahara</b> (berkas <code>backup-akuntansi-tttt-bb-hh.json</code>), lalu pilih berkasnya di sini.</p>' +
         '<p class=c>Hanya data acuan yang diambil; data dan sandi unit lain tidak disentuh. Bila Bendahara memakai perangkat dan aplikasi yang sama, dialog ini tidak muncul.</p>' +
         '<p><input type=file accept=.json ' + ubah('acuan.impor') + '></p><p id=acuan-pesan class=no></p>' +
         '<p><button ' + klik('acuan.tutup') + '>Nanti</button></p></div></div>',

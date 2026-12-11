@@ -209,7 +209,7 @@ Setiap barang memiliki `akun` persediaan (biasanya awalan `1.1.4.`). Pemasok dap
 - Database: IndexedDB `kdmp_pos_sembako`, object store `s`, kunci `state`.
 - Penulisan tertunda **300 ms** setelah perubahan (`POS.simpan.jadwalkan`).
 - **Tanpa enkripsi** — POS diasumsikan berjalan di perangkat kasir yang terkontrol.
-- Backup manual: **Ekspor/Impor › Unduh backup** (berkas pertukaran `KDMP_POS_backup_<tgl>.json`; Restore hanya dari backup POS). Jika IndexedDB tidak tersedia, data hanya di memori (unduh backup rutin!).
+- Backup manual: **Ekspor/Impor › Unduh backup** (berkas pertukaran `backup-pos-<tgl>.json`; Restore hanya dari backup POS). Jika IndexedDB tidak tersedia, data hanya di memori (unduh backup rutin!).
 
 ---
 

@@ -58,7 +58,7 @@ Jurnal berawalan `USP-` dan `POS-` tetap ada, kini disusun oleh KDMP Akuntansi d
 
 ## Field sumber dan nama berkas (Des 2026)
 
-`milik.sumber` menandai asal database: `akuntansi_admin`, `akuntansi_usp`, `akuntansi_sembako`, tahap berikutnya `usp` dan `pos`. Nama berkas backup KDMP Akuntansi `kdmp_akuntansi.ddmmyy.json` (tanggal sistem). Unit hanya mengimpor data acuan (kv `acuan`) dari berkas Admin dan hanya merestore berkas bersumber unitnya.
+`milik.sumber` menandai asal database: `akuntansi_admin`, `akuntansi_usp`, `akuntansi_sembako`, tahap berikutnya `usp` dan `pos`. Nama berkas backup KDMP Akuntansi `backup-akuntansi[-usp|-pos]-tttt-bb-hh.json` (tanggal sistem). Unit hanya mengimpor data acuan (kv `acuan`) dari berkas Admin dan hanya merestore berkas bersumber unitnya.
 
 ## Pemeriksaan otomatis (filter berkas keliru)
 

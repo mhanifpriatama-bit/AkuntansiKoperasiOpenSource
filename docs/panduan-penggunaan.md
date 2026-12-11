@@ -192,7 +192,7 @@ Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
 | Aplikasi | Unduh cadangan | Pulihkan |
 | --- | --- | --- |
-| KDMP Akuntansi | tab **Data** → **Backup (.json)** (`kdmp_akuntansi.ddmmyy.json`) | tab **Data** → **Restore - Impor** (backup unit hanya diterima di unit yang sama; backup Admin di mode Admin) |
+| KDMP Akuntansi | tab **Data** → **Backup (.json)** (`backup-akuntansi[-usp|-pos]-tttt-bb-hh.json`) | tab **Data** → **Restore - Impor** (backup unit hanya diterima di unit yang sama; backup Admin di mode Admin) |
 | POS | **Menu → Ekspor/Impor → Unduh backup** | **Pulihkan dari backup** |
 | USP | **Pertukaran → Unduh backup lengkap** | **Pertukaran → Restore** (sandi saat backup dibuat) |
 

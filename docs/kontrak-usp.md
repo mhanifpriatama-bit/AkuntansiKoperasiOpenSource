@@ -16,7 +16,7 @@ Kode: `public/kdmp-akuntansi-unit-baru-modular/src/js/core/usp-kontrak.js` (murn
 
 ## Berkas template (KDMP Akuntansi → USP)
 
-Nama: `KDMP_USP_TEMPLATE_<unit>_<yyyy-mm-dd>.json`. Kini dibuat di dalam Backup KDMP Akuntansi (`app/cadangan.js`), bukan berkas terpisah; USP memuatnya lewat tab Pertukaran › Impor dari aplikasi lain.
+Nama: `backup-akuntansi-usp-<tttt-bb-hh>.json`. Kini dibuat di dalam Backup KDMP Akuntansi (`app/cadangan.js`), bukan berkas terpisah; USP memuatnya lewat tab Pertukaran › Impor dari aplikasi lain.
 
 Bidang: `app` (`kdmp-usp-template`), `versi` (1), `idTemplat` (UUID, dikirim balik di tiap data USP), `dibuat`, `unit` (`USP`), `koperasi`, `periode {tahun,bulan}`, `dasarJasa` (`KAS`), `posisiSaldo`, `coa` (`[[kode,nama,saldoNormal]]`), `komponenArusKas`, `saldoReferensi {kode: nilai}`, `pemetaan {peran: kode}`.
 
@@ -27,7 +27,7 @@ Bidang: `app` (`kdmp-usp-template`), `versi` (1), `idTemplat` (UUID, dikirim bal
 
 ## Berkas data (USP → KDMP Akuntansi)
 
-Nama: `KDMP_USP_DATA_<unit>_<dari>_<sampai>.json`. Rupiah bilangan bulat. Tidak ada `mutasiStok`/`barangBaru`.
+Nama: `jurnal-usp-<tttt-bb>.json`. Rupiah bilangan bulat. Tidak ada `mutasiStok`/`barangBaru`.
 
 Bidang: `app` (`kdmp-usp-data`), `versi` (1), `idBatch` (UUID), `idTemplat`, `unit`, `dibuat`, `periode {dari,sampai}`, `jurnal [{d,no,ak,db,kr,ket,kom}]`, `kontrol`.
 

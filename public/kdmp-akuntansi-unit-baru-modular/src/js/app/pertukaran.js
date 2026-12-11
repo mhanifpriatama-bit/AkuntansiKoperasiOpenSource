@@ -19,7 +19,7 @@
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
     return `<h4>Backup dan Restore - Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label></div>
-<p class=c>Nama berkas backup <b>kdmp_akuntansi.ddmmyy.json</b> (tanggal sistem). Pilih backup KDMP Akuntansi untuk Restore, atau berkas POS/USP untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
+<p class=c>Nama berkas backup: <b>backup-akuntansi-usp-tttt-bb-hh.json</b> (unit USP) atau <b>backup-akuntansi-pos-…</b> (unit Sembako). Berkas ini juga menjadi <b>template</b> untuk aplikasi USP/POS. Pilih backup unit ini untuk Restore, atau <b>jurnal-usp-…json</b> / <b>jurnal-pos-…json</b> untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
   }
 
   async function impor(berkas) {

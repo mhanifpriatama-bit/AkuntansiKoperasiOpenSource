@@ -119,8 +119,11 @@ async function ujiSumber() {
   require('../src/js/storage/kv.js');
   require('../src/js/storage/backup.js');
   const { backup } = KDMP.storage;
-  as.strictEqual(backup.namaBerkas(new Date(2026, 11, 8)), 'kdmp_akuntansi.081226.json');
-  as.strictEqual(backup.namaBerkas(new Date(2027, 0, 2)), 'kdmp_akuntansi.020127.json');
+  as.strictEqual(backup.namaBerkas('', new Date(2026, 11, 8)), 'backup-akuntansi-2026-12-08.json');
+  as.strictEqual(backup.namaBerkas('KONSOL', new Date(2027, 0, 2)), 'backup-akuntansi-2027-01-02.json');
+  as.strictEqual(backup.namaBerkas('USP', new Date(2026, 11, 8)), 'backup-akuntansi-usp-2026-12-08.json');
+  as.strictEqual(backup.namaBerkas('Sembako', new Date(2026, 11, 8)), 'backup-akuntansi-pos-2026-12-08.json');
+  as.strictEqual(backup.namaBerkas('Toko2', new Date(2026, 11, 8)), 'backup-akuntansi-toko2-2026-12-08.json');
   as.strictEqual(backup.sumberUnit('USP'), 'akuntansi_usp');
   as.strictEqual(backup.sumberUnit('Sembako'), 'akuntansi_sembako');
   as.strictEqual(backup.sumberUnit('KONSOL'), 'akuntansi_admin');
