@@ -102,6 +102,13 @@ const K = globalThis.KDMP, P = globalThis.POS;
   as.strictEqual(P.mesin.sudahDikirim({ kirim: [{ dari: '2027-01-01', sampai: '2027-01-31' }] }, '2027-01-31').dari, '2027-01-01');
   as.strictEqual(P.mesin.sudahDikirim({ kirim: [{ dari: '2027-01-01', sampai: '2027-01-31' }] }, '2027-02-01'), null);
 
+  // Bagian posting dari backup Akuntansi menandai rentang yang sudah diposting
+  const Sk = { kirim: [{ id: 'B1', dari: '2027-01-01', sampai: '2027-01-31' }, { id: 'B9', dari: '2027-02-01', sampai: '2027-02-28' }] };
+  as.strictEqual(P.mesin.tandaiPosting(Sk, { catatan: [{ idBatch: 'B1', waktu: 1800000000000 }, { idBatch: 'X' }] }), 1);
+  as.ok(Sk.kirim[0].diposting && !Sk.kirim[1].diposting);
+  as.strictEqual(P.mesin.tandaiPosting(Sk, { catatan: [{ idBatch: 'B1' }] }), 0, 'tidak dihitung dua kali');
+  as.strictEqual(P.mesin.tandaiPosting({}, null), 0);
+
   // Retur sesudah posisi stok atas transaksi sebelum posisi stok: tetap dihitung lewat salinan transaksi asal
   const S3 = JSON.parse(JSON.stringify(S));
   const T3 = (o) => S3.tx.push({ id: 'x' + ++n, urut: n, ...o });

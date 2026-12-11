@@ -60,10 +60,42 @@
     return t;
   }
 
+  /** Bagian database bersama (koperasi, akun, posting) sebagai berkas kdmp-db; dibawa di milik.db pada backup. Bagian buku tidak
+   *  ikut karena isinya sudah ada (terenkripsi) di milik.kv. Null bila gagal: backup tetap dibuat tanpa bagian ini. */
+  async function bagianDb() {
+    try {
+      const app = KDMP.app.state,
+        D = globalThis.DBS,
+        A = KDMP.core.dbAkuntansi;
+      const unitData = app.konsol ? (app.data && app.data.units) || {} : app.unit && app.data ? { [app.unit]: app.data } : {};
+      const rev = Math.floor(Date.now() / 1000);
+      const daftar = A.bagianBerkas({
+        rev,
+        koperasi: {
+          identitas: (await kv.get('acuan')) || {},
+          unit: KDMP.config.aplikasi.unit.map((k) => {
+            const c = KDMP.config.unit[k] || {};
+            return { kode: k, nama: c.name, warna: c.color, templat: c.def && c.def.templat, persediaan: c.persediaan, metodeHpp: c.persediaan ? 'FIFO' : '' };
+          }),
+          tahun: app.data && app.data.tahun,
+          bulan: app.data && app.data.bulan,
+        },
+        akun: { coa: KDMP.core.coa.daftar.map((a) => ({ kode: a[0], nama: a[1], saldoNormal: a[2] })), komponenArusKas: KDMP.config.komponenArusKas },
+        unitData,
+      });
+      const bagian = [];
+      for (const b of daftar) bagian.push(await D.bangunBagian(b));
+      return await D.bangunBerkas({ app: D.APP.akuntansi, perangkat: D.idPerangkat(), bagian });
+    } catch (e) {
+      console.warn('Bagian database tidak ikut backup:', e && e.message);
+      return null;
+    }
+  }
+
   async function unduh() {
     const app = KDMP.app.state;
     if (app.data) await KDMP.app.simpan.saatIni(); // isi layar ikut masuk backup
-    const b = await backup.buatBerkas(await templatAktif(), app.unit);
+    const b = await backup.buatBerkas(await templatAktif(), app.unit, await bagianDb());
     await KDMP.ui.berkas.simpanSebagai(b.nama, new Blob([b.isi], { type: 'application/json' }));
     backup.tandaiSudahBackup();
   }
@@ -138,5 +170,5 @@
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin };
+  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
 })(globalThis.KDMP);

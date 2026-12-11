@@ -109,6 +109,7 @@
           k.dari +
           ' s.d. ' +
           k.sampai +
+          (k.diposting ? ', sudah diposting di Akuntansi' : '') +
           '). Penjualan/pembelian dikoreksi dengan retur bertanggal hari ini; selain itu koreksi di Akuntansi.',
         true,
       );
