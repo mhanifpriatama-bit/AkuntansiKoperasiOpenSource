@@ -3714,7 +3714,7 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
- * Backup database dan pemulihannya (tetap terenkripsi). Nama berkas: kdmp_akuntansi.ddmmyy.json (tanggal sistem).
+ * Backup database dan pemulihannya (tetap terenkripsi). Nama berkas: backup-akuntansi[-usp|-pos]-tttt-bb-hh.json (tanggal sistem).
  * Format: berkas pertukaran KDMP (core/pertukaran.js), app 'kdmp-akuntansi', milik = {sumber, kv, template?}.
  * milik.sumber: akuntansi_admin (seluruh database), akuntansi_<unit> (hanya data unit itu); nanti juga pos dan usp.
  * Berkas tanpa sumber dianggap akuntansi_admin.
@@ -3729,9 +3729,14 @@ KDMP.config.konsolidasi={
   const SUMBER_ADMIN = 'akuntansi_admin';
   const sumberUnit = (u) => (!u || u === 'KONSOL' ? SUMBER_ADMIN : 'akuntansi_' + String(u).toLowerCase());
   const dua = (n) => String(n).padStart(2, '0');
-  /** kdmp_akuntansi.ddmmyy.json dari tanggal sistem (zona waktu perangkat). */
-  const namaBerkas = (d = new Date()) =>
-    'kdmp_akuntansi.' + dua(d.getDate()) + dua(d.getMonth() + 1) + dua(d.getFullYear() % 100) + '.json';
+  /**
+   * Akhiran nama menurut unit yang dibuka: Admin/Konsolidasi tanpa akhiran, USP '-usp', Sembako '-pos' (dipakai sebagai template POS),
+   * unit tambahan '-<kode unit huruf kecil>'.
+   */
+  const akhiranUnit = (u) => (!u || u === 'KONSOL' ? '' : u === 'USP' ? '-usp' : u === 'Sembako' ? '-pos' : '-' + String(u).toLowerCase());
+  /** backup-akuntansi[-usp|-pos]-tttt-bb-hh.json dari tanggal sistem (zona waktu perangkat). */
+  const namaBerkas = (unit, d = new Date()) =>
+    'backup-akuntansi' + akhiranUnit(unit) + '-' + d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()) + '.json';
 
   /** Bagian database yang dibawa backup unit: data unit itu, kunci pembungkusnya (agar bisa dibuka dengan sandi unit
    *  atau sandi Admin), dan definisi unit bila unit tambahan. Data unit lain tidak ikut. */
@@ -3757,7 +3762,7 @@ KDMP.config.konsolidasi={
     const milik = { sumber, kv: sumber === SUMBER_ADMIN ? semua : irisUnit(semua, unit) };
     if (template && (template.pos || template.usp)) milik.template = template;
     const b = await globalThis.PERT.bangun({ app: globalThis.PERT.APP.akuntansi, rev: rev(), milik });
-    return { nama: namaBerkas(), isi: JSON.stringify(b), sumber };
+    return { nama: namaBerkas(unit), isi: JSON.stringify(b), sumber };
   }
 
   const tandaiSudahBackup = () => kv.set('lastbak', Date.now());
@@ -3800,7 +3805,7 @@ KDMP.config.konsolidasi={
   /** Mengganti seluruh data dengan isi backup; data yang tidak ada di backup ikut terhapus. */
   const pulihkan = (o) => kv.gantiSemua(o.kv);
 
-  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan, sumberUnit, namaBerkas, SUMBER_ADMIN };
+  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan, sumberUnit, namaBerkas, akhiranUnit, SUMBER_ADMIN };
 })(globalThis.KDMP);
 
 </script>
@@ -5206,7 +5211,7 @@ KDMP.config.konsolidasi={
       '<div id=dlg-acuan style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center">' +
         '<div style="background:#fff;max-width:460px;padding:20px 24px;border-radius:8px;border-top:5px solid #1F3864">' +
         '<h3 style="margin-top:0">Impor database dari Bendahara</h3>' +
-        '<p>Data acuan (identitas koperasi dan akun) belum ada di perangkat ini. <b>Minta database ke Bendahara</b> (berkas <code>kdmp_akuntansi.ddmmyy.json</code>), lalu pilih berkasnya di sini.</p>' +
+        '<p>Data acuan (identitas koperasi dan akun) belum ada di perangkat ini. <b>Minta database ke Bendahara</b> (berkas <code>backup-akuntansi-tttt-bb-hh.json</code>), lalu pilih berkasnya di sini.</p>' +
         '<p class=c>Hanya data acuan yang diambil; data dan sandi unit lain tidak disentuh. Bila Bendahara memakai perangkat dan aplikasi yang sama, dialog ini tidak muncul.</p>' +
         '<p><input type=file accept=.json ' + ubah('acuan.impor') + '></p><p id=acuan-pesan class=no></p>' +
         '<p><button ' + klik('acuan.tutup') + '>Nanti</button></p></div></div>',
@@ -5903,7 +5908,7 @@ KDMP.config.konsolidasi={
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
     return `<h4>Backup dan Restore - Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label></div>
-<p class=c>Nama berkas backup <b>kdmp_akuntansi.ddmmyy.json</b> (tanggal sistem). Pilih backup KDMP Akuntansi untuk Restore, atau berkas POS/USP untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
+<p class=c>Nama berkas backup: <b>backup-akuntansi-usp-tttt-bb-hh.json</b> (unit USP) atau <b>backup-akuntansi-pos-…</b> (unit Sembako). Berkas ini juga menjadi <b>template</b> untuk aplikasi USP/POS. Pilih backup unit ini untuk Restore, atau <b>jurnal-usp-…json</b> / <b>jurnal-pos-…json</b> untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
   }
 
   async function impor(berkas) {
@@ -6730,8 +6735,8 @@ ${denganSandiAdmin ? '<label>Sandi Admin (yang sama dengan saat pengaturan awal)
         '</td></tr>',
     ).join('');
     KDMP.ui.dom
-      .isi(`<div class=bar>${isianIdentitas()}</div><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore backup Admin <input type=file accept=.json ${ubah('backup.pulihkan')}></label><button ${klik('sandi.gantiAdmin')}>Ganti sandi Admin</button><button ${klik('sandi.resetUnit')}>Reset sandi unit</button><button ${klik('sesi.keluar')}>Keluar</button></div><p class=c>Backup disimpan sebagai <b>kdmp_akuntansi.ddmmyy.json</b> (tanggal sistem). Berkas ini juga dipakai USP dan Sembako untuk mengambil identitas koperasi dan akun (data acuan). Restore hanya menerima backup Admin (seluruh database).</p>
-<div id=dz style="border:2px dashed #1F3864;background:#fff;padding:16px;text-align:center;margin:10px 0" ${seret('paket.imporKonsol')}><b>Impor database unit</b><br>Pilih atau tarik file <b>backup unit</b> (<code>kdmp_akuntansi.ddmmyy.json</code>, sumber akuntansi_usp atau akuntansi_sembako) atau paket <code>.kdmp.json</code> dari ${esc(UNIT.join(', '))} sekaligus (boleh sekali pilih beberapa file). Unit tambahan yang belum dikenal di komputer ini ikut dikenali otomatis dari berkasnya. Rumus tetap dihitung ulang otomatis dari jurnal tiap unit.<br><br><input type=file multiple accept=.json ${ubah('paket.imporKonsol')}></div>${KDMP.app.paket.ambilHasilImpor()}
+      .isi(`<div class=bar>${isianIdentitas()}</div><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore backup Admin <input type=file accept=.json ${ubah('backup.pulihkan')}></label><button ${klik('sandi.gantiAdmin')}>Ganti sandi Admin</button><button ${klik('sandi.resetUnit')}>Reset sandi unit</button><button ${klik('sesi.keluar')}>Keluar</button></div><p class=c>Backup disimpan sebagai <b>backup-akuntansi-tttt-bb-hh.json</b> (tanggal sistem). Restore hanya menerima backup Admin (seluruh database). Backup unit dari perangkat lain (<b>backup-akuntansi-usp-…</b>, <b>backup-akuntansi-pos-…</b>) jangan di-Restore; impor lewat kotak <b>Impor database unit</b> di bawah.</p>
+<div id=dz style="border:2px dashed #1F3864;background:#fff;padding:16px;text-align:center;margin:10px 0" ${seret('paket.imporKonsol')}><b>Impor database unit</b><br>Pilih atau tarik file <b>backup unit</b> (<code>backup-akuntansi-usp-….json</code> dan <code>backup-akuntansi-pos-….json</code>; sandi Admin harus sama di semua perangkat) atau paket <code>.kdmp.json</code> dari ${esc(UNIT.join(', '))} sekaligus (boleh sekali pilih beberapa file). Unit tambahan yang belum dikenal di komputer ini ikut dikenali otomatis dari berkasnya. Rumus tetap dihitung ulang otomatis dari jurnal tiap unit.<br><br><input type=file multiple accept=.json ${ubah('paket.imporKonsol')}></div>${KDMP.app.paket.ambilHasilImpor()}
 <table style=width:auto><tr><th>Unit</th><th>Status data</th></tr>${L}</table>
 <details style="background:#fff;padding:10px 14px;margin:10px 0;border-left:4px solid #1F3864"><summary><b>Tambah unit usaha baru</b></summary><p class=c>Unit baru langsung muncul di layar login, kolom konsolidasi, dan impor. Di komputer unit tersebut, tambahkan unit yang sama (kode sama) lewat tautan <i>+ Tambah unit usaha baru</i> di layar login, lalu ekspor paketnya untuk diimpor di sini.</p>${KDMP.app.unitBaru.formHtml(false)}</details>
 `);

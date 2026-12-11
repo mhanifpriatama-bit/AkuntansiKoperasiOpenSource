@@ -3069,6 +3069,11 @@ div.praPanel{border:2px solid #1F3864;border-radius:8px;padding:10px 12px;margin
     }</table></div>`;
   }
 
+  /** Nama bagian rentang untuk berkas: 'YYYY-MM' bila satu bulan penuh, selain itu 'dari_sampai'. */
+  const namaRentang = (dari, sampai) => {
+    const a = String(dari).slice(0, 7), akhir = new Date(+a.slice(0, 4), +a.slice(5, 7), 0).getDate();
+    return dari === a + '-01' && sampai === a + '-' + String(akhir).padStart(2, '0') ? a : dari + '_' + sampai;
+  };
   /** Memeriksa lalu memasang template (COA, pemetaan, saldo referensi); false bila ditolak. */
   async function muatTemplate(T) {
     if (!T || T.app !== 'kdmp-usp-template' || T.versi !== 1 || !T.pemetaan || !T.coa || !T.periode) {
@@ -3142,16 +3147,16 @@ ${basi ? '<p class=no>Data berubah sejak pratinjau dibuat. Buka pratinjau lagi s
 <h5>Ringkasan per hari</h5>${PRA.html(PRA.perHari(o.jurnal).map((x) => ({ d: x.d, baris: x.baris, db: x.debit, kr: x.kredit })), [['d', 'Tanggal'], ['baris', 'Baris', 'n'], ['db', 'Debit', 'n'], ['kr', 'Kredit', 'n']])}
 <h5>Jurnal</h5>${PRA.html(o.jurnal, PRA.JURNAL, { kelompok: 'no' })}
 <p class=c>Untuk memasukkan manual di KDMP Akuntansi: tab Jurnal, satu No Bukti per kelompok, isi komponen arus kas pada baris kas atau bank. Berkas ini tidak berisi data per anggota.</p>
-<button data-a=pratinjauSalin>Salin untuk Excel</button> <button data-a=pratinjauCsv>Unduh CSV (hanya untuk dilihat)</button> <button class=p data-a=ekspor ${basi || !t.seimbang ? 'disabled' : ''}>Buat berkas untuk Akuntansi</button> <button data-a=pratinjauTutup>Tutup</button></div>`;
+<button data-a=pratinjauSalin>Salin untuk Excel</button> <button data-a=pratinjauCsv>Unduh CSV (hanya untuk dilihat)</button> <button class=p data-a=ekspor ${basi || !t.seimbang ? 'disabled' : ''}>Buat jurnal-usp (kirim ke Akuntansi)</button> <button data-a=pratinjauTutup>Tutup</button></div>`;
   }
   function kotakBagikan() {
     const T = D().template,
       r = rentangBulan();
-    let h = '<div class=k><h4>Backup untuk dibagikan (jurnal saja, ke KDMP Akuntansi)</h4>';
+    let h = '<div class=k><h4>Kirim jurnal ke KDMP Akuntansi (jurnal-usp)</h4>';
     if (!T)
       return (
         h +
-        '<p class=no>Belum ada acuan dari KDMP Akuntansi. Impor backup KDMP Akuntansi di bagian "Impor dari aplikasi lain" di bawah.</p></div>'
+        '<p class=no>Belum ada acuan dari KDMP Akuntansi. Impor backup-akuntansi-usp di bagian "Impor dari aplikasi lain" di bawah.</p></div>'
       );
     const buka = L.hariBelumTutup(D(), r.dari, r.sampai);
     h += `<p class=ok>Template ${esc(T.idTemplat)} · ${esc(T.koperasi || '')} · periode ${r.dari.slice(0, 7)} · posisi saldo ${T.posisiSaldo}</p>
@@ -3172,11 +3177,11 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
   }
   function tabPertukaran() {
     const T = D().acuan && D().acuan.akuntansi;
-    return `<div class=k><h4>Backup lengkap</h4><p class=c>Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor KDMP Akuntansi; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
+    return `<div class=k><h4>Backup lengkap (backup-usp)</h4><p class=c>Berkas bernama <b>backup-usp-tttt-bb-hh.json</b>. Menyimpan seluruh data USP ke satu berkas terenkripsi (revisi ${D().rev | 0}) untuk cadangan. Untuk mengembalikan data USP, gunakan Restore dari berkas ini. Berkas ini tidak untuk diimpor KDMP Akuntansi; untuk itu pakai "Backup untuk dibagikan".</p><button class=p data-a=backup>Unduh backup lengkap</button></div>
     ${kotakBagikan()}
     ${kotakRingkas()}
     <div class=k><h4>Restore</h4><p class=c>Mengembalikan seluruh data USP dari backup USP sendiri. <b>Mengganti semua data di browser ini.</b> Backup aplikasi lain ditolak.</p><label>Berkas backup USP <input type=file accept=.json data-a=pulihkan></label></div>
-    <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Mengambil bagian tertentu dari backup KDMP Akuntansi (COA dan pemetaan akun, pengganti template). Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
+    <div class=k><h4>Impor dari aplikasi lain</h4><p class=c>Pilih berkas <b>backup-akuntansi-usp-tttt-bb-hh.json</b>, yaitu backup Akuntansi unit USP (Akuntansi › unit USP › Backup). Dipakai sebagai template: COA dan pemetaan akun. Data USP tidak diubah selain bagian itu.${T ? ' Terakhir diimpor: revisi ' + T.rev + ', ' + T.waktu.slice(0, 10) + '.' : ' Belum pernah diimpor.'}</p><label>Berkas backup aplikasi lain <input type=file accept=.json data-a=imporApp></label></div>`;
   }
   function tabPengaturan() {
     const P = D().param;
@@ -3615,7 +3620,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     },
     pratinjauCsv() {
       const p = S.pra;
-      unduh('KDMP_USP_pratinjau_' + p.f.dari.replace(/-/g, '') + '_' + p.f.sampai.replace(/-/g, '') + '.csv', '\ufeff' + PRA.csv(p.o.jurnal, PRA.JURNAL), 'text/csv;charset=utf-8');
+      unduh('jurnal-usp-' + namaRentang(p.f.dari, p.f.sampai) + '.csv', '\ufeff' + PRA.csv(p.o.jurnal, PRA.JURNAL), 'text/csv;charset=utf-8');
     },
     async ekspor(el) {
       const p = S.pra;
@@ -3631,9 +3636,9 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       // Bagian ringkasan.usp (turunan, internal): berkas kdmp-db berisi data kontrak USP apa adanya.
       const bagian = await DBS.bangunBagian({ nama: 'ringkasan.usp', rev: D().rev | 0, rentang: r.data.periode, isi: r.data });
       const bk = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [bagian] });
-      unduh('KDMP_USP_data_' + f.dari.replace(/-/g, '') + '_' + f.sampai.replace(/-/g, '') + '.json', bk);
+      unduh('jurnal-usp-' + namaRentang(f.dari, f.sampai) + '.json', bk);
       S.pra = null;
-      pesan('Backup untuk dibagikan dibuat: ' + r.data.jurnal.length + ' baris jurnal');
+      pesan('jurnal-usp dibuat, kirim ke Akuntansi: ' + r.data.jurnal.length + ' baris jurnal');
       render();
     },
     param(el) {
@@ -3652,7 +3657,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     async ringkasPos() {
       const b = await DBS.bangunBagian({ nama: 'anggota.ringkas', rev: D().rev | 0, isi: L.anggotaRingkas(D()) });
       const f = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [b] });
-      unduh('KDMP_USP_anggota_ringkas_' + hariIni() + '.json', f);
+      unduh('anggota-usp-' + hariIni() + '.json', f);
       pesan('Daftar anggota untuk POS diunduh (' + b.isi.length + ' anggota)');
     },
     async backup() {
@@ -3662,7 +3667,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       const bA = await DBS.bangunBagian({ nama: 'anggota', rev, terenkripsi: await SIMPAN.enkripsi(S.k, p.anggota) });
       const bS = await DBS.bangunBagian({ nama: 'simpanpinjam', rev, terenkripsi: await SIMPAN.enkripsi(S.k, p.simpanpinjam) });
       const b = await DBS.bangunBerkas({ app: DBS.APP.usp, perangkat: idPerangkat(), bagian: [bA, bS] });
-      unduh('KDMP_USP_backup_' + hariIni() + '.json', b);
+      unduh('backup-usp-' + hariIni() + '.json', b);
       pesan('Backup diunduh');
     },
     async pulihkan(el) {
@@ -3712,7 +3717,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       if (r.peringatan.length && !confirm(r.peringatan.join('\n\n') + '\n\nTetap impor?')) return;
       const tp = r.berkas.milik.template && r.berkas.milik.template.usp;
       if (!tp)
-        return pesan('Backup KDMP Akuntansi ini tidak memuat template USP (buka unit USP lalu buat backup).', true);
+        return pesan('Backup KDMP Akuntansi ini tidak memuat template USP (pilih backup-akuntansi-usp: buka unit USP di Akuntansi lalu Backup).', true);
       if (!(await muatTemplate(tp))) return;
       D().acuan = Object.assign({}, D().acuan, {
         akuntansi: { rev: r.berkas.rev, asal: r.berkas.dibuat, waktu: new Date().toISOString() },
