@@ -100,6 +100,20 @@
       toast('Isi alasan pembatalan.', true);
       return false;
     }
+    const k = POS.mesin.sudahDikirim(S, t.tgl);
+    if (k) {
+      toast(
+        'Tidak bisa dibatalkan: transaksi tanggal ' +
+          t.tgl +
+          ' sudah dikirim ke Akuntansi (jurnal-pos ' +
+          k.dari +
+          ' s.d. ' +
+          k.sampai +
+          '). Penjualan/pembelian dikoreksi dengan retur bertanggal hari ini; selain itu koreksi di Akuntansi.',
+        true,
+      );
+      return false;
+    }
     if (S.tx.some((x) => x.ref === id && !x.dibatalkan)) {
       toast('Transaksi ini dirujuk transaksi lain (retur); batalkan returnya dulu.', true);
       return false;

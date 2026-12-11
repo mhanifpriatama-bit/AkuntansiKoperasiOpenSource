@@ -362,6 +362,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     )
       return;
     POS.mesin.gantiTemplat(S, t);
+    S.kirim = []; // transaksi lama sudah dibuang; catatan pengiriman ikut direset
     (t.barang || []).forEach((b) => {
       const a = S.barang.find((x) => x.k === b.k);
       if (a) {
@@ -406,6 +407,9 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     const bagian = await DBS.bangunBagian({ nama: 'ringkasan.pos', rev: S.rev | 0, rentang: pos.periode, isi: pos });
     const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('jurnal-pos-' + namaRentang(f.dari, f.sampai) + '.json', JSON.stringify(b));
+    S.kirim = (S.kirim || []).filter((k) => !(k.dari === f.dari && k.sampai === f.sampai));
+    S.kirim.push({ dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
+    simpan();
     U.toast('jurnal-pos diunduh, kirim ke Akuntansi (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };
   A['x.backup'] = async () => {

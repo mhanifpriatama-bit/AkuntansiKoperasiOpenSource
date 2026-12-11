@@ -97,6 +97,11 @@ const K = globalThis.KDMP, P = globalThis.POS;
   as.strictEqual(JSON.stringify(S2), salinan);
   as.deepStrictEqual(rencana.peringatan, [], JSON.stringify(rencana.peringatan));
 
+  // Catatan pengiriman ke Akuntansi: tanggal di dalam rentang yang pernah diunduh dianggap sudah dikirim
+  as.strictEqual(P.mesin.sudahDikirim({}, '2027-01-05'), null);
+  as.strictEqual(P.mesin.sudahDikirim({ kirim: [{ dari: '2027-01-01', sampai: '2027-01-31' }] }, '2027-01-31').dari, '2027-01-01');
+  as.strictEqual(P.mesin.sudahDikirim({ kirim: [{ dari: '2027-01-01', sampai: '2027-01-31' }] }, '2027-02-01'), null);
+
   // Retur sesudah posisi stok atas transaksi sebelum posisi stok: tetap dihitung lewat salinan transaksi asal
   const S3 = JSON.parse(JSON.stringify(S));
   const T3 = (o) => S3.tx.push({ id: 'x' + ++n, urut: n, ...o });

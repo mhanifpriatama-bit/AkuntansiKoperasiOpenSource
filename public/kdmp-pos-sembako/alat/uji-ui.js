@@ -213,6 +213,12 @@ function berkasJurnal(b) { return b.bagian[0].isi.jurnal.length; }
 
     // Batalkan transaksi yang dirujuk retur ditolak; tanpa alasan ditolak
     await ok(tab('Riwayat Transaksi'));
+    // Rentang yang sudah diunduh sebagai jurnal-pos tidak boleh dibatalkan; catatan pengiriman tersimpan
+    as.ok((await js(`(POS.S.kirim || []).length`)) >= 1, 'ekspor harus mencatat rentang yang dikirim');
+    as.strictEqual(await js(`POS.u.batalkanTx(POS.S.tx[1].id, 'salah catat')`), false);
+    as.ok((await toast()).includes('sudah dikirim ke Akuntansi'), await toast());
+    // Sebelum dikirim (catatan dikosongkan sementara), aturan lama berlaku
+    const catatan = await js(`JSON.stringify(POS.S.kirim)`); await js(`POS.S.kirim = []; 1`);
     as.strictEqual(await js(`POS.u.batalkanTx(POS.S.tx[1].id, 'salah catat')`), false);
     as.ok((await toast()).includes('dirujuk'), await toast());
     as.strictEqual(await js(`POS.S.tx.length`), 7);
@@ -225,6 +231,7 @@ function berkasJurnal(b) { return b.bagian[0].isi.jurnal.length; }
       as.strictEqual(await js(`POS.S.tx.find((t) => t.id === ${JSON.stringify(idSetor)}).dibatalkan.alasan`), 'salah catat');
       as.strictEqual(await js(`POS.u.batalkanTx(${JSON.stringify(idSetor)}, 'lagi')`), false, 'tidak dibatalkan dua kali');
     }
+    await js(`POS.S.kirim = ${catatan}; 1`);
 
     // Persistensi: muat ulang halaman, data tetap ada
     await tidur(600);

@@ -63,6 +63,11 @@
   }
 
   /** Urutan pemrosesan: tanggal, lalu `urut` (penghitung lokal), lalu id (agar tetap pasti bila dua perangkat memakai `urut` sama). */
+  /**
+   * Rentang jurnal-pos yang pernah diunduh untuk dikirim ke Akuntansi (S.kirim: [{dari, sampai, waktu}]) yang memuat tanggal ini;
+   * null bila tanggal itu belum pernah dikirim. Dipakai untuk menolak pembatalan transaksi yang sudah dibukukan di Akuntansi.
+   */
+  const sudahDikirim = (S, tgl) => (S.kirim || []).find((k) => k.dari <= tgl && tgl <= k.sampai) || null;
   /** Transaksi yang berlaku: belum diberi penanda `dibatalkan` {alasan, waktu}. Yang dibatalkan tetap tersimpan tetapi diabaikan semua hitungan. */
   const aktif = (t) => !t.dibatalkan;
   const urutTx = (tx) =>
@@ -743,6 +748,7 @@
     barisRetur,
     susunRetur,
     cekTanggal,
+    sudahDikirim,
     rencanaGantiTemplat,
     gantiTemplat,
   };
