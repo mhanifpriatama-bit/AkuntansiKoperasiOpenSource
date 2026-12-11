@@ -68,6 +68,27 @@
    * null bila tanggal itu belum pernah dikirim. Dipakai untuk menolak pembatalan transaksi yang sudah dibukukan di Akuntansi.
    */
   const sudahDikirim = (S, tgl) => (S.kirim || []).find((k) => k.dari <= tgl && tgl <= k.sampai) || null;
+  /** {idBatch: catatan} dari isi bagian posting milik Akuntansi; kosong bila isi tidak sah. */
+  const postingDiketahui = (isi) => {
+    const p = {};
+    ((isi && Array.isArray(isi.catatan) && isi.catatan) || []).forEach((c) => {
+      if (c && c.idBatch) p[c.idBatch] = c;
+    });
+    return p;
+  };
+  /** Menandai S.kirim[].diposting untuk batch yang tercatat di bagian posting Akuntansi; mengembalikan jumlah yang ditandai. */
+  const tandaiPosting = (S, isi) => {
+    const dikenal = postingDiketahui(isi);
+    let n = 0;
+    (S.kirim || []).forEach((k) => {
+      const c = k.id && dikenal[k.id];
+      if (c && !k.diposting) {
+        k.diposting = c.waktu ? new Date(c.waktu).toISOString() : 'sudah';
+        n++;
+      }
+    });
+    return n;
+  };
   /** Transaksi yang berlaku: belum diberi penanda `dibatalkan` {alasan, waktu}. Yang dibatalkan tetap tersimpan tetapi diabaikan semua hitungan. */
   const aktif = (t) => !t.dibatalkan;
   const urutTx = (tx) =>
@@ -749,6 +770,8 @@
     susunRetur,
     cekTanggal,
     sudahDikirim,
+    postingDiketahui,
+    tandaiPosting,
     rencanaGantiTemplat,
     gantiTemplat,
   };

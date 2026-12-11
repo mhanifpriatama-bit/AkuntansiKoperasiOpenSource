@@ -108,6 +108,12 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
     // Backup memuat template POS untuk unit Sembako dan lolos periksa Restore
     const bk = await js(`(async function(){var t=await KDMP.app.imporPos.buatTemplat();var b=await KDMP.storage.backup.buatBerkas({pos:t});var r=await KDMP.storage.backup.bacaBerkas(b.isi);var o=JSON.parse(b.isi);return JSON.stringify({app:o.app,pen:o.penanda,tpl:!!(o.milik.template&&o.milik.template.pos&&o.milik.template.pos.unit),kv:!!(r.kv&&r.kv.meta)})})()`);
     as.deepStrictEqual(JSON.parse(bk), { app: 'kdmp-akuntansi', pen: 'kdmp-pertukaran', tpl: true, kv: true });
+    // Bagian database bersama ikut di backup: koperasi, akun, posting (dengan catatan impor POS tadi), dan lolos periksa kdmp-db
+    const db = await js(`(async function(){var d=await KDMP.app.cadangan.bagianDb();var b=await KDMP.storage.backup.buatBerkas({}, 'Sembako', d);var o=JSON.parse(b.isi);var r=await DBS.periksa(JSON.stringify(o.milik.db),{aksi:'impor',app:DBS.APP.pos,bagian:['posting','koperasi','akun']});var p=r.berkas.bagian.find(function(x){return x.nama==='posting'});return JSON.stringify({ok:r.ok,galat:r.galat,nama:o.milik.db.bagian.map(function(x){return x.nama}),batch:p.isi.catatan.map(function(c){return c.sumber+':'+c.unit})})})()`);
+    const dbo = JSON.parse(db);
+    as.strictEqual(dbo.ok, true, db);
+    as.deepStrictEqual(dbo.nama, ['koperasi', 'akun', 'posting']);
+    as.ok(dbo.batch.includes('pos:Sembako'), 'posting memuat impor POS: ' + db);
     // Restore menolak backup aplikasi lain dan menerima format lama
     const tolak = await js(`(async function(){var b=JSON.stringify(await PERT.bangun({app:'kdmp-pos',rev:1,milik:{}}));try{await KDMP.storage.backup.bacaBerkas(b);return 'diterima'}catch(e){return e.message}})()`);
     as.ok(/bukan backup KDMP Akuntansi/.test(tolak), 'restore backup lain: ' + tolak);

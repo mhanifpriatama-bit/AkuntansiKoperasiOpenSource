@@ -37,15 +37,17 @@
     return o;
   }
 
-  /** @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
+  /** @param {object} [db] berkas kdmp-db (bagian koperasi, akun, posting) yang ikut dibawa di milik.db
+   *  @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
    *  @param {string} [unit] unit yang sedang login; tanpa unit atau 'KONSOL' = backup Admin (seluruh database)
    *  @returns {Promise<{nama:string, isi:string, sumber:string}>} */
-  async function buatBerkas(template, unit) {
+  async function buatBerkas(template, unit, db) {
     const semua = await kv.all();
     delete semua.lastbak;
     const sumber = sumberUnit(unit);
     const milik = { sumber, kv: sumber === SUMBER_ADMIN ? semua : irisUnit(semua, unit) };
     if (template && (template.pos || template.usp)) milik.template = template;
+    if (db) milik.db = db; // berkas kdmp-db: bagian koperasi, akun, posting (terbuka/internal)
     const b = await globalThis.PERT.bangun({ app: globalThis.PERT.APP.akuntansi, rev: rev(), milik });
     return { nama: namaBerkas(unit), isi: JSON.stringify(b), sumber };
   }

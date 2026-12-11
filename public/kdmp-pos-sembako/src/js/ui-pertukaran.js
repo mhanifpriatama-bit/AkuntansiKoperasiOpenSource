@@ -362,7 +362,8 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     )
       return;
     POS.mesin.gantiTemplat(S, t);
-    S.kirim = []; // transaksi lama sudah dibuang; catatan pengiriman ikut direset
+    // transaksi sampai posisi stok template sudah dibuang; catatan pengiriman untuk rentang itu ikut dibuang
+    S.kirim = (S.kirim || []).filter((k) => k.sampai > t.posisiStok);
     (t.barang || []).forEach((b) => {
       const a = S.barang.find((x) => x.k === b.k);
       if (a) {
@@ -408,7 +409,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('jurnal-pos-' + namaRentang(f.dari, f.sampai) + '.json', JSON.stringify(b));
     S.kirim = (S.kirim || []).filter((k) => !(k.dari === f.dari && k.sampai === f.sampai));
-    S.kirim.push({ dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
+    S.kirim.push({ id, dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
     simpan();
     U.toast('jurnal-pos diunduh, kirim ke Akuntansi (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };
@@ -474,6 +475,14 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     U.toast(s.daftar.length + ' anggota diterima; ' + h.tertaut + ' pelanggan bertaut' + (h.belumCocok ? ', ' + h.belumCocok + ' belum cocok nomor' : ''));
     U.render();
   }
+  /** Bagian posting dari backup Akuntansi (milik.db): menandai rentang jurnal-pos yang sudah diposting di Akuntansi (S.kirim[].diposting). */
+  async function tandaiPosting(db) {
+    if (!db) return;
+    const r = await DBS.periksa(JSON.stringify(db), { aksi: 'impor', app: DBS.APP.pos, bagian: ['posting'] });
+    if (!r.ok) return;
+    const bg = r.berkas.bagian.find((x) => x.nama === 'posting');
+    POS.mesin.tandaiPosting(U.s(), bg && bg.isi);
+  }
   A['x.imporApp'] = async (el) => {
     const berkas = el.files && el.files[0];
     el.value = '';
@@ -492,6 +501,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     const tp = r.berkas.milik.template && r.berkas.milik.template.pos;
     if (!tp)
       return U.toast('Backup KDMP Akuntansi ini tidak memuat template POS (pilih backup-akuntansi-pos: buka unit Sembako di Akuntansi lalu Backup).', true);
+    await tandaiPosting(r.berkas.milik.db);
     if (!pasangTemplat(tp)) return;
     const S = U.s();
     S.acuan = Object.assign({}, S.acuan, {
