@@ -81,6 +81,7 @@ with sync_playwright() as p:
     assert len([x for x in csv[1:] if x]) == baris_pra, (len(csv), baris_pra)
     with pg.expect_download() as dl:
         pg.click('[data-a=ekspor]')
+    assert dl.value.suggested_filename.startswith('jurnal-usp-') and dl.value.suggested_filename.endswith('.json'), dl.value.suggested_filename
     bungkus = json.load(open(dl.value.path()))
     assert bungkus['penanda'] == 'kdmp-db' and bungkus['app'] == 'kdmp-usp', bungkus.keys()
     assert [x['nama'] for x in bungkus['bagian']] == ['ringkasan.usp']

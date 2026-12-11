@@ -86,7 +86,7 @@ Berdasarkan izin resmi dari para mahasiswa perintis PKN STAN dan Pengurus KDMP S
 - **Database Lokal Browser (IndexedDB):** Bekerja 100% offline tanpa perlu koneksi internet atau server backend.
 - **Enkripsi Web Crypto API (AES-GCM 256-bit + PBKDF2 200.000 iterasi):** Data disimpan dalam bentuk ciphertext terenkripsi dengan sandi unit dan sandi Admin konsolidasi.
 - **Snapshot & Titik Pulih Otomatis:** Riwayat perubahan per hari disimpan secara otomatis dan dapat dipulihkan kapan saja jika terjadi salah input.
-- **Backup, Restore, dan Impor (berkas pertukaran `.json`):** Unit mengirim backup unit (`kdmp_akuntansi.ddmmyy.json`, sumber `akuntansi_<unit>`) ke bendahara; Konsolidasi juga masih membaca paket lama `.kdmp.json`. Tombol ekspor paket `.kdmp.json` sudah tidak ada di antarmuka.
+- **Backup, Restore, dan Impor (berkas pertukaran `.json`):** Unit mengirim backup unit (`backup-akuntansi[-usp|-pos]-tttt-bb-hh.json`, sumber `akuntansi_<unit>`) ke bendahara; Konsolidasi juga masih membaca paket lama `.kdmp.json`. Tombol ekspor paket `.kdmp.json` sudah tidak ada di antarmuka.
 
 ### 2.6 Pertukaran Data dengan POS Sembako (v1.1)
 
@@ -185,7 +185,7 @@ Contoh:
 
 1. **Di perangkat unit:** pastikan unit tersedia (tambahkan unit dengan **kode yang sama** bila itu unit tambahan).
 2. Login unit, isi jurnal.
-3. Tab **Data** → **Backup (.json)** (nama `kdmp_akuntansi.ddmmyy.json`).
+3. Tab **Data** → **Backup (.json)** (nama `backup-akuntansi[-usp|-pos]-tttt-bb-hh.json`).
 4. Kirim berkas ke bendahara (WhatsApp, flashdisk, dsb.).
 5. **Di perangkat bendahara:** login **Konsolidasi (Admin)** → tab **Data Unit** → pilih atau seret berkas. Unit tambahan yang belum dikenal akan dikenali otomatis dari berkasnya.
 6. Buka **Neraca Konsolidasi** dan **Laba Rugi Konsolidasi**.

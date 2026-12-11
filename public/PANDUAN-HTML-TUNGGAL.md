@@ -104,7 +104,7 @@ Contoh:
 
 1. **Di perangkat unit:** pastikan unit tersedia (tambahkan unit dengan **kode yang sama** bila itu unit tambahan).
 2. Login unit, isi jurnal.
-3. Tab **Data** → **Backup (.json)** (nama `kdmp_akuntansi.ddmmyy.json`).
+3. Tab **Data** → **Backup (.json)** (nama `backup-akuntansi[-usp|-pos]-tttt-bb-hh.json`).
 4. Kirim berkas ke bendahara (WhatsApp, flashdisk, dsb.).
 5. **Di perangkat bendahara:** login **Konsolidasi (Admin)** → tab **Data Unit** → pilih atau seret berkas.
    Unit tambahan yang belum dikenal akan dikenali otomatis dari berkasnya.

@@ -1,5 +1,5 @@
 /*
- * Backup database dan pemulihannya (tetap terenkripsi). Nama berkas: kdmp_akuntansi.ddmmyy.json (tanggal sistem).
+ * Backup database dan pemulihannya (tetap terenkripsi). Nama berkas: backup-akuntansi[-usp|-pos]-tttt-bb-hh.json (tanggal sistem).
  * Format: berkas pertukaran KDMP (core/pertukaran.js), app 'kdmp-akuntansi', milik = {sumber, kv, template?}.
  * milik.sumber: akuntansi_admin (seluruh database), akuntansi_<unit> (hanya data unit itu); nanti juga pos dan usp.
  * Berkas tanpa sumber dianggap akuntansi_admin.
@@ -14,9 +14,14 @@
   const SUMBER_ADMIN = 'akuntansi_admin';
   const sumberUnit = (u) => (!u || u === 'KONSOL' ? SUMBER_ADMIN : 'akuntansi_' + String(u).toLowerCase());
   const dua = (n) => String(n).padStart(2, '0');
-  /** kdmp_akuntansi.ddmmyy.json dari tanggal sistem (zona waktu perangkat). */
-  const namaBerkas = (d = new Date()) =>
-    'kdmp_akuntansi.' + dua(d.getDate()) + dua(d.getMonth() + 1) + dua(d.getFullYear() % 100) + '.json';
+  /**
+   * Akhiran nama menurut unit yang dibuka: Admin/Konsolidasi tanpa akhiran, USP '-usp', Sembako '-pos' (dipakai sebagai template POS),
+   * unit tambahan '-<kode unit huruf kecil>'.
+   */
+  const akhiranUnit = (u) => (!u || u === 'KONSOL' ? '' : u === 'USP' ? '-usp' : u === 'Sembako' ? '-pos' : '-' + String(u).toLowerCase());
+  /** backup-akuntansi[-usp|-pos]-tttt-bb-hh.json dari tanggal sistem (zona waktu perangkat). */
+  const namaBerkas = (unit, d = new Date()) =>
+    'backup-akuntansi' + akhiranUnit(unit) + '-' + d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()) + '.json';
 
   /** Bagian database yang dibawa backup unit: data unit itu, kunci pembungkusnya (agar bisa dibuka dengan sandi unit
    *  atau sandi Admin), dan definisi unit bila unit tambahan. Data unit lain tidak ikut. */
@@ -42,7 +47,7 @@
     const milik = { sumber, kv: sumber === SUMBER_ADMIN ? semua : irisUnit(semua, unit) };
     if (template && (template.pos || template.usp)) milik.template = template;
     const b = await globalThis.PERT.bangun({ app: globalThis.PERT.APP.akuntansi, rev: rev(), milik });
-    return { nama: namaBerkas(), isi: JSON.stringify(b), sumber };
+    return { nama: namaBerkas(unit), isi: JSON.stringify(b), sumber };
   }
 
   const tandaiSudahBackup = () => kv.set('lastbak', Date.now());
@@ -85,5 +90,5 @@
   /** Mengganti seluruh data dengan isi backup; data yang tidak ada di backup ikut terhapus. */
   const pulihkan = (o) => kv.gantiSemua(o.kv);
 
-  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan, sumberUnit, namaBerkas, SUMBER_ADMIN };
+  KDMP.storage.backup = { buatBerkas, tandaiSudahBackup, bacaBerkas, bukaKv, pulihkan, sumberUnit, namaBerkas, akhiranUnit, SUMBER_ADMIN };
 })(globalThis.KDMP);
