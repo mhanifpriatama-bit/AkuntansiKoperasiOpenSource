@@ -223,6 +223,11 @@ header{position:relative}
   }
 
   /** Urutan pemrosesan: tanggal, lalu `urut` (penghitung lokal), lalu id (agar tetap pasti bila dua perangkat memakai `urut` sama). */
+  /**
+   * Rentang jurnal-pos yang pernah diunduh untuk dikirim ke Akuntansi (S.kirim: [{dari, sampai, waktu}]) yang memuat tanggal ini;
+   * null bila tanggal itu belum pernah dikirim. Dipakai untuk menolak pembatalan transaksi yang sudah dibukukan di Akuntansi.
+   */
+  const sudahDikirim = (S, tgl) => (S.kirim || []).find((k) => k.dari <= tgl && tgl <= k.sampai) || null;
   /** Transaksi yang berlaku: belum diberi penanda `dibatalkan` {alasan, waktu}. Yang dibatalkan tetap tersimpan tetapi diabaikan semua hitungan. */
   const aktif = (t) => !t.dibatalkan;
   const urutTx = (tx) =>
@@ -903,6 +908,7 @@ header{position:relative}
     barisRetur,
     susunRetur,
     cekTanggal,
+    sudahDikirim,
     rencanaGantiTemplat,
     gantiTemplat,
   };
@@ -1722,7 +1728,7 @@ header{position:relative}
       r.onerror = () => gagal(r.error);
     });
 
-  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], anggotaRingkas: [], pemasok: [], tx: [], seq: 0, versi: 1, rev: 0 });
+  const kosong = () => ({ tpl: null, barang: [], pelanggan: [], anggotaRingkas: [], pemasok: [], tx: [], kirim: [], seq: 0, versi: 1, rev: 0 });
 
   async function muat() {
     try {
@@ -1955,6 +1961,20 @@ header{position:relative}
     alasan = String(alasan || '').trim();
     if (!alasan) {
       toast('Isi alasan pembatalan.', true);
+      return false;
+    }
+    const k = POS.mesin.sudahDikirim(S, t.tgl);
+    if (k) {
+      toast(
+        'Tidak bisa dibatalkan: transaksi tanggal ' +
+          t.tgl +
+          ' sudah dikirim ke Akuntansi (jurnal-pos ' +
+          k.dari +
+          ' s.d. ' +
+          k.sampai +
+          '). Penjualan/pembelian dikoreksi dengan retur bertanggal hari ini; selain itu koreksi di Akuntansi.',
+        true,
+      );
       return false;
     }
     if (S.tx.some((x) => x.ref === id && !x.dibatalkan)) {
@@ -3842,6 +3862,7 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     )
       return;
     POS.mesin.gantiTemplat(S, t);
+    S.kirim = []; // transaksi lama sudah dibuang; catatan pengiriman ikut direset
     (t.barang || []).forEach((b) => {
       const a = S.barang.find((x) => x.k === b.k);
       if (a) {
@@ -3886,6 +3907,9 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     const bagian = await DBS.bangunBagian({ nama: 'ringkasan.pos', rev: S.rev | 0, rentang: pos.periode, isi: pos });
     const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('jurnal-pos-' + namaRentang(f.dari, f.sampai) + '.json', JSON.stringify(b));
+    S.kirim = (S.kirim || []).filter((k) => !(k.dari === f.dari && k.sampai === f.sampai));
+    S.kirim.push({ dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
+    simpan();
     U.toast('jurnal-pos diunduh, kirim ke Akuntansi (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
   };
   A['x.backup'] = async () => {
