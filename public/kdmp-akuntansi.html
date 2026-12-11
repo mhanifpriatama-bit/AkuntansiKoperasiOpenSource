@@ -2850,6 +2850,104 @@ KDMP.config.konsolidasi={
 </script>
 <script>
 /*
+ * Penyusun bagian database bersama milik KDMP Akuntansi (lihat docs/rancangan-database.md bagian 3). Logika murni: menerima data
+ * biasa (tanpa DOM, tanpa penyimpanan) dan mengembalikan isi bagian; pembungkusan ke berkas kdmp-db dilakukan DBS.bangunBagian.
+ *   koperasi(o)   identitas, daftar unit, periode aktif                      (terbuka)
+ *   akun(o)       COA, komponen arus kas, pemetaan akun per unit              (terbuka)
+ *   buku(u, d)    buku satu unit: jurnal, aset, persediaan, hpp               (internal)
+ *   bukuAdmin(d)  jurnal manual Admin dan eliminasi konsolidasi               (internal)
+ *   posting(d)    catatan tiap impor jurnal-usp / jurnal-pos                  (internal)
+ *   bagianBerkas(o) daftar {nama, rev, rentang?, isi} siap dibungkus DBS.bangunBagian
+ *   postingDiketahui(isi) -> {idBatch: catatan} dari bagian posting (dipakai aplikasi lain)
+ */
+(function (KDMP) {
+  'use strict';
+  const salin = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const arr = (x) => (Array.isArray(x) ? x : []);
+
+  /** @param {{identitas?:object, unit:Array<{kode,nama?,warna?,templat?,persediaan?,metodeHpp?}>, tahun?:number, bulan?:number}} o */
+  function koperasi(o) {
+    return {
+      identitas: salin(o.identitas || {}),
+      unit: arr(o.unit).map((u) => ({
+        kode: u.kode,
+        nama: u.nama || u.kode,
+        warna: u.warna || '',
+        templat: u.templat || '',
+        persediaan: !!u.persediaan,
+        metodeHpp: u.metodeHpp || '',
+      })),
+      periode: { tahun: o.tahun | 0, bulan: o.bulan | 0 },
+    };
+  }
+
+  /** @param {{coa:Array<{kode,nama,saldoNormal,kustom?}>, komponenArusKas?:string[], pemetaan?:object}} o */
+  function akun(o) {
+    return { coa: salin(arr(o.coa)), komponenArusKas: salin(arr(o.komponenArusKas)), pemetaan: salin(o.pemetaan || {}) };
+  }
+
+  /** Buku satu unit dari data unit (app.data atau data.units[unit]). */
+  function buku(unit, d) {
+    d = d || {};
+    const sub = d.sub || {};
+    return {
+      unit,
+      periode: { tahun: d.tahun | 0, bulan: d.bulan | 0 },
+      jurnal: salin(arr(d.rows)),
+      aset: salin(arr(sub.aset)),
+      persediaan: { barang: salin(arr(sub.pb)), mutasi: salin(arr(sub.pm)) },
+      hpp: sub.hpp || '',
+    };
+  }
+
+  function bukuAdmin(d) {
+    d = d || {};
+    return { jurnal: salin(arr(d.rows)) };
+  }
+
+  /** Catatan impor dari data satu unit atau banyak unit: {unit: data}. Diurutkan menurut waktu lalu idBatch. */
+  function posting(unitData) {
+    const catatan = [];
+    Object.keys(unitData || {}).forEach((unit) => {
+      const d = unitData[unit] || {};
+      [['pos', d.imporPos], ['usp', d.imporUsp]].forEach(([sumber, peta]) => {
+        Object.keys(peta || {}).forEach((idBatch) => {
+          const c = peta[idBatch] || {};
+          catatan.push({ idBatch, sumber, unit, dari: c.dari || '', sampai: c.sampai || '', dibuat: c.dibuat || '', waktu: c.ts || 0, namaBerkas: c.namaBerkas || '' });
+        });
+      });
+    });
+    catatan.sort((a, b) => a.waktu - b.waktu || (a.idBatch < b.idBatch ? -1 : 1));
+    return { catatan };
+  }
+
+  /** Daftar bagian yang dibawa satu backup. unitData = {unit: data} yang terbaca; bukuUnit/admin hanya bila diminta. */
+  function bagianBerkas(o) {
+    const out = [
+      { nama: 'koperasi', rev: o.rev, isi: koperasi(o.koperasi) },
+      { nama: 'akun', rev: o.rev, isi: akun(o.akun) },
+      { nama: 'posting', rev: o.rev, isi: posting(o.unitData) },
+    ];
+    Object.keys(o.bukuUnit || {}).forEach((u) => out.push({ nama: 'buku.' + u, rev: o.rev, isi: buku(u, o.bukuUnit[u]) }));
+    if (o.bukuAdmin) out.push({ nama: 'buku.admin', rev: o.rev, isi: bukuAdmin(o.bukuAdmin) });
+    return out;
+  }
+
+  /** {idBatch: catatan} dari isi bagian posting; kosong bila isi tidak sah. */
+  function postingDiketahui(isi) {
+    const p = {};
+    arr(isi && isi.catatan).forEach((c) => {
+      if (c && c.idBatch) p[c.idBatch] = c;
+    });
+    return p;
+  }
+
+  KDMP.core.dbAkuntansi = { koperasi, akun, buku, bukuAdmin, posting, bagianBerkas, postingDiketahui };
+})(globalThis.KDMP);
+
+</script>
+<script>
+/*
  * Kontrak pertukaran dengan aplikasi POS (spesifikasi v1.1): template (KDMP Akuntansi -> POS) dan data POS (POS -> KDMP Akuntansi).
  * Logika murni tanpa DOM dan tanpa state global: semua masukan lewat parameter.
  *
@@ -3752,15 +3850,17 @@ KDMP.config.konsolidasi={
     return o;
   }
 
-  /** @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
+  /** @param {object} [db] berkas kdmp-db (bagian koperasi, akun, posting) yang ikut dibawa di milik.db
+   *  @param {{pos?:object, usp?:object}} [template] template aktif (bila ada unit terbuka) untuk diimpor POS/USP
    *  @param {string} [unit] unit yang sedang login; tanpa unit atau 'KONSOL' = backup Admin (seluruh database)
    *  @returns {Promise<{nama:string, isi:string, sumber:string}>} */
-  async function buatBerkas(template, unit) {
+  async function buatBerkas(template, unit, db) {
     const semua = await kv.all();
     delete semua.lastbak;
     const sumber = sumberUnit(unit);
     const milik = { sumber, kv: sumber === SUMBER_ADMIN ? semua : irisUnit(semua, unit) };
     if (template && (template.pos || template.usp)) milik.template = template;
+    if (db) milik.db = db; // berkas kdmp-db: bagian koperasi, akun, posting (terbuka/internal)
     const b = await globalThis.PERT.bangun({ app: globalThis.PERT.APP.akuntansi, rev: rev(), milik });
     return { nama: namaBerkas(unit), isi: JSON.stringify(b), sumber };
   }
@@ -5060,10 +5160,42 @@ KDMP.config.konsolidasi={
     return t;
   }
 
+  /** Bagian database bersama (koperasi, akun, posting) sebagai berkas kdmp-db; dibawa di milik.db pada backup. Bagian buku tidak
+   *  ikut karena isinya sudah ada (terenkripsi) di milik.kv. Null bila gagal: backup tetap dibuat tanpa bagian ini. */
+  async function bagianDb() {
+    try {
+      const app = KDMP.app.state,
+        D = globalThis.DBS,
+        A = KDMP.core.dbAkuntansi;
+      const unitData = app.konsol ? (app.data && app.data.units) || {} : app.unit && app.data ? { [app.unit]: app.data } : {};
+      const rev = Math.floor(Date.now() / 1000);
+      const daftar = A.bagianBerkas({
+        rev,
+        koperasi: {
+          identitas: (await kv.get('acuan')) || {},
+          unit: KDMP.config.aplikasi.unit.map((k) => {
+            const c = KDMP.config.unit[k] || {};
+            return { kode: k, nama: c.name, warna: c.color, templat: c.def && c.def.templat, persediaan: c.persediaan, metodeHpp: c.persediaan ? 'FIFO' : '' };
+          }),
+          tahun: app.data && app.data.tahun,
+          bulan: app.data && app.data.bulan,
+        },
+        akun: { coa: KDMP.core.coa.daftar.map((a) => ({ kode: a[0], nama: a[1], saldoNormal: a[2] })), komponenArusKas: KDMP.config.komponenArusKas },
+        unitData,
+      });
+      const bagian = [];
+      for (const b of daftar) bagian.push(await D.bangunBagian(b));
+      return await D.bangunBerkas({ app: D.APP.akuntansi, perangkat: D.idPerangkat(), bagian });
+    } catch (e) {
+      console.warn('Bagian database tidak ikut backup:', e && e.message);
+      return null;
+    }
+  }
+
   async function unduh() {
     const app = KDMP.app.state;
     if (app.data) await KDMP.app.simpan.saatIni(); // isi layar ikut masuk backup
-    const b = await backup.buatBerkas(await templatAktif(), app.unit);
+    const b = await backup.buatBerkas(await templatAktif(), app.unit, await bagianDb());
     await KDMP.ui.berkas.simpanSebagai(b.nama, new Blob([b.isi], { type: 'application/json' }));
     backup.tandaiSudahBackup();
   }
@@ -5138,7 +5270,7 @@ KDMP.config.konsolidasi={
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin };
+  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
 })(globalThis.KDMP);
 
 </script>
