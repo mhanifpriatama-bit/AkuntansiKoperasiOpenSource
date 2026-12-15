@@ -91,6 +91,7 @@ Tiap aplikasi menyimpan data di IndexedDB-nya sendiri dan bertukar data lewat be
     ├── kdmp-akuntansi-unit-baru-modular/   # sumber KDMP Akuntansi (src/, alat/, build.py)
     ├── kdmp-pos-sembako/                   # sumber POS Sembako
     ├── kdmp-usp/                           # sumber aplikasi USP
+    ├── alat-import.html                    # Alat import ke aplikasi baru (anggota, saldo awal simpanan dan pinjaman ke backup USP)
     └── *.html                              # hasil build, siap dibagikan
 ```
 

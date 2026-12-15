@@ -234,7 +234,7 @@ Sebelum memuat template baru, selesaikan langkah akhir bulan di bagian 6: kirim 
 
 ### Batasan lain
 
-- Belum ada impor Excel/CSV; saldo awal diketik manual.
+- Impor saldo awal dari Excel/CSV tersedia lewat **Alat import ke aplikasi baru** (`public/alat-import.html`, ada di halaman depan): menambah anggota, saldo awal simpanan, dan sisa pinjaman langsung ke berkas backup USP, lalu di-Restore. Saldo awal akuntansi (jurnal, aset, stok) tetap diketik manual.
 - Saldo lama per anggota dimuat lewat tab Impor. USP belum memuat bagi hasil SIMAPAN, transaksi simpanan berjangka, penyisihan piutang, dan SHU.
 
 ## 8. Daftar periksa uji coba lapangan

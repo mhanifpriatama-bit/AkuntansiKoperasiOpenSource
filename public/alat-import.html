@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alat Import ke Aplikasi Baru — KDMP Akuntansi</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#1f2933}
+  h1{font-size:20px;margin:0 0 4px} .c{color:#52606d;font-size:13px}
+  .k{border:1px solid #cbd2d9;border-radius:8px;padding:14px 16px;margin:14px 0;background:#fff}
+  .k h2{font-size:15px;margin:0 0 8px}
+  label{display:block;margin:8px 0 2px;font-weight:600;font-size:13px}
+  input[type=password],input[type=text],input[type=date],input[type=file],textarea{width:100%;box-sizing:border-box;padding:7px;border:1px solid #9aa5b1;border-radius:6px;font:inherit}
+  .dua{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:640px){.dua{grid-template-columns:1fr}}
+  textarea{min-height:140px;font-family:ui-monospace,monospace;font-size:12.5px}
+  button{padding:8px 14px;border:1px solid #1f6feb;background:#1f6feb;color:#fff;border-radius:6px;font:inherit;cursor:pointer}
+  button.s{background:#fff;color:#1f6feb} button:disabled{opacity:.45;cursor:not-allowed}
+  table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{border:1px solid #cbd2d9;padding:3px 6px;text-align:left}
+  td.n,th.n{text-align:right} th{background:#f0f4f8} tr.no td{background:#fde8e8} tr.ok td{background:#effaf0}
+  .e{color:#b42318;font-weight:600} .g{color:#0a7a2f;font-weight:600} .y{color:#8a6100}
+  .w{background:#fff8e1;border:1px solid #f2c94c;border-radius:6px;padding:8px 10px;font-size:13px}
+  .sc{max-height:380px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>Alat Import ke Aplikasi Baru</h1>
+<p class="c"><a href="index.html">&larr; Beranda KDMP Akuntansi</a> · Untuk koperasi yang baru memakai aplikasi tetapi usahanya sudah berjalan. Menambahkan anggota, saldo awal simpanan (pokok, wajib, sukarela, SIMAPAN), dan sisa pinjaman ke backup USP. Berjalan sepenuhnya di browser ini, tidak ada data yang dikirim ke mana pun. Hasilnya berkas backup baru yang di-restore lewat aplikasi USP. Hasilnya sama dengan fitur "Impor saldo awal" di aplikasi USP.</p>
+
+<div class="w"><b>Penting:</b> Restore <b>mengganti seluruh data</b> USP di perangkat. Pakai backup yang <b>baru diunduh dari USP</b>, jangan mencatat transaksi di antara unduh backup dan restore, dan simpan backup asli. Saldo awal hanya bisa dimasukkan <b>sekali</b> dan hanya jika belum ada transaksi sampai tanggal posisi saldo (aturan aplikasi).</div>
+
+<div class="k"><h2>1. Backup USP</h2>
+  <label for="f">Berkas backup (backup-usp-....json)</label>
+  <input type="file" id="f" accept=".json,application/json">
+  <div class="dua">
+    <div><label for="s">Kata sandi USP</label><input type="password" id="s" autocomplete="off"></div>
+    <div><label for="o">Nama petugas</label><input type="text" id="o" placeholder="mis. Bendahara USP"></div>
+  </div>
+  <label for="tg">Tanggal posisi saldo (saldo per akhir hari ini; tidak boleh tanggal di depan)</label>
+  <input type="date" id="tg">
+</div>
+
+<div class="k"><h2>2. Data anggota dan saldo</h2>
+  <p class="c">Satu baris per anggota. Kolom: <b>no, nama, alamat, telepon, tglMasuk, pokok, wajib, sukarela, simapan, sisaPinjaman, tglCair, tenor</b>. Hanya <b>no</b> dan <b>nama</b> yang wajib. Angka boleh memakai titik ribuan (1.500.000). Boleh ditempel dari Excel (tab) atau CSV (koma atau titik koma). Tanggal: yyyy-mm-dd atau dd/mm/yyyy. Anggota yang nomornya sudah ada dan namanya sama hanya ditambah saldonya; datanya tidak diubah.</p>
+  <button class="s" id="tpl" type="button">Unduh template CSV</button>
+  <label for="fc">Pilih berkas CSV, atau tempel di bawah</label>
+  <input type="file" id="fc" accept=".csv,.tsv,.txt">
+  <textarea id="t" spellcheck="false" placeholder="no,nama,alamat,telepon,tglMasuk,pokok,wajib,sukarela,simapan,sisaPinjaman,tglCair,tenor"></textarea>
+  <p><button id="cek" type="button">Periksa</button></p>
+  <div id="hasil"></div>
+</div>
+
+<div class="k"><h2>3. Buat backup baru</h2>
+  <p class="c">Yang diubah: daftar anggota, transaksi saldo awal, pinjaman saldo awal, catatan audit, dan nomor revisi. Data lain tidak disentuh. Kata sandi tetap sama.</p>
+  <label id="lset" style="display:none;font-weight:400"><input type="checkbox" id="setuju"> Saya sudah memeriksa peringatan dan selisih di atas.</label>
+  <p><button id="buat" type="button" disabled>Buat dan unduh backup baru</button></p>
+  <p id="pesan"></p>
+</div>
+
+<script>
+'use strict';
+/* ====== Inti: sama dengan simpan.js, db-skema.js, inti.js, impor.js (aplikasi USP) ====== */
+const ITER = 200000;
+const b64 = (buf) => { let s = ''; new Uint8Array(buf).forEach((x) => (s += String.fromCharCode(x))); return btoa(s); };
+const dariB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function sha256(teks) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+  return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function stabil(x) {
+  if (Array.isArray(x)) return '[' + x.map(stabil).join(',') + ']';
+  if (x && typeof x === 'object')
+    return '{' + Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => JSON.stringify(k) + ':' + stabil(x[k])).join(',') + '}';
+  return JSON.stringify(x);
+}
+const checksumBagian = (b) =>
+  sha256(stabil([b.nama, b.pemilik, b.rev, b.basis, b.rentang, b.isi === undefined ? null : b.isi, b.terenkripsi === undefined ? null : b.terenkripsi]));
+const checksumBerkas = (b) =>
+  sha256(stabil([b.penanda, b.format, b.dibuat, b.app, b.perangkat, b.bagian.map((x) => x.checksum)]));
+async function kunciDari(sandi, garam) {
+  const dasar = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: garam, iterations: ITER, hash: 'SHA-256' }, dasar, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function dekripsi(kunci, rec) {
+  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: dariB64(rec.iv) }, kunci, dariB64(rec.c));
+  return JSON.parse(new TextDecoder().decode(p));
+}
+async function enkripsi(kunci, garamB64, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kunci, new TextEncoder().encode(JSON.stringify(obj)));
+  return { v: 1, garam: garamB64, iv: b64(iv), c: b64(c) };
+}
+async function periksaBerkas(teks) {
+  let b;
+  try { b = JSON.parse(teks); } catch (e) { throw new Error('Berkas bukan JSON yang valid.'); }
+  if (!b || b.penanda !== 'kdmp-db') throw new Error('Ini bukan backup USP format baru (kdmp-db). Unduh ulang lewat USP › Pengaturan › Backup lengkap.');
+  if (b.app !== 'kdmp-usp') throw new Error('Ini bukan backup aplikasi USP.');
+  if (!Array.isArray(b.bagian)) throw new Error('Berkas tidak lengkap.');
+  for (const x of b.bagian) if ((await checksumBagian(x)) !== x.checksum) throw new Error('Checksum bagian ' + x.nama + ' tidak cocok: berkas rusak atau sudah diubah.');
+  if ((await checksumBerkas(b)) !== b.checksum) throw new Error('Checksum berkas tidak cocok: berkas rusak atau sudah diubah.');
+  const A = b.bagian.find((x) => x.nama === 'anggota'), S = b.bagian.find((x) => x.nama === 'simpanpinjam');
+  if (!A || !S) throw new Error('Backup tidak memuat bagian anggota dan simpan pinjam.');
+  return { b, A, S };
+}
+/** Membuka backup: mengembalikan {b, A, S, kunci, dA, dS}. */
+async function bukaBackup(teks, sandi) {
+  const { b, A, S } = await periksaBerkas(teks);
+  const kunci = await kunciDari(sandi, dariB64(A.terenkripsi.garam));
+  let dA, dS;
+  try { dA = await dekripsi(kunci, A.terenkripsi); dS = await dekripsi(kunci, S.terenkripsi); }
+  catch (e) { throw new Error('Kata sandi salah atau berkas rusak.'); }
+  if (!dA || !Array.isArray(dA.anggota)) throw new Error('Bagian anggota tidak lengkap.');
+  if (!dS || !Array.isArray(dS.trx) || !Array.isArray(dS.pinjaman) || !dS.param || typeof dS.tutup !== 'object') throw new Error('Bagian simpan pinjam tidak lengkap.');
+  if (!Array.isArray(dS.audit)) dS.audit = [];
+  if (!dS.seq || typeof dS.seq !== 'object') dS.seq = { anggota: 0, pinjaman: 0 };
+  return { b, A, S, kunci, dA, dS };
+}
+async function tulisBackup(o, dA, dS) {
+  const { b, A, S, kunci } = o;
+  const garamB64 = A.terenkripsi.garam;
+  const rev = Math.max(A.rev, S.rev, dS.rev | 0) + 1;
+  dS.rev = rev;
+  const mk = async (nama, isi) => {
+    const x = { nama, pemilik: 'kdmp-usp', rev, terenkripsi: await enkripsi(kunci, garamB64, isi) };
+    x.checksum = await checksumBagian(x); return x;
+  };
+  const bagian = [await mk('anggota', dA), await mk('simpanpinjam', dS)];
+  b.bagian.forEach((x) => { if (x.nama !== 'anggota' && x.nama !== 'simpanpinjam') bagian.push(x); });
+  const hasil = { penanda: 'kdmp-db', format: b.format, dibuat: new Date().toISOString(), app: 'kdmp-usp', perangkat: b.perangkat, bagian };
+  hasil.checksum = await checksumBerkas(hasil);
+  return { teks: JSON.stringify(hasil), rev };
+}
+
+/* ====== Penguraian tabel ====== */
+const rapi = (x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+const besar = (x) => rapi(x).toUpperCase();
+function uraiTabel(teks) {
+  teks = String(teks).replace(/^﻿/, '');
+  const baris0 = teks.split(/\r?\n/).filter((l) => l.trim());
+  if (!baris0.length) return [];
+  const kepala = baris0[0];
+  const pem = ['\t', ';', ','].map((p) => [p, kepala.split(p).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const pecah = (l) => {
+    const o = []; let s = '', q = false;
+    for (let i = 0; i < l.length; i++) {
+      const ch = l[i];
+      if (q) { if (ch === '"') { if (l[i + 1] === '"') { s += '"'; i++; } else q = false; } else s += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === pem) { o.push(s); s = ''; }
+      else s += ch;
+    }
+    o.push(s); return o.map((x) => x.trim());
+  };
+  const norm = (h) => h.toLowerCase().replace(/[^a-z]/g, '');
+  const alias = {
+    no: 'no', nomor: 'no', noanggota: 'no', nomoranggota: 'no', nokta: 'no', nama: 'nama', alamat: 'alamat',
+    telepon: 'telepon', telp: 'telepon', hp: 'telepon', tglmasuk: 'tglMasuk', tanggalmasuk: 'tglMasuk',
+    pokok: 'pokok', simpananpokok: 'pokok', wajib: 'wajib', simpananwajib: 'wajib', sukarela: 'sukarela', simpanansukarela: 'sukarela',
+    simapan: 'simapan', sisapinjaman: 'kredit', pinjaman: 'kredit', kredit: 'kredit', saldopinjaman: 'kredit', sisa: 'kredit',
+    tglcair: 'tglCair', tanggalcair: 'tglCair', tenor: 'tenor',
+  };
+  const cols = pecah(kepala).map((h) => alias[norm(h)] || null);
+  if (!cols.includes('no') || !cols.includes('nama')) throw new Error('Baris judul harus memuat kolom "no" dan "nama".');
+  return baris0.slice(1).map((l, i) => {
+    const v = pecah(l), o = { baris: i + 2 };
+    cols.forEach((c, j) => { if (c) o[c] = v[j] || ''; });
+    return o;
+  });
+}
+function normTgl(t) {
+  t = String(t || '').trim(); if (!t) return '';
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(t))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+/** Angka rupiah: "1.500.000", "1,500,000", "Rp 1.500.000,50", "1500000". Kosong = 0. Tidak dikenali = NaN. */
+function normAngka(s) {
+  s = String(s == null ? '' : s).replace(/rp/gi, '').replace(/\s/g, '');
+  if (!s) return 0;
+  if (!/^-?[\d.,]+$/.test(s)) return NaN;
+  if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
+  const iKoma = s.lastIndexOf(','), iTitik = s.lastIndexOf('.');
+  const iDes = Math.max(iKoma, iTitik);
+  if (iDes < 0) return Number(s);
+  const des = s.slice(iDes + 1), depan = s.slice(0, iDes).replace(/[.,]/g, '');
+  if (des.length > 2 && !/^0+$/.test(des)) return NaN;
+  return Number(depan + '.' + des);
+}
+function tambahBulan(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const akhir = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, akhir));
+  return t.toISOString().slice(0, 10);
+}
+/** Jadwal pokok untuk sisa pinjaman; sama dengan impor.js jadwalSisa (perkiraan: sisa dibagi rata ke jatuh tempo yang belum lewat). */
+function jadwalSisa(sisa, tglCair, tenor, posisi) {
+  if (!tglCair || !(Number.isInteger(tenor) && tenor > 0 && tenor <= 360) || tglCair > posisi)
+    return { dasar: 'tidak diketahui', jadwal: [{ ke: 1, jatuhTempo: '9999-12-31', pokok: sisa, jasa: 0 }] };
+  const semua = Array.from({ length: tenor }, (_, i) => tambahBulan(tglCair, i + 1));
+  const nanti = semua.filter((d) => d > posisi);
+  if (!nanti.length)
+    return { dasar: 'lewat tempo', jadwal: [{ ke: 1, jatuhTempo: semua[tenor - 1], pokok: sisa, jasa: 0 }] };
+  const per = Math.floor(sisa / nanti.length);
+  return {
+    dasar: 'perkiraan',
+    jadwal: nanti.map((d, i) => ({ ke: i + 1, jatuhTempo: d, pokok: i === nanti.length - 1 ? sisa - per * i : per, jasa: 0 })).filter((a) => a.pokok > 0),
+  };
+}
+
+/* ====== Rencana dan penerapan ====== */
+const SUB = ['pokok', 'wajib', 'sukarela', 'simapan'];
+const LABEL = { pokok: 'Simpanan pokok', wajib: 'Simpanan wajib', sukarela: 'Simpanan sukarela', simapan: 'SIMAPAN', kredit: 'Sisa pinjaman' };
+const PERAN = { pokok: 'simpananPokok', wajib: 'simpananWajib', sukarela: 'simpananSukarela', simapan: 'simapan', kredit: 'kredit' };
+const TGL = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Rencana tanpa mengubah data. data = {anggota: [...], ...isi simpanpinjam}. opsi = {tgl, hariIni, oleh}.
+ * galat[] (apa pun isinya: tidak boleh diterapkan), peringatan[] (perlu dicentang), baris[] (hasil per baris), total, banding.
+ */
+function rencana(data, tabel, opsi) {
+  const galat = [], peringatan = [], bulatkan = (x) => Math.round(x);
+  const tgl = opsi.tgl;
+  if (!rapi(opsi.oleh)) galat.push('Nama petugas wajib diisi.');
+  if (data.saldoAwal) galat.push('Saldo awal sudah pernah diimpor (posisi ' + data.saldoAwal.tgl + '). Batalkan dulu di aplikasi USP bila ingin mengulang.');
+  if (!TGL.test(tgl || '')) galat.push('Tanggal posisi saldo wajib diisi.');
+  else {
+    if (opsi.hariIni && tgl > opsi.hariIni) galat.push('Tanggal posisi saldo tidak boleh di depan (' + tgl + ' lebih baru dari hari ini).');
+    const dobel = data.trx.filter((t) => t.tgl <= tgl).length;
+    if (dobel) galat.push(dobel + ' transaksi sudah tercatat sampai ' + tgl + '. Saldo awal akan menghitungnya dua kali.');
+  }
+  if (!tabel.length) galat.push('Tidak ada baris anggota.');
+  const hitung = {};
+  tabel.forEach((r) => { const k = rapi(r.no).toLowerCase(); if (k) hitung[k] = (hitung[k] || 0) + 1; });
+  const ada = new Map(data.anggota.map((a) => [String(a.no).toLowerCase(), a]));
+  const total = { pokok: 0, wajib: 0, sukarela: 0, simapan: 0, kredit: 0 };
+  const jumlah = { baru: 0, cocok: 0, pinjaman: 0 };
+  const baris = tabel.map((r) => {
+    const g = [], w = [];
+    const no = rapi(r.no), nama = rapi(r.nama);
+    if (!no) g.push('Nomor kosong');
+    if (nama.length < 2) g.push('Nama minimal 2 karakter');
+    if (no && hitung[no.toLowerCase()] > 1) g.push('Nomor ' + no + ' dipakai lebih dari satu baris');
+    const lama = no ? ada.get(no.toLowerCase()) : null;
+    if (lama && besar(lama.nama) !== besar(nama)) g.push('Nomor ' + no + ' sudah dipakai "' + lama.nama + '" di aplikasi');
+    const tglMasuk = normTgl(r.tglMasuk);
+    if (tglMasuk === null) g.push('Tanggal masuk tidak valid');
+    const nilai = {};
+    for (const k of SUB.concat('kredit')) {
+      const asli = normAngka(r[k]);
+      if (Number.isNaN(asli)) { g.push('Isi kolom ' + k + ' bukan angka'); nilai[k] = 0; continue; }
+      if (asli < 0) { g.push(LABEL[k] + ' negatif'); nilai[k] = 0; continue; }
+      const n = bulatkan(asli);
+      if (n !== asli) w.push(LABEL[k] + ' dibulatkan dari ' + asli + ' ke ' + n);
+      nilai[k] = n;
+    }
+    const tglCair = normTgl(r.tglCair);
+    if (tglCair === null) g.push('Tanggal cair tidak valid');
+    const tenorTeks = rapi(r.tenor);
+    const tenor = tenorTeks ? Number(tenorTeks) : 0;
+    if (tenorTeks && !(Number.isInteger(tenor) && tenor > 0 && tenor <= 360)) g.push('Tenor harus bilangan bulat 1 sampai 360');
+    let pinjaman = null;
+    if (nilai.kredit > 0 && !g.length) {
+      if (lama && data.pinjaman.some((p) => p.anggotaId === lama.id && p.status !== 'ditolak'))
+        g.push('Sudah punya pinjaman di aplikasi; sisa pinjaman tidak bisa diimpor');
+      else {
+        const j = TGL.test(tgl || '') ? jadwalSisa(nilai.kredit, tglCair || '', tenor, tgl) : { dasar: 'tidak diketahui', jadwal: [] };
+        pinjaman = { pokok: nilai.kredit, tglCair: tglCair || '', tenor, dasar: j.dasar, jadwal: j.jadwal };
+        if (j.dasar === 'tidak diketahui') w.push('Tanggal cair atau tenor tidak ada: jadwal pinjaman diisi satu angsuran 9999-12-31, perlu dilengkapi di aplikasi');
+        if (j.dasar === 'lewat tempo') w.push('Pinjaman sudah lewat tempo menurut tanggal cair dan tenor');
+        if (tglCair && TGL.test(tgl || '') && tglCair > tgl) w.push('Tanggal cair ' + tglCair + ' sesudah posisi saldo');
+      }
+    }
+    return { baris: r.baris, no, nama, alamat: rapi(r.alamat), telepon: rapi(r.telepon), tglMasuk: tglMasuk || '', nilai, pinjaman, idAda: lama ? lama.id : null, galat: g, peringatan: w };
+  });
+  baris.forEach((x) => {
+    if (x.galat.length) return;
+    x.idAda ? jumlah.cocok++ : jumlah.baru++;
+    for (const k of SUB.concat('kredit')) total[k] += x.nilai[k];
+    if (x.pinjaman) jumlah.pinjaman++;
+  });
+  const n = baris.filter((x) => x.galat.length).length;
+  if (n) galat.push(n + ' baris bermasalah (lihat tabel). Tidak ada yang diterapkan sebelum semuanya benar.');
+  baris.forEach((x) => x.peringatan.forEach((p) => peringatan.push('Baris ' + x.baris + ' (' + x.nama + '): ' + p)));
+  const T = data.template;
+  const banding = SUB.concat('kredit').map((k) => {
+    const kode = T && T.pemetaan && T.pemetaan[PERAN[k]];
+    const acuan = kode && T.saldoReferensi ? Math.round(T.saldoReferensi[kode] || 0) : null;
+    if (acuan != null && acuan !== total[k]) peringatan.push(LABEL[k] + ': total impor ' + total[k] + ' berbeda dari saldo template ' + acuan);
+    return { kunci: k, label: LABEL[k], impor: total[k], acuan };
+  });
+  return { galat, peringatan, baris, total, jumlah, banding };
+}
+
+/** Menerapkan rencana ke data (mengubah data). Sama dengan impor.js terapkanKartu. */
+function terapkan(data, r, opsi) {
+  const uuid = () => crypto.randomUUID();
+  const imporId = uuid(), ts = new Date().toISOString(), oleh = rapi(opsi.oleh);
+  const anggota = [], pinjaman = [], trx = [];
+  let nomor = data.seq.pinjaman | 0;
+  for (const x of r.baris) {
+    let id = x.idAda;
+    if (!id) {
+      id = uuid();
+      anggota.push({ id, no: x.no, nama: x.nama, alamat: x.alamat, telepon: x.telepon, tglMasuk: x.tglMasuk, status: 'aktif', imporId });
+    }
+    for (const sub of SUB) if (x.nilai[sub] > 0)
+      trx.push({ id: uuid(), jenis: 'awal', sub, jumlah: x.nilai[sub], tgl: opsi.tgl, anggotaId: id, imporId, kasir: oleh, ts });
+    const p = x.pinjaman;
+    if (p)
+      pinjaman.push({
+        id: uuid(), no: 'P' + String(++nomor).padStart(4, '0'), anggotaId: id, pokok: p.pokok, tenor: p.jadwal.length,
+        metode: 'saldo awal', suku: 0, status: 'aktif', pengaju: 'Impor saldo awal', penyetuju: '',
+        tglAjuan: opsi.tgl, tglCair: opsi.tgl, jadwal: p.jadwal, saldoAwal: { tglCair: p.tglCair, tenor: p.tenor, dasar: p.dasar }, imporId,
+      });
+  }
+  data.anggota = data.anggota.concat(anggota);
+  data.pinjaman = data.pinjaman.concat(pinjaman);
+  data.trx = data.trx.concat(trx);
+  data.seq.pinjaman = nomor;
+  data.saldoAwal = { id: imporId, tgl: opsi.tgl, berkas: opsi.berkas || 'alat-saldo-awal-anggota', lembar: '', pembulatan: 'dekat', oleh, ts, total: r.total, anggota: r.baris.length, pinjaman: pinjaman.length, masalah: [] };
+  data.audit.push({ ts, oleh, aksi: 'impor.saldoAwal', detail: (opsi.berkas || 'alat-saldo-awal-anggota') + ' posisi ' + opsi.tgl + ': ' + r.baris.length + ' anggota, ' + pinjaman.length + ' pinjaman' });
+}
+
+/** Alur lengkap untuk satu klik: buka backup, rencanakan ulang pada data terbaru, terapkan, tulis. */
+async function buatBackupBaru(teks, sandi, tabel, opsi) {
+  const o = await bukaBackup(teks, sandi);
+  const data = Object.assign({}, o.dS, { anggota: o.dA.anggota });
+  const r = rencana(data, tabel, opsi);
+  if (r.galat.length) throw new Error(r.galat[0]);
+  if (r.peringatan.length && !opsi.setuju) throw new Error('Centang pernyataan bahwa peringatan dan selisih sudah diperiksa.');
+  terapkan(data, r, opsi);
+  const dA = { anggota: data.anggota };
+  const dS = Object.assign({}, data); delete dS.anggota;
+  const w = await tulisBackup(o, dA, dS);
+  return { teks: w.teks, rev: w.rev, rencana: r, totalAnggota: data.anggota.length };
+}
+if (typeof module !== 'undefined') module.exports = { uraiTabel, normTgl, normAngka, jadwalSisa, rencana, terapkan, bukaBackup, buatBackupBaru, periksaBerkas };
+
+/* ====== Tampilan ====== */
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rp = (n) => Number(n).toLocaleString('id-ID');
+  let teksBackup = null, tabelSiap = null;
+  const hariIni = () => new Date().toISOString().slice(0, 10);
+  $('tg').value = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 0)).toISOString().slice(0, 10);
+  const pesan = (t, err) => { $('pesan').innerHTML = t ? '<span class="' + (err ? 'e' : 'g') + '">' + esc(t) + '</span>' : ''; };
+  const reset = () => { tabelSiap = null; $('buat').disabled = true; $('lset').style.display = 'none'; $('setuju').checked = false; };
+  $('f').onchange = async (e) => { teksBackup = e.target.files[0] ? await e.target.files[0].text() : null; reset(); };
+  $('fc').onchange = async (e) => { if (e.target.files[0]) { $('t').value = await e.target.files[0].text(); reset(); } };
+  $('tpl').onclick = () => {
+    const blob = new Blob(['﻿no,nama,alamat,telepon,tglMasuk,pokok,wajib,sukarela,simapan,sisaPinjaman,tglCair,tenor\nA-101,Contoh Nama,Jl. Contoh 1,081234567890,2025-03-01,100000,1200000,500000,0,3000000,2026-06-15,12\n'], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'template-saldo-awal-anggota.csv'; a.click();
+  };
+  $('cek').onclick = async () => {
+    pesan(''); reset();
+    try {
+      if (!teksBackup) throw new Error('Pilih berkas backup dulu.');
+      if (!$('s').value) throw new Error('Isi kata sandi USP.');
+      $('hasil').innerHTML = '<p class="c">Membuka backup (butuh beberapa detik)…</p>';
+      const o = await bukaBackup(teksBackup, $('s').value);
+      const data = Object.assign({}, o.dS, { anggota: o.dA.anggota });
+      const tabel = uraiTabel($('t').value);
+      const r = rencana(data, tabel, { tgl: $('tg').value, hariIni: hariIni(), oleh: $('o').value });
+      let h = '<p>Anggota di backup: <b>' + data.anggota.length + '</b>. Baris: <b>' + tabel.length + '</b> (anggota baru <b>' + r.jumlah.baru + '</b>, sudah ada <b>' + r.jumlah.cocok + '</b>, pinjaman <b>' + r.jumlah.pinjaman + '</b>).</p>';
+      h += '<table style="width:auto"><tr><th>Jenis</th><th class="n">Total impor</th><th class="n">Saldo di template</th><th class="n">Selisih</th></tr>' +
+        r.banding.map((b) => '<tr><td>' + b.label + '</td><td class="n">' + rp(b.impor) + '</td><td class="n">' + (b.acuan == null ? '-' : rp(b.acuan)) + '</td><td class="n ' + (b.acuan != null && b.acuan !== b.impor ? 'e' : '') + '">' + (b.acuan == null ? '-' : rp(b.impor - b.acuan)) + '</td></tr>').join('') + '</table>';
+      if (r.banding.every((b) => b.acuan == null)) h += '<p class="c">Backup ini tidak memuat template/saldo referensi. Cocokkan total di atas dengan neraca saldo awal secara manual.</p>';
+      if (r.galat.length) h += '<ul class="e">' + r.galat.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      if (r.peringatan.length) h += '<p class="y"><b>Peringatan (' + r.peringatan.length + '):</b></p><ul class="y">' + r.peringatan.slice(0, 40).map((x) => '<li>' + esc(x) + '</li>').join('') + (r.peringatan.length > 40 ? '<li>…dan ' + (r.peringatan.length - 40) + ' lainnya</li>' : '') + '</ul>';
+      h += '<div class="sc"><table><tr><th>Baris</th><th>No</th><th>Nama</th><th class="n">Pokok</th><th class="n">Wajib</th><th class="n">Sukarela</th><th class="n">SIMAPAN</th><th class="n">Sisa pinjaman</th><th>Status</th></tr>' +
+        r.baris.map((x) => '<tr class="' + (x.galat.length ? 'no' : 'ok') + '"><td>' + x.baris + '</td><td>' + esc(x.no) + '</td><td>' + esc(x.nama) + '</td>' +
+          ['pokok', 'wajib', 'sukarela', 'simapan', 'kredit'].map((k) => '<td class="n">' + rp(x.nilai[k]) + '</td>').join('') +
+          '<td>' + (x.galat.length ? esc(x.galat.join('; ')) : (x.idAda ? 'Anggota ada, saldo ditambah' : 'Anggota baru')) + '</td></tr>').join('') + '</table></div>';
+      $('hasil').innerHTML = h;
+      if (!r.galat.length) {
+        tabelSiap = tabel; $('buat').disabled = false;
+        if (r.peringatan.length) $('lset').style.display = 'block';
+      }
+    } catch (e) { $('hasil').innerHTML = '<p class="e">' + esc(e.message) + '</p>'; }
+  };
+  $('buat').onclick = async () => {
+    pesan('Memproses…'); $('buat').disabled = true;
+    try {
+      const opsi = { tgl: $('tg').value, hariIni: hariIni(), oleh: $('o').value, setuju: $('setuju').checked };
+      const r = await buatBackupBaru(teksBackup, $('s').value, tabelSiap, opsi);
+      const nama = 'backup-usp-' + hariIni() + '-saldo-awal.json';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.teks], { type: 'application/json' })); a.download = nama; a.click();
+      pesan(r.rencana.baris.length + ' baris diterapkan (total anggota ' + r.totalAnggota + ', revisi ' + r.rev + '). Berkas "' + nama + '" diunduh. Buka USP › Pengaturan › Restore dan pilih berkas ini.');
+    } catch (e) { pesan(e.message, true); $('buat').disabled = false; }
+  };
+}
+</script>
+</body>
+</html>
