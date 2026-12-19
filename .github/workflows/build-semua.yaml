@@ -9,6 +9,10 @@ on:
       - 'public/kdmp-usp/**'
       - 'public/index.html'
       - 'public/alat-import.html'
+      - 'public/aplikasi.html'
+      - 'public/manifest.webmanifest'
+      - 'public/service-worker.js'
+      - 'public/pwa/**'
       - 'public/pages/**'
   workflow_dispatch: # Tombol jalankan manual di tab Actions
 
@@ -93,6 +97,8 @@ jobs:
         run: |
           mkdir _site
           cp public/index.html public/alat-import.html public/kdmp-akuntansi.html public/kdmp-pos-sembako.html public/kdmp-usp.html _site/
+          cp public/aplikasi.html public/manifest.webmanifest public/service-worker.js _site/
+          cp -r public/pwa _site/pwa
           cp -r public/pages _site/pages
 
       - uses: actions/configure-pages@v5
