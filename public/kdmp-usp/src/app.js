@@ -730,6 +730,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       k.dataset.kj = S.tab + '|' + j + '|' + n[j];
       const bar = document.createElement('div');
       bar.className = 'kbar tdk';
+      bar.dataset.a = 'kartu'; // ketuk judul = buka/kecilkan, sama seperti POS; tombol di dalamnya tetap lebih dulu
       bar.innerHTML =
         '<b>' +
         esc(j) +
@@ -919,6 +920,9 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     },
     maks(el) {
       ubahKartu(el, 'maks');
+    },
+    kartu(el) {
+      ubahKartu(el, 'kecil');
     },
     async buat(el) {
       const f = ambil(el);
