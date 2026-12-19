@@ -3162,7 +3162,7 @@ ${basi ? '<p class=no>Data berubah sejak pratinjau dibuat. Buka pratinjau lagi s
 <h5>Ringkasan per hari</h5>${PRA.html(PRA.perHari(o.jurnal).map((x) => ({ d: x.d, baris: x.baris, db: x.debit, kr: x.kredit })), [['d', 'Tanggal'], ['baris', 'Baris', 'n'], ['db', 'Debit', 'n'], ['kr', 'Kredit', 'n']])}
 <h5>Jurnal</h5>${PRA.html(o.jurnal, PRA.JURNAL, { kelompok: 'no' })}
 <p class=c>Untuk memasukkan manual di KDMP Akuntansi: tab Jurnal, satu No Bukti per kelompok, isi komponen arus kas pada baris kas atau bank. Berkas ini tidak berisi data per anggota.</p>
-<button data-a=pratinjauSalin>Salin untuk Excel</button> <button data-a=pratinjauCsv>Unduh CSV (hanya untuk dilihat)</button> <button class=p data-a=ekspor ${basi || !t.seimbang ? 'disabled' : ''}>Buat jurnal-usp (kirim ke Akuntansi)</button> <button data-a=pratinjauTutup>Tutup</button></div>`;
+<button data-a=pratinjauSalin>Salin untuk Excel</button> <button data-a=pratinjauCsv>Unduh CSV (hanya untuk dilihat)</button> ${/^https?:$/.test(location.protocol) ? `<button class=p data-a=serah ${basi || !t.seimbang ? 'disabled' : ''}>Jurnalkan ke Akuntansi (perangkat ini)</button> ` : ''}<button ${/^https?:$/.test(location.protocol) ? '' : 'class=p '}data-a=ekspor ${basi || !t.seimbang ? 'disabled' : ''}>Buat jurnal-usp (kirim ke Akuntansi)</button> <button data-a=pratinjauTutup>Tutup</button></div>`;
   }
   function kotakBagikan() {
     const T = D().template,
@@ -3677,6 +3677,37 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
       S.pra = null;
       pesan('jurnal-usp dibuat, kirim ke Akuntansi: ' + r.data.jurnal.length + ' baris jurnal');
       render();
+    },
+    /**
+     * Menyerahkan data kontrak USP ke KDMP Akuntansi di perangkat yang sama tanpa berkas: ditaruh di database bersama
+     * kdmp-serah (satu origin, hanya lewat alamat web/PWA), lalu Akuntansi dibuka. Sudah login USP, jadi tanpa sandi tambahan.
+     */
+    async serah() {
+      const p = S.pra;
+      if (!p) return pesan('Buka pratinjau jurnal dulu.', true);
+      if (p.rev !== (D().rev | 0)) return pesan('Data berubah sejak pratinjau. Buka pratinjau lagi.', true);
+      const f = p.f;
+      if (!confirm('Serahkan jurnal USP ' + f.dari + ' s.d. ' + f.sampai + ' ke KDMP Akuntansi di perangkat ini?')) return;
+      const r = await L.ekspor(D(), { dari: f.dari, sampai: f.sampai, oleh: S.kasir, idBatch: p.o.idBatch, dibuat: p.o.dibuat });
+      if (!r.ok) return pesan(r.galat, true);
+      await simpan();
+      try {
+        await new Promise((ok, no) => {
+          const q = indexedDB.open('kdmp-serah', 1);
+          q.onupgradeneeded = () => q.result.createObjectStore('s');
+          q.onerror = () => no(q.error);
+          q.onsuccess = () => {
+            const t = q.result.transaction('s', 'readwrite');
+            t.objectStore('s').put({ usp: r.data, waktu: new Date().toISOString() }, 'usp');
+            t.oncomplete = () => (q.result.close(), ok());
+            t.onerror = () => no(t.error);
+          };
+        });
+      } catch (e) {
+        return pesan('Gagal menyerahkan ke Akuntansi: ' + e.message, true);
+      }
+      S.pra = null;
+      location.href = 'kdmp-akuntansi.html';
     },
     param(el) {
       const f = ambil(el),
