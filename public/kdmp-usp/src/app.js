@@ -74,7 +74,9 @@
       ada
         ? '<p class=c>Masukkan kata sandi untuk membuka data.</p><div class=baris>' +
           inp('Kata sandi', 'sandi', '', 'password') +
-          '<button class=p data-a=masuk>Masuk</button></div>'
+          '<button class=p data-a=masuk>Masuk</button></div>' +
+          '<p class=c style="margin-top:14px">Lupa kata sandi? Data tidak bisa dibuka, tetapi bisa dihapus untuk memulai dari awal (atau pulihkan dari cadangan setelahnya).</p>' +
+          '<button type=button data-a=reset style="color:var(--m);border-color:var(--m)">Reset dan hapus semua data</button>'
         : '<p>Belum ada data di browser ini. Buat kata sandi baru.</p><p class="no"><b>Kata sandi tidak bisa dipulihkan.</b> Bila hilang, data tidak bisa dibuka. Simpan cadangan secara rutin (menu Pengaturan).</p><div class=baris>' +
           inp('Kata sandi baru (min. 8 karakter)', 'sandi', '', 'password') +
           inp('Ulangi', 'ulang', '', 'password') +

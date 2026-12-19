@@ -43,6 +43,15 @@ with sync_playwright() as p:
     pg.fill('input[name=sandi]', 'sandi-baru-123'); pg.fill('input[name=ulang]', 'sandi-baru-123'); pg.click('[data-a=buat]')
     pg.wait_for_selector('nav'); pg.click('nav [data-id="Anggota"]')
     assert pg.locator('text=KMP-0001').count() == 0, 'data lama tidak boleh muncul lagi'
+    # Reset dari layar masuk (lupa kata sandi): kunci dulu, muat ulang, lalu reset tanpa login
+    pg.reload(); pg.wait_for_selector('input[name=sandi]')
+    assert pg.locator('input[name=ulang]').count() == 0 and data_ada(), 'harus layar masuk, bukan buat baru'
+    tombol = pg.locator('#kunci [data-a=reset]')
+    jawab['v'] = 'salah'; tombol.click(); pg.wait_for_timeout(400)
+    assert data_ada() and pg.locator('#kunci').is_visible(), 'kata salah tidak boleh menghapus'
+    jawab['v'] = 'HAPUS'; tombol.click()
+    pg.wait_for_selector('text=Belum ada data di browser ini')
+    assert not data_ada(), 'reset dari layar masuk harus menghapus data'
     b.close()
 print('GALAT:', galat if galat else 'tidak ada')
 print('uji reset lolos' if not galat else 'ADA GALAT')
