@@ -1,0 +1,15 @@
+{
+  "name": "KDMP Akuntansi Koperasi",
+  "short_name": "KDMP",
+  "description": "Akuntansi, USP, dan POS Sembako koperasi. Berjalan offline.",
+  "lang": "id",
+  "start_url": "aplikasi.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1F3864",
+  "theme_color": "#1F3864",
+  "icons": [
+    { "src": "pwa/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "pwa/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1F3864">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="pwa/ikon-192.png">
+<link rel="apple-touch-icon" href="pwa/ikon-192.png">
+<title>KDMP</title>
+<style>
+  *{box-sizing:border-box}
+  body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f6f7f9;min-height:100vh}
+  main{max-width:520px;margin:0 auto;padding:24px 16px}
+  h1{color:#1F3864;margin:0 0 2px;font-size:1.4rem}
+  .sub{color:#555;margin:0 0 18px}
+  .kartu{background:#fff;border:1px solid #d9dde3;border-radius:10px;padding:14px 16px;margin:12px 0}
+  .kartu h2{margin:0 0 4px;font-size:1.05rem;color:#1F3864}
+  .kartu p{margin:0;color:#555;font-size:.92rem}
+  button,a.tbl{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #1F3864;background:#fff;color:#1F3864;padding:10px 14px;text-decoration:none;display:block;text-align:left}
+  .menu a.tbl{background:#1F3864;color:#fff;margin:10px 0;padding:16px}
+  .menu a.tbl b{display:block;font-size:1.1rem}
+  .menu a.tbl span{font-size:.88rem;opacity:.85}
+  .pilih button{width:100%;margin:8px 0}
+  .pilih button b{display:block}
+  .kecil{font-size:.85rem;color:#555}
+  .ok{color:#1b7a3a}.no{color:#a33}
+  .baris{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .baris button{flex:1;text-align:center}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>KDMP</h1>
+  <p class="sub" id="sub">Akuntansi koperasi</p>
+
+  <section id="pilih" class="pilih" hidden>
+    <div class="kartu">
+      <h2>Perangkat ini dipakai untuk apa?</h2>
+      <p>Pilih sekali. Pilihan menentukan menu yang tampil dan berkas yang disimpan untuk dipakai offline. Dapat diganti nanti.</p>
+    </div>
+    <button type="button" data-profil="sembako"><b>Unit Sembako</b><span class="kecil">POS dan Jurnal</span></button>
+    <button type="button" data-profil="usp"><b>Unit USP</b><span class="kecil">USP dan Jurnal</span></button>
+    <button type="button" data-profil="bendahara"><b>Bendahara</b><span class="kecil">Admin Konsolidasi</span></button>
+  </section>
+
+  <section id="menu" class="menu" hidden>
+    <div id="daftar"></div>
+    <div class="kartu">
+      <p id="status" class="kecil">Memeriksa penyimpanan offline…</p>
+      <p id="simpan" class="kecil"></p>
+      <div class="baris">
+        <button type="button" id="pasang" hidden>Pasang di perangkat</button>
+        <button type="button" id="ganti">Ganti peran perangkat</button>
+      </div>
+      <p class="kecil" id="info" style="margin-top:10px"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var KUNCI = 'kdmp-profil';
+  var PROFIL = {
+    sembako: { nama: 'Unit Sembako', menu: [
+      { id: 'pos', judul: 'POS Sembako', ket: 'Kasir: penjualan, pembelian, stok', berkas: 'kdmp-pos-sembako.html' },
+      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit Sembako. Pilih Masuk sebagai unit Sembako.', berkas: 'kdmp-akuntansi.html' }] },
+    usp: { nama: 'Unit USP', menu: [
+      { id: 'usp', judul: 'USP', ket: 'Anggota, simpanan, pinjaman, kas', berkas: 'kdmp-usp.html' },
+      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit USP. Pilih Masuk sebagai unit USP.', berkas: 'kdmp-akuntansi.html' }] },
+    bendahara: { nama: 'Bendahara', menu: [
+      { id: 'admin', judul: 'Admin Konsolidasi', ket: 'KDMP Akuntansi. Pilih Masuk sebagai Konsolidasi (Admin).', berkas: 'kdmp-akuntansi.html' }] }
+  };
+  var $ = function (s) { return document.querySelector(s); };
+
+  function baca() { try { var p = localStorage.getItem(KUNCI); return PROFIL[p] ? p : null; } catch (e) { return null; } }
+  function tulis(p) { try { localStorage.setItem(KUNCI, p); return true; } catch (e) { return false; } }
+  function hapus() { try { localStorage.removeItem(KUNCI); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function tampil() {
+    var p = baca();
+    $('#pilih').hidden = !!p;
+    $('#menu').hidden = !p;
+    if (!p) { $('#sub').textContent = 'Akuntansi koperasi'; return; }
+    var pf = PROFIL[p];
+    $('#sub').textContent = 'Perangkat: ' + pf.nama;
+    $('#daftar').innerHTML = pf.menu.map(function (m) {
+      return '<a class="tbl" href="' + m.berkas + '" data-id="' + m.id + '"><b>' + esc(m.judul) + '</b><span>' + esc(m.ket) + '</span></a>';
+    }).join('');
+    simpanOffline(pf);
+    status();
+  }
+
+  var berkasProfil = function (pf) { return pf.menu.map(function (m) { return m.berkas; }).filter(function (b, i, a) { return a.indexOf(b) === i; }); };
+
+  function simpanOffline(pf) {
+    if (!('serviceWorker' in navigator)) { $('#simpan').textContent = 'Browser ini tidak mendukung mode offline PWA.'; return; }
+    navigator.serviceWorker.ready.then(function (reg) {
+      (reg.active || navigator.serviceWorker.controller).postMessage({ jenis: 'simpan', berkas: berkasProfil(pf) });
+    }).catch(function () {});
+  }
+
+  function status() {
+    var el = $('#simpan');
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(function (ok) {
+        $('#status').innerHTML = ok
+          ? '<span class="ok">Penyimpanan data dijaga browser.</span>'
+          : '<span class="no">Penyimpanan belum dijamin permanen.</span> Pasang aplikasi di perangkat dan tetap buat backup rutin.';
+      }).catch(function () {});
+    } else $('#status').textContent = '';
+    if (!el.textContent) el.textContent = 'Menyimpan berkas untuk offline…';
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('service-worker.js').catch(function () {
+      $('#simpan').textContent = 'Mode offline tidak aktif (pendaftaran gagal). Buka lewat alamat https.';
+    });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.jenis !== 'tersimpan') return;
+      var lengkap = d.ada.every(Boolean);
+      $('#simpan').innerHTML = lengkap
+        ? '<span class="ok">Siap dipakai offline.</span>'
+        : '<span class="no">Sebagian berkas belum tersimpan.</span> Sambungkan internet lalu buka ulang halaman ini.';
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-profil]');
+    if (b) { if (!tulis(b.dataset.profil)) alert('Penyimpanan browser tidak bisa dipakai, pilihan tidak tersimpan.'); tampil(); return; }
+    if (e.target.id === 'ganti') {
+      if (confirm('Ganti peran perangkat? Data aplikasi tidak dihapus. Hanya menu peluncur yang berubah.')) { hapus(); tampil(); }
+    }
+  });
+
+  var tunda;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); tunda = e; $('#pasang').hidden = false;
+  });
+  $('#pasang').addEventListener('click', function () {
+    if (!tunda) return;
+    tunda.prompt(); tunda.userChoice.then(function () { tunda = null; $('#pasang').hidden = true; });
+  });
+  window.addEventListener('appinstalled', function () { $('#pasang').hidden = true; });
+
+  var mandiri = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  $('#info').textContent = mandiri ? '' : 'Pasang dulu di perangkat (menu browser: Pasang aplikasi / Tambahkan ke layar utama), lalu isi data dari aplikasi yang terpasang. Data di tab browser biasa dan di aplikasi terpasang bisa terpisah.';
+  tampil();
+})();
+</script>
+</body>
+</html>
