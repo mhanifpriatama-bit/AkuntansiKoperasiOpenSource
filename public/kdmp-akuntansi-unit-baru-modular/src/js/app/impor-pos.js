@@ -39,7 +39,51 @@
 
   function html() {
     if (!aktif()) return '';
+    setTimeout(spanduk, 0); // kotak sudah ada di halaman setelah tab dirender
     return '<div id=posbox></div>';
+  }
+
+  // ---- Serah dari POS di perangkat yang sama (database bersama kdmp-serah, ditulis POS lewat tombol "Jurnalkan ke Akuntansi")
+  const bukaSerah = () =>
+    new Promise((ok, no) => {
+      if (!globalThis.indexedDB) return no(new Error('tanpa IndexedDB'));
+      const r = indexedDB.open('kdmp-serah', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('s');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+  const operasiSerah = async (mode, fn) => {
+    const db = await bukaSerah();
+    try {
+      return await new Promise((ok, no) => {
+        const t = db.transaction('s', mode);
+        const q = fn(t.objectStore('s'));
+        t.oncomplete = () => ok(q && q.result);
+        t.onerror = () => no(t.error);
+      });
+    } finally {
+      db.close();
+    }
+  };
+  const bacaSerah = () => operasiSerah('readonly', (o) => o.get('pos')).catch(() => null);
+  const hapusSerah = () => operasiSerah('readwrite', (o) => o.delete('pos')).catch(() => {});
+
+  async function spanduk() {
+    const e = kotak();
+    if (!e || e.innerHTML) return;
+    const h = await bacaSerah();
+    if (!h || !h.pos || !kotak() || kotak().innerHTML) return;
+    const p = h.pos;
+    tampil(
+      `<div class=card><h4>Data dari POS di perangkat ini</h4><p>Unit ${esc(p.unit)} · ${tanggalId(p.periode.dari)} s.d. ${tanggalId(p.periode.sampai)} · ${p.jurnal.length} baris jurnal, ${p.mutasiStok.length} mutasi stok.</p><div class=bar><button class=p ${klik('pos.serah')}>Tinjau dan impor</button><button ${klik('pos.serahBuang')}>Abaikan</button></div></div>`,
+    );
+  }
+
+  async function tinjauSerah() {
+    const h = await bacaSerah();
+    if (!h || !h.pos) return tampil('<p class=c>Tidak ada data dari POS.</p>');
+    await proses(h.pos, 'dari POS di perangkat ini');
+    if (tertunda) tertunda.serah = true;
   }
 
   const idBaru = () => (globalThis.crypto.randomUUID && globalThis.crypto.randomUUID()) || String(Date.now());
@@ -135,7 +179,7 @@
 
   async function terapkan() {
     if (!tertunda) return;
-    const { pos, namaBerkas } = tertunda;
+    const { pos, namaBerkas, serah } = tertunda;
     tertunda = null;
     const r = K().rencanaImpor(pos, ctxData());
     await KDMP.app.simpan.saatIni();
@@ -153,6 +197,7 @@
       namaBerkas,
     };
     KDMP.app.simpan.jadwalkan();
+    if (serah) await hapusSerah();
     const s = r.ringkasan;
     tampil(
       `<p class=ok><b>Impor selesai.</b> ${s.jurnalBaru + s.jurnalDiganti} baris jurnal dan ${s.mutasiBaru} mutasi stok dari batch ${esc(pos.idBatch)} diterapkan. Buka tab Jurnal, BP Persediaan, dan Neraca untuk memeriksa.</p>`,
@@ -162,6 +207,11 @@
   KDMP.ui.aksi.daftar({
     'pos.impor': (el) => impor(el),
     'pos.terapkan': () => terapkan(),
+    'pos.serah': () => tinjauSerah(),
+    'pos.serahBuang': async () => {
+      await hapusSerah();
+      tampil('<p class=c>Data dari POS diabaikan.</p>');
+    },
     'pos.batal': () => {
       tertunda = null;
       tampil('<p class=c>Impor dibatalkan. Tidak ada data yang berubah.</p>');
