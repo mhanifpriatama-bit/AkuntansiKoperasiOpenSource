@@ -31,6 +31,8 @@ Contoh: harga jual 100, harga setor 80, jumlah 1.
 | Retur penjualan titipan (pembeli mengembalikan) | Utang kepada Penitip 80; Pendapatan Komisi 20 | Kas atau Bank 100 |
 | Retur barang tak laku ke penitip | (tidak ada jurnal) | |
 | Bayar penitip | Utang kepada Penitip | Kas atau Bank |
+| Opname titipan: selisih kurang (hilang atau rusak), ditanggung koperasi | Selisih Opname Kurang (6.1.9.12), nilai = harga setor × jumlah | Utang kepada Penitip |
+| Opname titipan: selisih lebih | (tidak ada jurnal; stok titipan disesuaikan dan ditandai) | |
 
 Penjualan kredit (piutang pelanggan) mengikuti aturan penjualan biasa: Piutang di debit, sisi kredit seperti di atas.
 
@@ -44,7 +46,7 @@ Penjualan kredit (piutang pelanggan) mengikuti aturan penjualan biasa: Piutang d
   - `BAYAR_TITIP`: bayar penitip (jumlah rupiah, tanggal bebas, kas atau bank). Jurnal: lihat tabel.
   - `JUAL` yang memuat barang titipan: jurnal komisi dan utang otomatis; harga setor diambil dari master pada saat transaksi dan **disimpan di baris transaksi** (agar perubahan harga setor kemudian tidak mengubah riwayat).
 - **Laporan titipan**: per penitip, stok titipan di rak, penjualan titipan, komisi, saldo utang (jumlah terjual × setor, dikurangi pembayaran).
-- **Opname titipan**: hitung fisik hanya mencocokkan stok titipan; selisih dicatat di buku pembantu (bukan jurnal), sebab barang bukan milik koperasi. Selisih kurang menandakan barang hilang yang mungkin menjadi kewajiban koperasi ke penitip: **keputusan pengurus** (lihat terbuka).
+- **Opname titipan**: hitung fisik mencocokkan stok titipan per penitip. **Keputusan (20 Des 2026): selisih kurang ditanggung koperasi.** Selisih kurang menjadi beban (6.1.9.12, akun selisih opname yang sudah ada) dan menambah utang ke penitip sebesar harga setor × jumlah; selisih lebih hanya menyesuaikan stok titipan (tanpa jurnal) dan ditandai untuk diperiksa.
 - Validasi: harga jual di bawah harga setor ditolak (komisi negatif), kecuali ada izin yang diputuskan pengurus (ASUMSI: ditolak).
 
 ## Perubahan kontrak POS ke KDMP Akuntansi (v1.1 menjadi v1.2, usulan)
@@ -65,5 +67,4 @@ Penjualan kredit (piutang pelanggan) mengikuti aturan penjualan biasa: Piutang d
 
 - Saldo awal utang tiap penitip saat mulai memakai fitur (dari Buku Besar hanya total): diisi manual di POS per penitip dan harus cocok dengan total di template.
 - Komponen arus kas untuk bayar penitip (ASUMSI: sama dengan pembayaran utang usaha; cek daftar komponen).
-- Barang titipan hilang atau rusak: siapa menanggung (pengurus).
 - Penitip yang juga anggota atau pemasok yang sama dengan Utang Usaha biasa: dipisah (ASUMSI).
