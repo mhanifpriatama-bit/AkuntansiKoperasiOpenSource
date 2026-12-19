@@ -17,6 +17,23 @@ Panduan untuk petugas lapangan: bendahara, kasir toko, dan petugas simpan pinjam
 - Selama uji coba lapangan, pembukuan Excel tetap menjadi catatan resmi.
 - Baca [Ganti template bulan baru](#7-ganti-template-bulan-baru) sebelum memakai aplikasi lebih dari satu bulan.
 
+### Memasang sebagai aplikasi (PWA, satu ikon)
+
+Selain berkas HTML, ketiga aplikasi bisa dipasang sebagai satu aplikasi dari alamat web: buka `aplikasi.html` (kartu **Pasang sebagai aplikasi** di halaman depan), lalu pasang lewat menu browser (Pasang aplikasi atau Tambahkan ke layar utama) atau tombol **Pasang di perangkat**.
+
+1. Saat pertama dibuka, pilih **peran perangkat** (sekali): **Unit Sembako** (POS, Jurnal), **Unit USP** (USP, Jurnal), atau **Bendahara** (Admin Konsolidasi). Peran menentukan menu dan berkas yang disimpan untuk offline. Peran bisa diganti dengan **Ganti peran perangkat**; data aplikasi tidak terhapus. Peran bukan pengaman: kata sandi tetap di aplikasi.
+2. Tunggu tulisan **Siap dipakai offline**, lalu pakai tanpa internet. Saat online, versi terbaru dipakai otomatis.
+3. **Pasang dulu, baru isi data.** Data di tab browser biasa dan di aplikasi terpasang bisa terpisah, dan data dari berkas HTML lokal tidak terbaca di alamat web. Pindahkan lewat backup bila perlu.
+4. Menu **Jurnal** dan **Admin Konsolidasi** sama-sama membuka KDMP Akuntansi; pilih **Masuk sebagai** unit yang sesuai.
+
+**Satu perangkat (PWA):** POS dan USP bisa menyerahkan jurnal ke Akuntansi tanpa berkas.
+
+- POS: Menu Sinkron & Backup, kartu data POS, **Jurnalkan ke Akuntansi (perangkat ini)**.
+- USP: tab Pertukaran, **Pratinjau jurnal**, lalu **Jurnalkan ke Akuntansi (perangkat ini)** (tidak perlu sandi tambahan, sudah login).
+- Akuntansi terbuka. Login ke unit yang sama (Sembako atau USP), buka tab **Data**, klik **Tinjau dan impor**, periksa pratinjau, lalu **Terapkan impor**. Aturannya sama dengan impor berkas (titik pulih otomatis, aman diulang).
+
+**Tetap memakai berkas (flashdisk):** unit ke Bendahara (paket untuk Konsolidasi), dan daftar anggota dari USP ke POS. Perangkat yang membuka aplikasi dari berkas HTML lokal juga tetap memakai berkas.
+
 ### Gambaran alur
 
 ```
@@ -136,7 +153,7 @@ Hal yang perlu diketahui:
 1. **Menu → Ekspor/Impor**, atur **Dari** dan **Sampai**. Periksa **Pratinjau jurnal** di bawahnya (ringkasan per hari, jurnal, mutasi stok, barang baru), lalu klik **Unduh data POS (.json)**. Pratinjau bisa disalin ke Excel atau diunduh sebagai CSV untuk dicocokkan dengan buku kas.
    Bila tidak ingin mengimpor berkas, isi pratinjau cukup untuk diketik manual di KDMP Akuntansi: jurnal di tab Jurnal (satu No Bukti per kelompok baris, isi komponen arus kas pada baris kas atau bank) dan mutasi stok di BP Persediaan.
 2. Klik **Unduh backup**.
-3. Di KDMP Akuntansi (unit Sembako): tab **Data** → **Restore - Impor**, pilih berkas data POS, periksa pratinjau, klik **Terapkan impor**. Backup lengkap POS tidak bisa diimpor; itu hanya untuk Restore di POS.
+3. (Perangkat yang sama, PWA: lewati langkah impor berkas; pakai **Jurnalkan ke Akuntansi (perangkat ini)**, lihat bagian Memasang sebagai aplikasi.) Di KDMP Akuntansi (unit Sembako): tab **Data** → **Restore - Impor**, pilih berkas data POS, periksa pratinjau, klik **Terapkan impor**. Backup lengkap POS tidak bisa diimpor; itu hanya untuk Restore di POS.
 
 ## 5. Aplikasi USP
 
@@ -186,7 +203,7 @@ Salah catat: klik **Balik** pada transaksi, isi alasan. Pembalik dicatat tanggal
 
 1. Tab **Pertukaran** → **Backup untuk dibagikan**: semua hari bertransaksi dalam bulan template harus sudah ditutup kasnya, lalu klik **Pratinjau jurnal**. Periksa tabelnya (bisa disalin ke Excel atau diunduh sebagai CSV), lalu klik **Buat berkas untuk Akuntansi** (jurnal saja, tanpa data per anggota). Berkas baru dicatat sebagai batch saat tombol itu ditekan, bukan saat pratinjau dibuka. Isi pratinjau juga cukup untuk diketik manual di tab Jurnal KDMP Akuntansi.
 2. Tab **Pertukaran** → **Unduh backup lengkap** (terenkripsi) sebagai cadangan. Berkas ini tidak untuk diimpor KDMP Akuntansi.
-3. Di KDMP Akuntansi (unit USP): tab **Data** → **Restore - Impor**, pilih berkas dari langkah 1, periksa pratinjau, klik **Terapkan impor**.
+3. (Perangkat yang sama, PWA: pakai **Jurnalkan ke Akuntansi (perangkat ini)** di pratinjau jurnal, lihat bagian Memasang sebagai aplikasi.) Di KDMP Akuntansi (unit USP): tab **Data** → **Restore - Impor**, pilih berkas dari langkah 1, periksa pratinjau, klik **Terapkan impor**.
 
 Tab **Laporan** memuat rekap simpanan, pinjaman aktif, dan daftar tunggakan.
 
