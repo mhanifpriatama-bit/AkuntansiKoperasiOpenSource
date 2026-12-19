@@ -66,12 +66,12 @@
   var PROFIL = {
     sembako: { nama: 'Unit Sembako', menu: [
       { id: 'pos', judul: 'POS Sembako', ket: 'Kasir: penjualan, pembelian, stok', berkas: 'kdmp-pos-sembako.html' },
-      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit Sembako. Pilih Masuk sebagai unit Sembako.', berkas: 'kdmp-akuntansi.html' }] },
+      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit Sembako. Unit terisi otomatis, cukup masukkan sandi.', berkas: 'kdmp-akuntansi.html', buka: 'kdmp-akuntansi.html?unit=Sembako' }] },
     usp: { nama: 'Unit USP', menu: [
       { id: 'usp', judul: 'USP', ket: 'Anggota, simpanan, pinjaman, kas', berkas: 'kdmp-usp.html' },
-      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit USP. Pilih Masuk sebagai unit USP.', berkas: 'kdmp-akuntansi.html' }] },
+      { id: 'jurnal', judul: 'Jurnal (KDMP Akuntansi)', ket: 'Pembukuan unit USP. Unit terisi otomatis, cukup masukkan sandi.', berkas: 'kdmp-akuntansi.html', buka: 'kdmp-akuntansi.html?unit=USP' }] },
     bendahara: { nama: 'Bendahara', menu: [
-      { id: 'admin', judul: 'Admin Konsolidasi', ket: 'KDMP Akuntansi. Pilih Masuk sebagai Konsolidasi (Admin).', berkas: 'kdmp-akuntansi.html' }] }
+      { id: 'admin', judul: 'Admin Konsolidasi', ket: 'KDMP Akuntansi, Konsolidasi (Admin) terisi otomatis, cukup masukkan sandi.', berkas: 'kdmp-akuntansi.html', buka: 'kdmp-akuntansi.html?unit=KONSOL' }] }
   };
   var $ = function (s) { return document.querySelector(s); };
 
@@ -88,7 +88,7 @@
     var pf = PROFIL[p];
     $('#sub').textContent = 'Perangkat: ' + pf.nama;
     $('#daftar').innerHTML = pf.menu.map(function (m) {
-      return '<a class="tbl" href="' + m.berkas + '" data-id="' + m.id + '"><b>' + esc(m.judul) + '</b><span>' + esc(m.ket) + '</span></a>';
+      return '<a class="tbl" href="' + (m.buka || m.berkas) + '" data-id="' + m.id + '"><b>' + esc(m.judul) + '</b><span>' + esc(m.ket) + '</span></a>';
     }).join('');
     simpanOffline(pf);
     status();

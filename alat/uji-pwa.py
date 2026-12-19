@@ -1,12 +1,13 @@
 # Uji PWA di Chrome tanpa tampilan (server lokal): python3 -I alat/uji-pwa.py
+import socketserver; socketserver.TCPServer.allow_reuse_address=True
 import sys, threading, http.server, socketserver, functools
 from playwright.sync_api import sync_playwright
 import os
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public')
 H=functools.partial(http.server.SimpleHTTPRequestHandler, directory=R)
 H.log_message=lambda *a: None
-srv=socketserver.TCPServer(('127.0.0.1',8765),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
-U='http://127.0.0.1:8765/'
+srv=socketserver.TCPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
+U='http://127.0.0.1:%d/'%srv.server_address[1]
 err=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
@@ -33,6 +34,14 @@ with sync_playwright() as p:
     pg.goto(U+'kdmp-akuntansi.html'); pg.wait_for_timeout(800)
     assert pg.content().count('Akuntansi')>0
     c.set_offline(False)
+    # menu Jurnal membuka Akuntansi dengan unit terisi otomatis (profil USP)
+    pg.goto(U+'aplikasi.html'); pg.wait_for_selector('#daftar a')
+    h=pg.locator('#daftar a[data-id=jurnal]').get_attribute('href'); assert h.endswith('?unit=USP'),h
+    pg.click('#daftar a[data-id=jurnal]'); pg.wait_for_selector('#ov')
+    pg.evaluate("['Admin','USP','Sembako'].forEach(function(u){document.getElementById('p_'+u).value='rahasia123'}); document.querySelector('[data-aksi=\"sesi.setup\"]').click()")
+    pg.wait_for_selector('#lu', timeout=15000); assert pg.input_value('#lu')=='USP', pg.input_value('#lu')
+    pg.goto(U+'kdmp-akuntansi.html?unit=KONSOL'); pg.wait_for_selector('#lu'); assert pg.input_value('#lu')=='KONSOL'
+    pg.goto(U+'kdmp-akuntansi.html?unit=ngawur'); pg.wait_for_selector('#lu'); assert pg.input_value('#lu') not in ('ngawur',)
     # ganti peran: bendahara -> satu menu, sembako -> POS
     pg.goto(U+'aplikasi.html'); pg.once('dialog',lambda d:d.accept()); pg.click('#ganti')
     pg.click('[data-profil=bendahara]')

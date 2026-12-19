@@ -90,6 +90,9 @@
         ' style="color:#1F3864">+ Tambah unit usaha baru</a></p>' +
         TAUTAN_PULIH,
     );
+    // Peluncur PWA membuka ?unit=USP|Sembako|KONSOL: pilihan unit terisi otomatis (hanya mengisi pilihan; sandi tetap wajib).
+    const awal = new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('unit');
+    if (awal && [...UNIT, 'KONSOL'].includes(awal)) $('#lu').value = awal;
     $('#lp').focus();
   }
 
