@@ -53,7 +53,7 @@ Penjualan kredit (piutang pelanggan) mengikuti aturan penjualan biasa: Piutang d
 - Data POS: baris jurnal komisi dan utang masuk `jurnal` seperti biasa (checksum dan keseimbangan tidak berubah). Mutasi stok **tidak memuat** barang titipan.
 - Validasi di Akuntansi: akun 2.1.3.06 dan 4.1.1.02 harus ada di COA unit; bila tidak, galat jelas.
 - Saldo 2.1.3.06 di Buku Besar wajib sama dengan saldo utang penitip menurut POS (pemeriksaan kecocokan seperti saldo kas dan persediaan).
-- Versi: bila `VERSI` dinaikkan, berkas lama ditolak; alternatifnya bidang opsional tanpa naik versi (lihat terbuka).
+- **Keputusan (20 Des 2026): naik versi.** Aplikasi belum dipakai, jadi tidak ada berkas atau perangkat lama yang perlu dijaga. `VERSI` kontrak POS dinaikkan (template dan data); Akuntansi menerima versi baru saja dan menolak versi lama dengan pesan jelas. Tidak ada bidang opsional atau penanda fitur.
 
 ## Uji
 
@@ -66,5 +66,4 @@ Penjualan kredit (piutang pelanggan) mengikuti aturan penjualan biasa: Piutang d
 - Saldo awal utang tiap penitip saat mulai memakai fitur (dari Buku Besar hanya total): diisi manual di POS per penitip dan harus cocok dengan total di template.
 - Komponen arus kas untuk bayar penitip (ASUMSI: sama dengan pembayaran utang usaha; cek daftar komponen).
 - Barang titipan hilang atau rusak: siapa menanggung (pengurus).
-- Naik versi kontrak (v1.2) atau bidang opsional.
 - Penitip yang juga anggota atau pemasok yang sama dengan Utang Usaha biasa: dipisah (ASUMSI).
