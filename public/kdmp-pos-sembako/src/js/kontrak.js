@@ -37,7 +37,7 @@
   /** Barang yang dibuat di POS dan belum ada di template. */
   const barangBaru = (S) =>
     S.barang
-      .filter((b) => b.k && !(S.tpl.barang || []).some((x) => x.k === b.k))
+      .filter((b) => b.k && !b.titipan && !(S.tpl.barang || []).some((x) => x.k === b.k))
       .map((b) => ({ k: b.k, n: b.n, akun: b.akun }));
 
   /**
