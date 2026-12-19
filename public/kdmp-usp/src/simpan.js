@@ -79,6 +79,19 @@
     async tulis(k, data) {
       await taruh(await enkripsi(k, data));
     },
+    /** Menghapus seluruh data tersimpan di browser ini (reset). Tidak bisa dibatalkan. */
+    async hapus() {
+      const db = await buka();
+      return new Promise((ok, no) => {
+        const t = db.transaction(TOKO, 'readwrite');
+        t.objectStore(TOKO).clear();
+        t.oncomplete = () => {
+          db.close();
+          ok();
+        };
+        t.onerror = () => no(t.error);
+      });
+    },
     /** Kunci baru dari sandi dengan garam acak (untuk uji dan pembuatan kunci tanpa menyentuh penyimpanan). */
     kunciBaru: (sandi) => kunci(sandi, crypto.getRandomValues(new Uint8Array(16))),
     /** Enkripsi satu objek dengan kunci yang sudah ada (garam sama; iv baru). Untuk bagian sensitif berkas kdmp-db. */

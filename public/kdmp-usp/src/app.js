@@ -707,6 +707,7 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     const P = D().param;
     return `<div class=k data-f><h4>Parameter</h4><div class=baris>${inp('Provisi (% dari pokok)', 'provisiPersen', P.provisiPersen, 'number', 'step=0.01 min=0')}${inp('Dana CRK (% dari pokok)', 'crkPersen', P.crkPersen, 'number', 'step=0.01 min=0')}${inp('Jasa bawaan per bulan (%)', 'suku', P.sukuBawaan * 100, 'number', 'step=0.01 min=0')}<label>Denda<select name=dendaMode><option value="" ${!P.denda ? 'selected' : ''}>Tidak ada (nol)</option><option value=tetap ${P.denda && P.denda.mode === 'tetap' ? 'selected' : ''}>Nominal tetap</option><option value=persen ${P.denda && P.denda.mode === 'persen' ? 'selected' : ''}>Persen per hari dari tunggakan</option></select></label>${inp('Nilai denda (Rp atau %)', 'dendaNilai', P.denda ? (P.denda.mode === 'persen' ? P.denda.nilai * 100 : P.denda.nilai) : 0, 'number', 'step=0.01 min=0')}<label>Pembagian angsuran<select name=bagiAngsuran><option value=otomatis ${P.bagiAngsuran !== 'isian' ? 'selected' : ''}>Otomatis: jasa dulu, lalu pokok</option><option value=isian ${P.bagiAngsuran === 'isian' ? 'selected' : ''}>Mengikuti isian slip (pokok dan jasa diketik)</option></select></label><label>Anggota tidak aktif boleh bertransaksi <input type=checkbox name=izin ${P.izinkanTidakAktif ? 'checked' : ''}></label><button class=p data-a=param>Simpan parameter</button></div><p class=c>Denda bernilai nol sampai pengurus menetapkan kebijakannya. SIMAPAN bisa disetor dan ditarik lewat slip; potongan otomatis saat pencairan belum ada karena aturannya belum dipastikan.</p></div>
     <div class=k><h4>Cadangan</h4><p class=c>Backup, restore, dan impor dari aplikasi lain ada di tab Pertukaran.</p></div>
+    <div class=k><h4>Reset aplikasi</h4><p class=c>Menghapus <b>semua data USP</b> di browser ini dan kembali ke layar awal. Tidak bisa dibatalkan. Unduh backup di tab Pertukaran lebih dulu bila data masih dibutuhkan. Anda akan diminta mengetik HAPUS.</p><button type=button data-a=reset style="color:var(--m);border-color:var(--m)">Reset dan hapus semua data</button></div>
     <div class=k><h4>Log audit (50 terakhir)</h4><table><tr>${kolom(['Waktu', 'Oleh', 'Aksi', 'Rincian'])}</tr>${D()
       .audit.slice(-50)
       .reverse()
@@ -923,6 +924,23 @@ ${buka.length ? `<p class=no>Kas belum ditutup pada: ${buka.join(', ')}. Tutup k
     },
     kartu(el) {
       ubahKartu(el, 'kecil');
+    },
+    /** Reset: hapus semua data di browser ini setelah pengguna mengetik HAPUS. */
+    async reset() {
+      const k = prompt(
+        'RESET: semua data USP di browser ini (anggota, simpanan, pinjaman, transaksi, pengaturan) akan DIHAPUS dan tidak bisa dikembalikan.\n\nUnduh backup dulu di tab Pertukaran bila data masih dibutuhkan.\n\nKetik HAPUS (huruf besar) untuk melanjutkan:',
+      );
+      if (k === null) return;
+      if (k.trim() !== 'HAPUS') return pesan('Reset dibatalkan: kata yang diketik bukan HAPUS.', true);
+      try {
+        await SIMPAN.hapus();
+      } catch (e) {
+        return pesan('Gagal menghapus data: ' + e.message, true);
+      }
+      tutupSlip();
+      Object.assign(S, { data: null, k: null, tab: 'Slip', aid: null, cari: '', kasir: '', tglKas: null, impor: {}, kartu: null });
+      await layarMasuk();
+      pesan('Semua data sudah dihapus. Buat kata sandi baru untuk mulai lagi.');
     },
     async buat(el) {
       const f = ambil(el);

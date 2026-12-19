@@ -150,6 +150,8 @@ Peran dengan kata sandi terpisah belum ada: semua petugas memakai satu kata sand
 2. Di KDMP Akuntansi (unit USP): pilih periode bulan yang akan dicatat, tab **Data** → **Backup (.json)**. Template USP ikut di dalam backup itu.
 3. Di USP: tab **Pertukaran** → **Impor dari aplikasi lain**, pilih backup KDMP Akuntansi tadi.
 4. Tab **Pengaturan**: periksa provisi, Dana CRK, jasa bawaan, dan denda, lalu **Simpan parameter**. Nilainya mengikuti keputusan pengurus.
+
+**Reset USP.** Untuk memulai dari nol (mis. setelah uji coba), buka tab **Pengaturan**, buka kartu **Reset aplikasi**, klik **Reset dan hapus semua data**, lalu ketik **HAPUS** (huruf besar) di dialog. Semua data USP di browser itu terhapus dan tidak bisa dikembalikan, dan aplikasi kembali ke layar membuat kata sandi baru. Unduh backup di tab Pertukaran lebih dulu bila data masih dibutuhkan.
 5. Tab **Anggota**: isi nomor, nama, dan data lain, klik **Daftarkan**. **Nomor anggota tidak bisa diubah.** Agar pelanggan POS tertaut ke anggota: di USP tab **Pertukaran** → **Unduh daftar anggota untuk POS** (hanya nomor, nama, status), lalu di POS **Impor dari aplikasi lain** dan pilih berkas itu. POS menautkan otomatis pelanggan yang nomor anggotanya sama; sisanya dipilih manual di tab Master.
 
 ### Simpanan dan angsuran (menu Slip, dua formulir yang bawaannya mengecil; isi kolom nama dengan scan barcode atau nomor anggota, bisa autocomplete)
