@@ -24,7 +24,7 @@ Selain berkas HTML, ketiga aplikasi bisa dipasang sebagai satu aplikasi dari ala
 1. Saat pertama dibuka, pilih **peran perangkat** (sekali): **Unit Sembako** (POS, Jurnal), **Unit USP** (USP, Jurnal), atau **Bendahara** (Admin Konsolidasi). Peran menentukan menu dan berkas yang disimpan untuk offline. Peran bisa diganti dengan **Ganti peran perangkat**; data aplikasi tidak terhapus. Peran bukan pengaman: kata sandi tetap di aplikasi.
 2. Tunggu tulisan **Siap dipakai offline**, lalu pakai tanpa internet. Saat online, versi terbaru dipakai otomatis.
 3. **Pasang dulu, baru isi data.** Data di tab browser biasa dan di aplikasi terpasang bisa terpisah, dan data dari berkas HTML lokal tidak terbaca di alamat web. Pindahkan lewat backup bila perlu.
-4. Menu **Jurnal** dan **Admin Konsolidasi** sama-sama membuka KDMP Akuntansi; pilih **Masuk sebagai** unit yang sesuai.
+4. Menu **Jurnal** dan **Admin Konsolidasi** sama-sama membuka KDMP Akuntansi. Pilihan **Masuk sebagai** terisi otomatis sesuai peran (Sembako, USP, atau Konsolidasi); tinggal memasukkan sandi.
 
 **Satu perangkat (PWA):** POS dan USP bisa menyerahkan jurnal ke Akuntansi tanpa berkas.
 
