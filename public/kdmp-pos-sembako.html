@@ -3834,7 +3834,8 @@ ${baru.length ? `<h4>Barang baru (belum ada di template Akuntansi)</h4>${PRA.htm
 <p>${J.length} baris jurnal, ${M.length} mutasi stok. Total debit ${rp(J.reduce((s, r) => s + r.db, 0))}, kredit ${rp(J.reduce((s, r) => s + r.kr, 0))}.</p>
 ${J.length || M.length ? pratinjauPos(S, J, M) : ''}
 ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
-<button class=p data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh jurnal-pos (kirim ke Akuntansi)</button>
+${/^https?:$/.test(location.protocol) ? `<button class=p data-a="x.serah" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Jurnalkan ke Akuntansi (perangkat ini)</button> ` : ''}<button ${/^https?:$/.test(location.protocol) ? '' : 'class=p '}data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh jurnal-pos (kirim ke Akuntansi)</button>
+${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akuntansi</b> membuka KDMP Akuntansi di perangkat ini dengan data siap ditinjau dan diimpor (unit Sembako, login dulu). Tombol Unduh dipakai bila Akuntansi ada di perangkat lain.</p>' : ''}
 <p class=c>Berkas <b>jurnal-pos-….json</b> diimpor di KDMP Akuntansi unit Sembako: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;
     }
     const ac = S.acuan && S.acuan.akuntansi;
@@ -3915,12 +3916,13 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
     U.toast('Template diimpor');
     U.render();
   };
-  A['x.ekspor'] = async () => {
+  /** Menyusun data kontrak POS untuk rentang di form ekspor dan mencatatnya sebagai terkirim (S.kirim). Null bila gagal (toast sudah tampil). */
+  const susunPos = async () => {
     const S = U.s(),
       f = F.ekspor,
       H = U.hasil();
-    if (H.galat.length) return U.toast('Perbaiki galat dulu.', true);
-    if (f.dari > f.sampai) return U.toast('Rentang tanggal terbalik.', true);
+    if (H.galat.length) return U.toast('Perbaiki galat dulu.', true), null;
+    if (f.dari > f.sampai) return U.toast('Rentang tanggal terbalik.', true), null;
     const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
     const pos = await POS.kontrak.bangunData(S, H, {
       dari: f.dari,
@@ -3928,14 +3930,51 @@ ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.ma
       idBatch: id,
       now: new Date().toISOString(),
     });
+    return { pos, id, f };
+  };
+  const catatKirim = (id, f) => {
+    const S = U.s();
+    S.kirim = (S.kirim || []).filter((k) => !(k.dari === f.dari && k.sampai === f.sampai));
+    S.kirim.push({ id, dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
+    simpan();
+  };
+  A['x.ekspor'] = async () => {
+    const S = U.s(),
+      h = await susunPos();
+    if (!h) return;
+    const { pos, id, f } = h;
     // Bagian ringkasan.pos (turunan, internal): berkas kdmp-db berisi data kontrak POS apa adanya.
     const bagian = await DBS.bangunBagian({ nama: 'ringkasan.pos', rev: S.rev | 0, rentang: pos.periode, isi: pos });
     const b = await DBS.bangunBerkas({ app: DBS.APP.pos, perangkat: idPerangkat(), bagian: [bagian] });
     unduh('jurnal-pos-' + namaRentang(f.dari, f.sampai) + '.json', JSON.stringify(b));
-    S.kirim = (S.kirim || []).filter((k) => !(k.dari === f.dari && k.sampai === f.sampai));
-    S.kirim.push({ id, dari: f.dari, sampai: f.sampai, waktu: new Date().toISOString() });
-    simpan();
+    catatKirim(id, f);
     U.toast('jurnal-pos diunduh, kirim ke Akuntansi (' + pos.jurnal.length + ' jurnal, ' + pos.mutasiStok.length + ' mutasi)');
+  };
+  /**
+   * Menyerahkan data kontrak POS ke KDMP Akuntansi di perangkat yang sama tanpa berkas: ditaruh di database bersama
+   * (kdmp-serah, satu origin; hanya berlaku bila dibuka lewat alamat web/PWA), lalu Akuntansi dibuka untuk pratinjau dan impor.
+   */
+  A['x.serah'] = async () => {
+    const h = await susunPos();
+    if (!h) return;
+    try {
+      await new Promise((ok, no) => {
+        const r = indexedDB.open('kdmp-serah', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('s');
+        r.onerror = () => no(r.error);
+        r.onsuccess = () => {
+          const t = r.result.transaction('s', 'readwrite');
+          t.objectStore('s').put({ pos: h.pos, waktu: new Date().toISOString() }, 'pos');
+          t.oncomplete = () => (r.result.close(), ok());
+          t.onerror = () => no(t.error);
+        };
+      });
+    } catch (e) {
+      return U.toast('Gagal menyerahkan ke Akuntansi: ' + e.message, true);
+    }
+    catatKirim(h.id, h.f);
+    await POS.simpan.simpanSekarang(U.s()); // tulis dulu: pindah halaman tidak boleh memutus penyimpanan
+    location.href = 'kdmp-akuntansi.html';
   };
   A['x.backup'] = async () => {
     const S = U.s();
