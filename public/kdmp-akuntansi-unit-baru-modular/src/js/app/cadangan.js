@@ -100,6 +100,38 @@
     backup.tandaiSudahBackup();
   }
 
+  /** Mode PWA: aplikasi terpasang dan dibuka lewat alamat web. `?pwa=1` untuk uji. */
+  const modePwa = () =>
+    /^https?:$/.test(location.protocol) &&
+    ((globalThis.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /[?&]pwa=1/.test(location.search));
+
+  /** Template untuk POS di perangkat yang sama tanpa berkas: backup unit ditaruh di database bersama kdmp-serah (kunci 'backup'),
+   *  lalu POS dibuka dan mengambilnya lewat tombol "Ambil template dari Akuntansi". */
+  async function serahTemplatPos() {
+    const app = KDMP.app.state;
+    if (app.data) await KDMP.app.simpan.saatIni();
+    const t = await templatAktif();
+    if (!t.pos) return alert('Unit ini belum bisa mengirim template POS.');
+    const b = await backup.buatBerkas(t, app.unit, await bagianDb());
+    try {
+      await new Promise((ok, no) => {
+        const r = indexedDB.open('kdmp-serah', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('s');
+        r.onerror = () => no(r.error);
+        r.onsuccess = () => {
+          const x = r.result.transaction('s', 'readwrite');
+          x.objectStore('s').put({ isi: b.isi, unit: app.unit, waktu: new Date().toISOString() }, 'backup');
+          x.oncomplete = () => (r.result.close(), ok());
+          x.onerror = () => no(x.error);
+        };
+      });
+    } catch (e) {
+      return alert('Gagal menyerahkan ke POS: ' + e.message);
+    }
+    backup.tandaiSudahBackup();
+    location.href = 'kdmp-pos-sembako.html';
+  }
+
   /** Restore unit (USP/Sembako): hanya mengganti data unit yang sedang login, dari backup unit itu sendiri.
    *  Dibuka dengan sandi unit (sama dengan saat backup dibuat), lalu disimpan ulang dengan kunci perangkat ini.
    *  Unit lain dan titik pulih tidak disentuh; titik pulih baru dibuat dari data sebelum restore. */
@@ -164,11 +196,12 @@
       unduh();
       KDMP.ui.dom.tutupMenu(el);
     },
+    'backup.serahPos': () => serahTemplatPos(),
     'backup.pulihkan': (el) => {
       const f = el.files[0];
       el.value = '';
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
+  KDMP.app.cadangan = { modePwa, unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
 })(globalThis.KDMP);

@@ -144,6 +144,7 @@ POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya.
 
 Hal yang perlu diketahui:
 
+- **Mode PWA (satu perangkat):** bila aplikasi dibuka dari ikon terpasang, template tidak perlu berkas. Di Akuntansi unit Sembako (tab Data) tekan **Kirim template ke POS**, lalu di POS (Sinkron & Backup) tekan **Ambil template dari Akuntansi**. Tombol berkas dilipat di **Lanjutan** dan tetap dipakai untuk kiriman ke Bendahara.
 - **Konsinyasi:** barang titipan punya *harga setor* tetap. Saat terjual, kas masuk penuh, sebesar harga setor menjadi utang kepada penitip, selisihnya menjadi pendapatan komisi. Harga jual di bawah harga setor ditolak. Titipan tidak masuk persediaan; selisih opname titipan ditanggung koperasi. Retur ke penitip tidak dijurnal. Bendahara perlu template dari Akuntansi versi terbaru (kontrak versi 2); berkas lama ditolak.
 - Total pembayaran harus sama dengan total belanja. Catat tunai sebesar total, bukan uang yang diterima sebelum kembalian.
 - Penjualan kredit hanya untuk pelanggan terdaftar. Tanpa nama pelanggan dianggap non-anggota.

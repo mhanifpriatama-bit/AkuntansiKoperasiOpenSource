@@ -6,6 +6,30 @@
   const { A, F, R, u: U } = POS;
   const { esc, rp, qty } = U;
   const simpan = () => POS.simpan.jadwalkan(U.s());
+  /** Mode PWA (aplikasi terpasang, dibuka lewat alamat web): jalur satu perangkat jadi utama, tombol berkas dilipat di "Lanjutan". `?pwa=1` untuk uji. */
+  const PWA = () =>
+    /^https?:$/.test(location.protocol) &&
+    ((globalThis.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /[?&]pwa=1/.test(location.search));
+  const lanjutan = (judul, isi) => (PWA() ? `<details><summary>${judul}</summary>${isi}</details>` : isi);
+  const bukaSerah = () =>
+    new Promise((ok, no) => {
+      const r = indexedDB.open('kdmp-serah', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('s');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+  const bacaSerah = async (kunci) => {
+    const db = await bukaSerah();
+    try {
+      return await new Promise((ok, no) => {
+        const q = db.transaction('s', 'readonly').objectStore('s').get(kunci);
+        q.onsuccess = () => ok(q.result);
+        q.onerror = () => no(q.error);
+      });
+    } finally {
+      db.close();
+    }
+  };
   const unduh = (nama, isi, tipe) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([isi], { type: tipe || 'application/json' }));
@@ -300,7 +324,7 @@ ${baru.length ? `<h4>Barang baru (belum ada di template Akuntansi)</h4>${PRA.htm
       t = S.tpl;
     let h = '<h2>Sinkron &amp; Backup</h2>';
     h += `<div class=card><h3>1. Template dari KDMP Akuntansi</h3><p class=c>Pilih berkas template atau <b>backup-akuntansi-pos-tttt-bb-hh.json</b>, yaitu backup Akuntansi unit Sembako (buat di Akuntansi › unit Sembako › Backup).</p>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
-<label>Impor template: backup-akuntansi-pos (.json)<input type=file accept=.json data-b="x.templat"></label>
+${PWA() ? '<button class=p data-a="x.ambilTpl">Ambil template dari Akuntansi (perangkat ini)</button> <p class=c>Di Akuntansi (unit Sembako), buka tab Data lalu tekan <b>Kirim template ke POS</b> lebih dulu.</p>' : ''}${lanjutan('Lanjutan: dari berkas', '<label>Impor template: backup-akuntansi-pos (.json)<input type=file accept=.json data-b="x.templat"></label>')}
 <p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk KDMP Akuntansi dan dibuang dari POS.</p></div>`;
     if (t) {
       const f = F.ekspor,
@@ -315,7 +339,7 @@ ${baru.length ? `<h4>Barang baru (belum ada di template Akuntansi)</h4>${PRA.htm
 <p>${J.length} baris jurnal, ${M.length} mutasi stok. Total debit ${rp(J.reduce((s, r) => s + r.db, 0))}, kredit ${rp(J.reduce((s, r) => s + r.kr, 0))}.</p>
 ${J.length || M.length ? pratinjauPos(S, J, M) : ''}
 ${H.galat.length ? `<div class=galat><b>Tidak bisa diekspor:</b><ul>${H.galat.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
-${/^https?:$/.test(location.protocol) ? `<button class=p data-a="x.serah" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Jurnalkan ke Akuntansi (perangkat ini)</button> ` : ''}<button ${/^https?:$/.test(location.protocol) ? '' : 'class=p '}data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh jurnal-pos (kirim ke Akuntansi)</button>
+${/^https?:$/.test(location.protocol) ? `<button class=p data-a="x.serah" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Jurnalkan ke Akuntansi (perangkat ini)</button> ` : ''}${lanjutan('Lanjutan: kirim lewat berkas (untuk Bendahara)', `<button ${/^https?:$/.test(location.protocol) ? '' : 'class=p '}data-a="x.ekspor" ${H.galat.length || (!J.length && !M.length) ? 'disabled' : ''}>Unduh jurnal-pos (kirim ke Akuntansi)</button>`)}
 ${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akuntansi</b> membuka KDMP Akuntansi di perangkat ini dengan data siap ditinjau dan diimpor (unit Sembako, login dulu). Tombol Unduh dipakai bila Akuntansi ada di perangkat lain.</p>' : ''}
 <p class=c>Berkas <b>jurnal-pos-….json</b> diimpor di KDMP Akuntansi unit Sembako: tab Data › Impor data POS. Aman diulang: baris POS- pada rentang yang sama diganti.</p></div>`;
     }
@@ -529,6 +553,22 @@ ${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akunt
     const bg = r.berkas.bagian.find((x) => x.nama === 'posting');
     POS.mesin.tandaiPosting(U.s(), bg && bg.isi);
   }
+  /** Template dari Akuntansi di perangkat yang sama: backup unit Sembako yang ditaruh Akuntansi di kdmp-serah (kunci 'backup'). */
+  A['x.ambilTpl'] = async () => {
+    let h;
+    try {
+      h = await bacaSerah('backup');
+    } catch (e) {}
+    if (!h || !h.isi) return U.toast('Belum ada template dari Akuntansi. Di Akuntansi unit Sembako, tab Data, tekan "Kirim template ke POS".', true);
+    const ok = await A['x.imporApp']({ files: [{ text: async () => h.isi }], value: '' });
+    if (ok) {
+      try {
+        const db = await bukaSerah();
+        db.transaction('s', 'readwrite').objectStore('s').delete('backup');
+        db.close();
+      } catch (e) {}
+    }
+  };
   A['x.imporApp'] = async (el) => {
     const berkas = el.files && el.files[0];
     el.value = '';
@@ -556,6 +596,7 @@ ${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akunt
     simpan();
     U.toast('Template dari KDMP Akuntansi diimpor');
     U.render();
+    return true;
   };
   A['x.reset'] = async () => {
     if (!confirm('Hapus SEMUA data POS (transaksi, master, template) di perangkat ini?\nUnduh backup dulu bila perlu.'))
