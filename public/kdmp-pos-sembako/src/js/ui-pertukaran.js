@@ -299,7 +299,7 @@ ${baru.length ? `<h4>Barang baru (belum ada di template Akuntansi)</h4>${PRA.htm
     const S = U.s(),
       t = S.tpl;
     let h = '<h2>Sinkron &amp; Backup</h2>';
-    h += `<div class=card><h3>1. Template dari KDMP Akuntansi</h3><p class=c>Pilih berkas <b>backup-akuntansi-pos-tttt-bb-hh.json</b>, yaitu backup Akuntansi unit Sembako (buat di Akuntansi › unit Sembako › Backup).</p>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
+    h += `<div class=card><h3>1. Template dari KDMP Akuntansi</h3><p class=c>Pilih berkas template atau <b>backup-akuntansi-pos-tttt-bb-hh.json</b>, yaitu backup Akuntansi unit Sembako (buat di Akuntansi › unit Sembako › Backup).</p>${t ? `<p>Template aktif: unit <b>${esc(t.unit)}</b>, periode <b>${t.periode.tahun}-${String(t.periode.bulan).padStart(2, '0')}</b>, stok awal per ${U.tglId(t.posisiStok)} (${(t.stokAwal || []).length} lapisan), metode ${esc(t.metodeHpp)}. <span class=c>ID ${esc(t.idTemplat)}</span></p>` : '<p class=no>Belum ada template.</p>'}
 <label>Impor template: backup-akuntansi-pos (.json)<input type=file accept=.json data-b="x.templat"></label>
 <p class=c>Template baru untuk bulan berikutnya: transaksi sampai tanggal stok awal dianggap sudah masuk KDMP Akuntansi dan dibuang dari POS.</p></div>`;
     if (t) {
@@ -392,6 +392,8 @@ ${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akunt
     } catch (e) {
       return U.toast('Berkas bukan JSON yang valid.', true);
     }
+    // backup Akuntansi (berkas pertukaran) dikenali dan diarahkan ke jalur "Impor dari aplikasi lain"
+    if (t && typeof t === 'object' && t.penanda) return A['x.imporApp']({ files: [berkas], value: '' });
     if (!pasangTemplat(t)) return;
     simpan();
     U.toast('Template diimpor');
