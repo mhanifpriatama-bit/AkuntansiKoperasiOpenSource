@@ -140,7 +140,7 @@ POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya.
 | Bayar utang | Piutang & Utang | Pilih pemasok → isi jumlah dan sumber dana → **Simpan** |
 | Hitung stok | Stok & Opname | Isi stok fisik → **Simpan opname** |
 | Setor ke bank | Kas | Isi jumlah → **Simpan setoran** |
-| Barang titipan (konsinyasi) | Barang → Konsinyasi | Daftarkan penitip → **Terima titipan** (tanpa jurnal) → jual lewat Kasir seperti biasa → **Bayar penitip** kapan saja (boleh sebagian) |
+| Barang titipan (konsinyasi) | Konsinyasi (ikon label harga, di samping Barang) | Daftarkan penitip → **Terima titipan** (tanpa jurnal) → jual lewat Kasir seperti biasa → **Bayar penitip** kapan saja (boleh sebagian) |
 
 Hal yang perlu diketahui:
 
