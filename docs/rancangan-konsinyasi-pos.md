@@ -1,6 +1,6 @@
 # Rancangan konsinyasi (titip jual) di POS Sembako (usulan)
 
-Status: **usulan untuk ditinjau**, belum dikodekan. Keputusan pemilik (20 Des 2026) ditandai **Keputusan**; hal lain yang belum dipastikan ditandai **ASUMSI** atau tercatat di bagian "Masih terbuka".
+Status: **sudah diimplementasikan** (mesin, layar Konsinyasi di POS, kontrak versi 2, uji). Belum ada: ubah/hapus penitip di UI dan uji di perangkat nyata. Keputusan pemilik (20 Des 2026) ditandai **Keputusan**; hal lain yang belum dipastikan ditandai **ASUMSI** atau tercatat di bagian "Masih terbuka".
 
 ## Keputusan
 

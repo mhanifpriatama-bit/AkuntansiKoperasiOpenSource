@@ -29,7 +29,7 @@
   function periksaTemplat(t) {
     if (!t || typeof t !== 'object' || t.app !== 'kdmp-pos-template')
       return 'Bukan berkas template POS (app harus kdmp-pos-template).';
-    if (t.versi !== 1) return 'Versi template ' + t.versi + ' tidak didukung.';
+    if (t.versi !== 2) return 'Versi template ' + t.versi + ' tidak didukung.';
     if (!t.idTemplat || !t.unit || !t.periode || !Array.isArray(t.coa) || !t.pemetaan) return 'Template tidak lengkap.';
     return null;
   }
@@ -66,7 +66,7 @@
       });
     return {
       app: 'kdmp-pos-data',
-      versi: 1,
+      versi: 2,
       idBatch: o.idBatch,
       idTemplat: S.tpl.idTemplat,
       unit: S.tpl.unit,

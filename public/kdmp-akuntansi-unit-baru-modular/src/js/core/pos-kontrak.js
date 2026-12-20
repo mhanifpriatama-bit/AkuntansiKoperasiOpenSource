@@ -14,7 +14,7 @@
 (function (KDMP) {
   'use strict';
   const { kodeAkun, angkaAman, periodeDari } = KDMP.core.format;
-  const VERSI = 1;
+  const VERSI = 2;
   const AWALAN = 'POS-';
   const TOLERANSI = 1;
 

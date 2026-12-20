@@ -45,7 +45,7 @@ const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
       var J=function(no,ak,db,kr,kom){return {d:'2027-01-05',no:no,ak:ak,db:db,kr:kr,ket:'x',kom:kom||''}};
       var jurnal=[J('POS-20270105-JUAL','1.1.1.01 Kas Tunai',1000000,0,'Penerimaan Kas dari Pelayanan kepada Anggota'),J('POS-20270105-JUAL','4.1.1.01 Pendapatan Penjualan Barang Dagangan',0,1000000),J('POS-20270105-JUAL','5.1.1.01 Harga Pokok Penjualan Barang Dagangan',620000,0),J('POS-20270105-JUAL','1.1.4.02 Persediaan Barang dari Bulog',0,620000)];
       var ms=[{d:'2027-01-05',no:'POS-20270105-JUAL',k:'BRS-5KG',j:'Keluar',q:10,h:62000,nilai:620000,ket:''}];
-      var pos={app:'kdmp-pos-data',versi:1,idBatch:'B1',idTemplat:'T1',unit:'Sembako',dibuat:'2027-01-06T07:00:00+07:00',periode:{dari:'2027-01-05',sampai:'2027-01-05'},jurnal:jurnal,mutasiStok:ms,barangBaru:[],kontrol:{jumlahJurnal:4,jumlahMutasi:1,totalDebit:1620000,totalKredit:1620000,saldoAkhir:{'1.1.1.01':1000000,'1.1.4.02':3100000}}};
+      var pos={app:'kdmp-pos-data',versi:2,idBatch:'B1',idTemplat:'T1',unit:'Sembako',dibuat:'2027-01-06T07:00:00+07:00',periode:{dari:'2027-01-05',sampai:'2027-01-05'},jurnal:jurnal,mutasiStok:ms,barangBaru:[],kontrol:{jumlahJurnal:4,jumlahMutasi:1,totalDebit:1620000,totalKredit:1620000,saldoAkhir:{'1.1.1.01':1000000,'1.1.4.02':3100000}}};
       pos.kontrol.checksum=await P.hitungChecksum(jurnal,ms,[]);
       window.__pos=pos; return 'siap';})()`);
     as.strictEqual(hasilSiap, 'siap');
