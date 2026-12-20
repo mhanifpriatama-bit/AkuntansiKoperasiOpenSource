@@ -4263,9 +4263,9 @@ ${/^https?:$/.test(location.protocol) ? '<p class=c>Tombol <b>Jurnalkan ke Akunt
     const totU = Object.values(H.utangPenitip).reduce((s, v) => s + v, 0);
     return `<h2>Konsinyasi (barang titipan)</h2>
 <p class=c>Barang titipan milik penitip: tidak masuk persediaan dan tidak berjurnal saat diterima. Jurnal baru muncul saat terjual (utang kepada penitip sebesar harga setor, selebihnya komisi koperasi).</p>
-<div class=card><h3>Penitip</h3><table><tr><th>Penitip</th><th class=n>Utang saat ini</th><th class=n>Komisi (terjual)</th></tr>
-${P.map((p) => `<tr><td>${esc(p.nama)}</td><td class=n>${rp(H.utangPenitip[p.id] || 0)}</td><td class=n>${rp(H.komisiPenitip[p.id] || 0)}</td></tr>`).join('') || '<tr><td colspan=3 class=c>Belum ada penitip.</td></tr>'}
-<tr><th>Total utang kepada penitip</th><th class=n>${rp(totU)}</th><th></th></tr></table>
+<div class=card><h3>Penitip</h3><table><tr><th>Penitip</th><th class=n>Utang saat ini</th><th class=n>Komisi (terjual)</th><th></th></tr>
+${P.map((p) => `<tr><td>${esc(p.nama)}</td><td class=n>${rp(H.utangPenitip[p.id] || 0)}</td><td class=n>${rp(H.komisiPenitip[p.id] || 0)}</td><td><button class=x data-a="titip.ganti" data-id="${esc(p.id)}">Ganti nama</button> <button class=x data-a="titip.hapusP" data-id="${esc(p.id)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan=4 class=c>Belum ada penitip.</td></tr>'}
+<tr><th>Total utang kepada penitip</th><th class=n>${rp(totU)}</th><th></th><th></th></tr></table>
 <div class=bar><label>Nama penitip baru<input value="${esc(x.nama)}" data-f="titip.nama"></label><button class=x data-a="titip.tambahP">+ Penitip</button></div></div>
 <div class=card><h3>Barang titipan</h3><table><tr><th>Kode</th><th>Nama</th><th>Penitip</th><th class=n>Harga setor</th><th class=n>Harga jual</th><th class=n>Stok</th></tr>
 ${titipan
@@ -4299,6 +4299,29 @@ ${titipan
     if (P.some((p) => p.nama.trim().toLowerCase() === nama.toLowerCase())) return U.toast('Nama penitip sudah ada.', true);
     P.push({ id: POS.mesin.idUnik(), nama, saldoAwal: 0 });
     x.nama = '';
+    simpan();
+    U.render();
+  };
+  A['titip.ganti'] = (el) => {
+    const P = penitipList(),
+      p = P.find((q) => q.id === el.dataset.id);
+    if (!p) return;
+    const nama = (prompt('Nama baru untuk penitip ini:', p.nama) || '').trim();
+    if (!nama || nama === p.nama) return;
+    if (P.some((q) => q !== p && q.nama.trim().toLowerCase() === nama.toLowerCase())) return U.toast('Nama penitip sudah ada.', true);
+    p.nama = nama;
+    simpan();
+    U.render();
+  };
+  A['titip.hapusP'] = (el) => {
+    const S = U.s(),
+      P = penitipList(),
+      p = P.find((q) => q.id === el.dataset.id);
+    if (!p) return;
+    const dipakai = S.barang.some((b) => b.penitip === p.id) || S.tx.some((t) => t.penitip === p.id);
+    if (dipakai) return U.toast('Penitip sudah dipakai barang atau transaksi, tidak bisa dihapus. Ganti nama saja bila perlu.', true);
+    if (!confirm('Hapus penitip ' + p.nama + '?')) return;
+    S.penitip = P.filter((q) => q !== p);
     simpan();
     U.render();
   };
