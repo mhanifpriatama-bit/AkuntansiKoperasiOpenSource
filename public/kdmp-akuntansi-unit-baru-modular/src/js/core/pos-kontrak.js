@@ -61,6 +61,8 @@
         hpp: '5.1.1.01',
         piutang: '1.1.2.01',
         utangUsaha: '2.1.3.01',
+        utangPenitip: '2.1.3.06',
+        komisi: '4.1.1.02',
         selisihOpnameKurang: '6.1.9.12',
         selisihOpnameLebih: '4.1.9.02',
       },

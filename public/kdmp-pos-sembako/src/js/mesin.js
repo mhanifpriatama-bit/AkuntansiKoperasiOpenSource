@@ -13,6 +13,12 @@
  *             (RJUAL/RBELI yang transaksi asalnya sudah dibuang saat ganti template membawa salinannya di `asal`)
  *   OPNAME    {item:[{k,fisik}]}
  *   SETOR     {jumlah}
+ *   TITIP     {penitip, item:[{k,q}]}   terima barang titipan (konsinyasi); tanpa jurnal
+ *   RTITIP    {penitip, item:[{k,q}]}   kembalikan barang titipan tak laku ke penitip; tanpa jurnal
+ *   BAYAR_TITIP {penitip, jumlah, dari:'tunai'|'bank'}   bayar utang kepada penitip
+ * Barang titipan: S.barang[i] = {k, n, titipan:true, penitip:<id S.penitip>, setor:<harga setor per satuan>}. Barang titipan di luar FIFO dan
+ * persediaan; saat terjual: Kas = utang penitip (harga setor) + komisi (selisih). Item JUAL/RJUAL/OPNAME barang titipan boleh membawa `setor`
+ * (harga setor saat transaksi) agar riwayat tidak berubah bila harga setor di master diubah. Rancangan: docs/rancangan-konsinyasi-pos.md.
  */
 (function (POS) {
   'use strict';
@@ -181,6 +187,16 @@
     const galat = [];
     const tx = urutTx(S.tx.filter(aktif));
     const kasAkun = (cara) => (cara === 'bank' ? pem.bank : pem.kasTunai);
+    // Barang titipan (konsinyasi)
+    const barangDi = (k) => S.barang.find((b) => b.k === k);
+    const titip = (k) => !!(barangDi(k) || {}).titipan;
+    const penitipDi = (k) => (barangDi(k) || {}).penitip || '';
+    /** Harga setor satuan: dari baris transaksi bila ada, lalu baris transaksi asal, lalu master barang. */
+    const setorItem = (x, asalItem) =>
+      x.setor !== undefined ? x.setor : asalItem && asalItem.setor !== undefined ? asalItem.setor : (barangDi(x.k) || {}).setor || 0;
+    const adaTitipan = S.tx.some((t) => aktif(t) && ['TITIP', 'RTITIP', 'BAYAR_TITIP'].includes(t.jenis)) || S.tx.some((t) => aktif(t) && (t.item || []).some((x) => titip(x.k)));
+    if (adaTitipan && (!pem.utangPenitip || !pem.komisi))
+      galat.push('Template belum memuat akun Utang kepada Penitip dan Komisi Konsinyasi (pemetaan utangPenitip dan komisi). Minta template baru dari Bendahara.');
     const utangAkun = (id) => {
       const p = S.pemasok.find((x) => x.id === id);
       return (p && p.akun) || pem.utangUsaha;
@@ -211,14 +227,15 @@
     };
     tx.forEach((t) => {
       if (t.jenis === 'BELI')
-        t.item.forEach((x) =>
-          M.push(baris(t.tgl, nomorBeli[t.id], x.k, 'Masuk', x.q, x.h, 'Faktur ' + (t.faktur || ''), null, t)),
-        );
+        t.item.forEach((x) => {
+          if (titip(x.k)) return galat.push('Pembelian ' + t.tgl + ': barang ' + x.k + ' adalah barang titipan, catat lewat Terima titipan.');
+          M.push(baris(t.tgl, nomorBeli[t.id], x.k, 'Masuk', x.q, x.h, 'Faktur ' + (t.faktur || ''), null, t));
+        });
     });
     const perHari = (jenis, f) => {
       const grup = {};
       tx.filter((t) => t.jenis === jenis).forEach((t) =>
-        t.item.forEach((x) => {
+        t.item.filter((x) => !titip(x.k)).forEach((x) => {
           const g = (grup[t.tgl + '|' + x.k] = grup[t.tgl + '|' + x.k] || { d: t.tgl, k: x.k, q: 0, h: 0, n: 0 });
           f(g, x, t);
         }),
@@ -245,6 +262,7 @@
     tx.filter((t) => t.jenis === 'RJUAL').forEach((t) => {
       const asal = asalRetur(tx, t);
       t.item.forEach((x) => {
+        if (titip(x.k)) return;
         const h = !asal ? undefined : asal.hpp ? asal.hpp[x.k] : hppJual[asal.tgl + '|' + x.k];
         if (h === undefined) {
           galat.push('Retur penjualan ' + t.tgl + ': barang ' + x.k + ' tidak ada pada penjualan asal.');
@@ -265,6 +283,7 @@
     const opname = [];
     tx.filter((t) => t.jenis === 'OPNAME').forEach((t) =>
       t.item.forEach((x) => {
+        if (titip(x.k)) return;
         const f = fifo(M.concat(opname), t.tgl).per[x.k] || { q: 0, lapisan: [] };
         const sel = Math.round((x.fisik - f.q) * 1e6) / 1e6;
         x._sistem = f.q;
@@ -298,6 +317,87 @@
     Object.values(gabung).forEach((r) => M.push(r));
     const F = fifo(M);
     F.minus.forEach((k) => galat.push('Stok minus pada barang ' + k + ': penjualan/retur/opname melebihi stok.'));
+
+    // Barang titipan: stok (jumlah) dan utang per penitip, di luar FIFO dan persediaan
+    const utangPenitip = {},
+      komisiPenitip = {},
+      peristiwa = [], // {k, tgl, q}: perubahan stok titipan selain opname
+      opTitip = []; // {tgl, k, nilai}: selisih kurang opname titipan (ditanggung koperasi)
+    (S.penitip || []).forEach((p) => {
+      utangPenitip[p.id] = p.saldoAwal || 0;
+    });
+    const ubahUtang = (id, n) => {
+      if (id) utangPenitip[id] = (utangPenitip[id] || 0) + n;
+    };
+    S.barang
+      .filter((b) => b.titipan)
+      .forEach((b) => {
+        if (!b.penitip || !(S.penitip || []).some((p) => p.id === b.penitip))
+          galat.push('Barang titipan ' + b.k + ': penitip belum dipilih.');
+        if (!(b.setor > 0)) galat.push('Barang titipan ' + b.k + ': harga setor belum diisi.');
+      });
+    tx.forEach((t) => {
+      if (t.jenis === 'TITIP' || t.jenis === 'RTITIP')
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return galat.push((t.jenis === 'TITIP' ? 'Terima' : 'Kembalikan') + ' titipan ' + t.tgl + ': barang ' + x.k + ' bukan barang titipan.');
+          if (penitipDi(x.k) !== t.penitip) galat.push('Titipan ' + t.tgl + ': barang ' + x.k + ' bukan milik penitip yang dipilih.');
+          peristiwa.push({ k: x.k, tgl: t.tgl, q: t.jenis === 'TITIP' ? x.q : -x.q });
+        });
+      if (t.jenis === 'JUAL')
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          const s = setorItem(x);
+          if (x.harga < s) galat.push('Penjualan ' + t.tgl + ': harga jual ' + x.k + ' (' + x.harga + ') di bawah harga setor (' + s + ').');
+          peristiwa.push({ k: x.k, tgl: t.tgl, q: -x.q });
+        });
+      if (t.jenis === 'RJUAL')
+        t.item.forEach((x) => {
+          if (titip(x.k)) peristiwa.push({ k: x.k, tgl: t.tgl, q: x.q });
+        });
+    });
+    const stokTitipPada = (k, tgl) =>
+      peristiwa.filter((e) => e.k === k && e.tgl <= tgl).reduce((a, e) => a + e.q, 0) +
+      opTitip.filter((e) => e.k === k && e.tgl <= tgl).reduce((a, e) => a + e.q, 0);
+    // utang dan opname menurut urutan transaksi
+    tx.forEach((t) => {
+      if (t.jenis === 'JUAL')
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          ubahUtang(penitipDi(x.k), bulat(x.q * setorItem(x)));
+          komisiPenitip[penitipDi(x.k)] = (komisiPenitip[penitipDi(x.k)] || 0) + bulat(x.q * x.harga) - bulat(x.q * setorItem(x));
+        });
+      if (t.jenis === 'RJUAL') {
+        const asal = asalRetur(tx, t);
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          const ai = asal && asal.item.find((y) => y.k === x.k);
+          ubahUtang(penitipDi(x.k), -bulat(x.q * setorItem(x, ai)));
+          komisiPenitip[penitipDi(x.k)] = (komisiPenitip[penitipDi(x.k)] || 0) - (bulat(x.q * hargaRetur(x, asal)) - bulat(x.q * setorItem(x, ai)));
+        });
+      }
+      if (t.jenis === 'BAYAR_TITIP') {
+        ubahUtang(t.penitip, -t.jumlah);
+        if (utangPenitip[t.penitip] < 0)
+          galat.push('Pembayaran penitip ' + t.tgl + ': jumlah ' + t.jumlah + ' melebihi utang kepada penitip.');
+      }
+      if (t.jenis === 'OPNAME')
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          const sistem = stokTitipPada(x.k, t.tgl),
+            sel = Math.round((x.fisik - sistem) * 1e6) / 1e6;
+          x._sistem = sistem;
+          x._selisih = sel;
+          if (Math.abs(sel) < EPS) return;
+          opTitip.push({ k: x.k, tgl: t.tgl, q: sel, nilai: sel < 0 ? bulat(-sel * setorItem(x)) : 0, penitip: penitipDi(x.k) });
+          if (sel < 0) ubahUtang(penitipDi(x.k), bulat(-sel * setorItem(x)));
+        });
+    });
+    const stokTitipan = {};
+    [...new Set(S.barang.filter((b) => b.titipan).map((b) => b.k))].forEach((k) => {
+      const tanggal = [...new Set(peristiwa.filter((e) => e.k === k).map((e) => e.tgl).concat(opTitip.filter((e) => e.k === k).map((e) => e.tgl)))].sort();
+      stokTitipan[k] = stokTitipPada(k, '9999-12-31');
+      if (tanggal.some((d) => stokTitipPada(k, d) < -EPS)) galat.push('Stok titipan minus pada barang ' + k + ': penjualan/retur melebihi barang yang dititipkan.');
+    });
 
     // Nilai akhir tiap mutasi dan keluaran mutasiStok
     const mutasi = M.filter((r) => r.j !== 'Saldo Awal').map((r) => {
@@ -352,10 +452,17 @@
       const ts = tx.filter((t) => t.jenis === 'JUAL' && t.tgl === d);
       const kas = {};
       let piutang = 0,
-        total = 0;
+        total = 0,
+        totTit = 0, // nilai penjualan barang titipan
+        setorTit = 0; // bagian penitip
       ts.forEach((t) => {
         const tot = totalJual(t);
         total += tot;
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          totTit += bulat(x.q * x.harga);
+          setorTit += bulat(x.q * setorItem(x));
+        });
         const ang = anggota(S, t.pelanggan);
         const dibayar = (t.tunai || 0) + (t.bank || 0) + (t.kredit || 0);
         if (dibayar !== tot)
@@ -386,7 +493,9 @@
         }
       });
       J(d, no, pem.piutang, piutang, 0, 'Penjualan kredit');
-      J(d, no, pem.penjualan, 0, total, 'Penjualan harian');
+      J(d, no, pem.penjualan, 0, total - totTit, 'Penjualan harian');
+      J(d, no, pem.utangPenitip, 0, setorTit, 'Utang kepada penitip (barang titipan terjual)');
+      J(d, no, pem.komisi, 0, totTit - setorTit, 'Komisi konsinyasi');
       const per = perAkunPersediaan(nilaiHari(d, 'JUAL', 'Keluar'));
       J(
         d,
@@ -463,18 +572,27 @@
       const no = 'POS-' + tglNo(d) + '-RJUAL';
       const kas = {};
       let piutang = 0,
-        total = 0;
+        total = 0,
+        totTit = 0,
+        setorTit = 0;
       tx.filter((t) => t.jenis === 'RJUAL' && t.tgl === d).forEach((t) => {
         const asal = asalRetur(tx, t);
         const nilai = nilaiRjual(t, asal);
         total += nilai;
+        t.item.forEach((x) => {
+          if (!titip(x.k)) return;
+          totTit += bulat(x.q * hargaRetur(x, asal));
+          setorTit += bulat(x.q * setorItem(x, asal && asal.item.find((y) => y.k === x.k)));
+        });
         if (t.cara === 'piutang') piutang += nilai;
         else {
           const kk = t.cara + '|' + (anggota(S, asal && asal.pelanggan) ? 'a' : 'n');
           kas[kk] = (kas[kk] || 0) + nilai;
         }
       });
-      J(d, no, pem.penjualan, total, 0, 'Retur penjualan');
+      J(d, no, pem.penjualan, total - totTit, 0, 'Retur penjualan');
+      J(d, no, pem.utangPenitip, setorTit, 0, 'Retur penjualan barang titipan');
+      J(d, no, pem.komisi, totTit - setorTit, 0, 'Retur komisi konsinyasi');
       const per = perAkunPersediaan(nilaiHari(d, 'RJUAL', 'Masuk'));
       per.forEach(([ak, v]) => J(d, no, ak, v, 0, 'Barang retur kembali ke stok'));
       ['tunai|a', 'tunai|n', 'bank|a', 'bank|n'].forEach((kk) => {
@@ -529,6 +647,27 @@
       const tot = tx.filter((t) => t.jenis === 'SETOR' && t.tgl === d).reduce((s, t) => s + t.jumlah, 0);
       J(d, no, pem.bank, tot, 0, 'Setoran kas ke bank');
       J(d, no, pem.kasTunai, 0, tot, 'Setoran kas ke bank');
+    });
+
+    hari('BAYAR_TITIP').forEach((d) => {
+      const no = 'POS-' + tglNo(d) + '-BAYARTITIP';
+      const kas = {};
+      let tot = 0;
+      tx.filter((t) => t.jenis === 'BAYAR_TITIP' && t.tgl === d).forEach((t) => {
+        kas[t.dari] = (kas[t.dari] || 0) + t.jumlah;
+        tot += t.jumlah;
+      });
+      J(d, no, pem.utangPenitip, tot, 0, 'Pembayaran kepada penitip');
+      Object.keys(kas)
+        .sort()
+        .forEach((c) => J(d, no, kasAkun(c), 0, kas[c], 'Pembayaran kepada penitip'));
+    });
+
+    [...new Set(opTitip.filter((e) => e.nilai > 0).map((e) => e.tgl))].forEach((d) => {
+      const no = 'POS-' + tglNo(d) + '-OPTITIP';
+      const tot = opTitip.filter((e) => e.tgl === d).reduce((a, e) => a + e.nilai, 0);
+      J(d, no, pem.selisihOpnameKurang, tot, 0, 'Selisih stok titipan kurang (ditanggung koperasi)');
+      J(d, no, pem.utangPenitip, 0, tot, 'Selisih stok titipan kurang (ditanggung koperasi)');
     });
 
     // Pemeriksaan keseimbangan tiap No Bukti
@@ -617,6 +756,9 @@
       pihakPada,
       piutang,
       utang,
+      stokTitipan,
+      utangPenitip,
+      komisiPenitip,
       tx,
     };
   }

@@ -143,8 +143,10 @@ ${isiBarang && POS.kamera.tersedia() ? '<button class=x data-a="kasir.kamera">Ka
     return true;
   };
   const stokCukup = (kode, q) => {
-    const ada = U.hasil().stokTersedia(kode, U.hariIni()),
-      nama = (U.barang(kode) || {}).n;
+    const H = U.hasil(),
+      brg = U.barang(kode) || {},
+      ada = brg.titipan ? H.stokTitipan[kode] || 0 : H.stokTersedia(kode, U.hariIni()),
+      nama = brg.n;
     if (q <= ada + 1e-9) return true;
     f().peringatan = ada <= 1e-9 ? 'Stok ' + nama + ' habis (0).' : 'Stok ' + nama + ' tinggal ' + qty(ada) + '.';
     U.toast(f().peringatan, true);
@@ -157,7 +159,7 @@ ${isiBarang && POS.kamera.tersedia() ? '<button class=x data-a="kasir.kamera">Ka
     const jadi = (i < 0 ? 0 : k.item[i].q) + q;
     k.peringatan = '';
     if (stokCukup(b.k, jadi)) {
-      if (i < 0) k.item.push({ k: b.k, q, harga: b.harga });
+      if (i < 0) k.item.push(b.titipan ? { k: b.k, q, harga: b.harga, setor: b.setor } : { k: b.k, q, harga: b.harga });
       else k.item[i].q = jadi;
       k.sel = i;
     }

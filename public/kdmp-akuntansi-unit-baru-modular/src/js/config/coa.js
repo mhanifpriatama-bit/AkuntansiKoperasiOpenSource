@@ -67,6 +67,7 @@ KDMP.config.coa=[
   ["2.1.3.03","Utang ke RNI","Kredit"],
   ["2.1.3.04","Utang ke UMKM","Kredit"],
   ["2.1.3.05","Utang ke PT Otsuka","Kredit"],
+  ["2.1.3.06","Utang kepada Penitip (Konsinyasi)","Kredit"],
   ["2.1.4.02","PPh 21","Kredit"],
   ["2.1.4.05","Utang Pajak SHU","Kredit"],
   ["2.1.5.01","Utang Gaji dan Tunjangan","Kredit"],

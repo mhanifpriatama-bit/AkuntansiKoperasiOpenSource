@@ -149,7 +149,7 @@
   // gabung = semua formulir kelompok ditampilkan berurutan dalam satu halaman.
   const GRUP = [
     { nama: 'Penjualan', utama: 'Kasir', bawah: ['Retur Penjualan'] },
-    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname'] },
+    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname', 'Konsinyasi'] },
     { nama: 'Keuangan', utama: 'Keuangan', gabung: ['Piutang & Utang', 'Kas & Setoran', 'Riwayat Transaksi'] },
     { nama: 'Pengaturan', utama: 'Pengaturan', gabung: ['Data Master', 'Sinkron & Backup'] },
   ];
