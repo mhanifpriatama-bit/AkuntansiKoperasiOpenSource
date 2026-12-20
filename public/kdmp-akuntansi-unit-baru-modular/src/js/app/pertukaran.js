@@ -18,7 +18,11 @@
 
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
-    return `<h4>Backup dan Restore - Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label></div>
+    const pwa = KDMP.app.cadangan.modePwa();
+    const serahPos = pwa && !app.konsol && kotakUnit.includes('posbox') ? `<button class=p ${klik('backup.serahPos')}>Kirim template ke POS (perangkat ini)</button> ` : '';
+    // Mode PWA: jalur satu perangkat jadi utama; Restore - Impor lewat berkas dilipat di "Lanjutan".
+    const restoreImpor = `<label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label>`;
+    return `<h4>Backup dan Restore - Impor</h4><div class=bar>${serahPos}<button class=p ${klik('backup.unduh')}>Backup (.json)</button>${pwa ? '' : restoreImpor}</div>${pwa ? `<details><summary>Lanjutan: Restore - Impor lewat berkas</summary><div class=bar>${restoreImpor}</div></details>` : ''}
 <p class=c>Nama berkas backup: <b>backup-akuntansi-usp-tttt-bb-hh.json</b> (unit USP) atau <b>backup-akuntansi-pos-…</b> (unit Sembako). Berkas ini juga menjadi <b>template</b> untuk aplikasi USP/POS. Pilih backup unit ini untuk Restore, atau <b>jurnal-usp-…json</b> / <b>jurnal-pos-…json</b> untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
   }
 
