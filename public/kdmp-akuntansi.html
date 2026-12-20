@@ -5203,6 +5203,38 @@ KDMP.config.konsolidasi={
     backup.tandaiSudahBackup();
   }
 
+  /** Mode PWA: aplikasi terpasang dan dibuka lewat alamat web. `?pwa=1` untuk uji. */
+  const modePwa = () =>
+    /^https?:$/.test(location.protocol) &&
+    ((globalThis.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /[?&]pwa=1/.test(location.search));
+
+  /** Template untuk POS di perangkat yang sama tanpa berkas: backup unit ditaruh di database bersama kdmp-serah (kunci 'backup'),
+   *  lalu POS dibuka dan mengambilnya lewat tombol "Ambil template dari Akuntansi". */
+  async function serahTemplatPos() {
+    const app = KDMP.app.state;
+    if (app.data) await KDMP.app.simpan.saatIni();
+    const t = await templatAktif();
+    if (!t.pos) return alert('Unit ini belum bisa mengirim template POS.');
+    const b = await backup.buatBerkas(t, app.unit, await bagianDb());
+    try {
+      await new Promise((ok, no) => {
+        const r = indexedDB.open('kdmp-serah', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('s');
+        r.onerror = () => no(r.error);
+        r.onsuccess = () => {
+          const x = r.result.transaction('s', 'readwrite');
+          x.objectStore('s').put({ isi: b.isi, unit: app.unit, waktu: new Date().toISOString() }, 'backup');
+          x.oncomplete = () => (r.result.close(), ok());
+          x.onerror = () => no(x.error);
+        };
+      });
+    } catch (e) {
+      return alert('Gagal menyerahkan ke POS: ' + e.message);
+    }
+    backup.tandaiSudahBackup();
+    location.href = 'kdmp-pos-sembako.html';
+  }
+
   /** Restore unit (USP/Sembako): hanya mengganti data unit yang sedang login, dari backup unit itu sendiri.
    *  Dibuka dengan sandi unit (sama dengan saat backup dibuat), lalu disimpan ulang dengan kunci perangkat ini.
    *  Unit lain dan titik pulih tidak disentuh; titik pulih baru dibuat dari data sebelum restore. */
@@ -5267,13 +5299,14 @@ KDMP.config.konsolidasi={
       unduh();
       KDMP.ui.dom.tutupMenu(el);
     },
+    'backup.serahPos': () => serahTemplatPos(),
     'backup.pulihkan': (el) => {
       const f = el.files[0];
       el.value = '';
       pulihDariBerkas(f);
     },
   });
-  KDMP.app.cadangan = { unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
+  KDMP.app.cadangan = { modePwa, unduh, pulihDariBerkas, pulihUnit, templatAdmin, bagianDb };
 })(globalThis.KDMP);
 
 </script>
@@ -6135,7 +6168,11 @@ KDMP.config.konsolidasi={
 
   function html() {
     const kotakUnit = app.konsol ? '' : KDMP.app.imporPos.html() + KDMP.app.imporUsp.html();
-    return `<h4>Backup dan Restore - Impor</h4><div class=bar><button class=p ${klik('backup.unduh')}>Backup (.json)</button><label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label></div>
+    const pwa = KDMP.app.cadangan.modePwa();
+    const serahPos = pwa && !app.konsol && kotakUnit.includes('posbox') ? `<button class=p ${klik('backup.serahPos')}>Kirim template ke POS (perangkat ini)</button> ` : '';
+    // Mode PWA: jalur satu perangkat jadi utama; Restore - Impor lewat berkas dilipat di "Lanjutan".
+    const restoreImpor = `<label>Restore - Impor <input type=file accept=.json ${ubah('pertukaran.restoreImpor')}></label>`;
+    return `<h4>Backup dan Restore - Impor</h4><div class=bar>${serahPos}<button class=p ${klik('backup.unduh')}>Backup (.json)</button>${pwa ? '' : restoreImpor}</div>${pwa ? `<details><summary>Lanjutan: Restore - Impor lewat berkas</summary><div class=bar>${restoreImpor}</div></details>` : ''}
 <p class=c>Nama berkas backup: <b>backup-akuntansi-usp-tttt-bb-hh.json</b> (unit USP) atau <b>backup-akuntansi-pos-…</b> (unit Sembako). Berkas ini juga menjadi <b>template</b> untuk aplikasi USP/POS. Pilih backup unit ini untuk Restore, atau <b>jurnal-usp-…json</b> / <b>jurnal-pos-…json</b> untuk impor transaksi. ${app.konsol ? 'Backup Admin memuat seluruh database; Restore mengganti database Admin.' : 'Restore hanya menerima backup unit ini; impor POS/USP memasukkan transaksi ke unit yang sedang dibuka.'} Impor aman diulang: baris <b>POS-</b>/<b>USP-</b> pada rentang yang sama diganti.</p><div id=imporbox></div>${kotakUnit}`;
   }
 
