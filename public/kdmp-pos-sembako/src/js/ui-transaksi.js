@@ -185,10 +185,10 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
     let tn = 0;
     const baris = S.barang
       .map((b) => {
-        const r = H.stok[b.k] || { q: 0, lapisan: [] };
-        const nilai = r.lapisan.reduce((s, l) => s + l.q * l.h, 0);
-        tn += nilai;
-        return `<tr><td>${esc(b.k)}</td><td>${esc(b.n)}</td><td class=n>${qty(r.q)}</td><td class=n>${rp(nilai)}</td><td class=c>${r.lapisan.length} lapisan</td><td><input class="n s" value="${f.fisik[b.k.replace(/\./g, '_')] === undefined ? '' : f.fisik[b.k.replace(/\./g, '_')]}" data-f="opname.fisik.${b.k.replace(/\./g, '_')}" data-t=num></td></tr>`;
+        const r = b.titipan ? { q: H.stokTitipan[b.k] || 0, lapisan: [] } : H.stok[b.k] || { q: 0, lapisan: [] };
+        const nilai = b.titipan ? r.q * (b.setor || 0) : r.lapisan.reduce((s, l) => s + l.q * l.h, 0);
+        if (!b.titipan) tn += nilai;
+        return `<tr><td>${esc(b.k)}</td><td>${esc(b.n)}</td><td class=n>${qty(r.q)}</td><td class=n>${rp(nilai)}</td><td class=c>${b.titipan ? "titipan (di luar persediaan)" : r.lapisan.length + " lapisan"}</td><td><input class="n s" value="${f.fisik[b.k.replace(/\./g, '_')] === undefined ? '' : f.fisik[b.k.replace(/\./g, '_')]}" data-f="opname.fisik.${b.k.replace(/\./g, '_')}" data-t=num></td></tr>`;
       })
       .join('');
     return `<h2>Stok (FIFO) &amp; opname</h2><div class=card><table><tr><th>Kode</th><th>Barang</th><th class=n>Stok sistem</th><th class=n>Nilai</th><th></th><th>Stok fisik</th></tr>${baris}<tr><th colspan=3>Nilai persediaan</th><th class=n>${rp(tn)}</th><th colspan=2></th></tr></table>
@@ -201,7 +201,7 @@ ${asal ? `<table><tr><th>Barang</th>${J ? '<th class=n>Harga jual</th>' : ''}<th
       item = [];
     S.barang.forEach((b) => {
       const v = f.fisik[b.k.replace(/\./g, '_')];
-      if (v !== undefined && v !== '') item.push({ k: b.k, fisik: v });
+      if (v !== undefined && v !== '') item.push(b.titipan ? { k: b.k, fisik: v, setor: b.setor } : { k: b.k, fisik: v });
     });
     if (!item.length) return U.toast('Isi stok fisik minimal satu barang.', true);
     if (U.simpanTx({ tgl: f.tgl, jenis: 'OPNAME', item })) {

@@ -215,6 +215,11 @@ ${S.pemasok
         return t.item.map((x) => x.k + ' fisik ' + qty(x.fisik)).join(', ');
       case 'SETOR':
         return rp(t.jumlah);
+      case 'TITIP':
+      case 'RTITIP':
+        return t.item.map((x) => x.k + ' ×' + qty(x.q)).join(', ');
+      case 'BAYAR_TITIP':
+        return rp(t.jumlah) + ' dari ' + t.dari;
       default:
         return '';
     }

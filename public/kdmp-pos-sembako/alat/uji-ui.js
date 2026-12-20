@@ -54,7 +54,7 @@ function berkasJurnal(b) { return b.bagian[0].isi.jurnal.length; }
     const kaki = () => js(`[].map.call(document.querySelectorAll('.kaki button'),function(b){return b.textContent}).join()`);
     const ikon = (t) => klik('tab', `[data-t="${t}"][data-nama]`);
     const judul = () => js(`[].map.call(document.querySelectorAll('#isi h2'),function(h){return h.textContent}).join()`);
-    await ok(ikon('Pembelian')); as.strictEqual(await js(`POS.u.pos()`), 'Pembelian'); as.strictEqual(await kaki(), 'Retur Pembelian,Stok & Opname');
+    await ok(ikon('Pembelian')); as.strictEqual(await js(`POS.u.pos()`), 'Pembelian'); as.strictEqual(await kaki(), 'Retur Pembelian,Stok & Opname,Konsinyasi');
     await ok(ikon('Kasir')); as.strictEqual(await js(`POS.u.pos()`), 'Kasir'); as.strictEqual(await kaki(), 'Retur Penjualan');
     await ok(ikon('Keuangan')); as.strictEqual(await js(`document.querySelectorAll('#isi section').length`), 2, 'tanpa template: satu peringatan + riwayat');
     await ok(ikon('Pengaturan')); as.strictEqual(await judul(), 'Data Master,Sinkron & Backup');
