@@ -149,7 +149,8 @@
   // gabung = semua formulir kelompok ditampilkan berurutan dalam satu halaman.
   const GRUP = [
     { nama: 'Penjualan', utama: 'Kasir', bawah: ['Retur Penjualan'] },
-    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname', 'Konsinyasi'] },
+    { nama: 'Barang', utama: 'Pembelian', bawah: ['Retur Pembelian', 'Stok & Opname'] },
+    { nama: 'Konsinyasi', utama: 'Konsinyasi', bawah: [] },
     { nama: 'Keuangan', utama: 'Keuangan', gabung: ['Piutang & Utang', 'Kas & Setoran', 'Riwayat Transaksi'] },
     { nama: 'Pengaturan', utama: 'Pengaturan', gabung: ['Data Master', 'Sinkron & Backup'] },
   ];
@@ -166,16 +167,17 @@
         .join('');
     }
     const bawah =
-      tab === g.utama
+      tab === g.utama && g.bawah.length
         ? `<div class="bar kaki">${g.bawah.map((t) => `<button class=x data-a="tab" data-t="${U.esc(t)}">${U.esc(t)}</button>`).join('')}</div>`
         : '';
     return (R[tab] ? R[tab]() : '') + bawah;
   };
   let tab = null;
-  // Ikon garis sederhana: keranjang, kardus, dompet, roda gigi
+  // Ikon garis sederhana: keranjang, kardus, label harga (titipan), dompet, roda gigi
   const IKON = {
     Penjualan: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
     Barang: '<path d="M12 3l9 4.5v9L12 21l-9-4.5v-9zM3 7.5l9 4.5 9-4.5M12 12v9"/>',
+    Konsinyasi: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
     Keuangan: '<path d="M3 7h18v13H3zM3 7l13-4v4M16 13.5h2"/>',
     Pengaturan:
       '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
