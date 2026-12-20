@@ -40,7 +40,7 @@ const ctx = { unit: 'Sembako', rows, barang, mutasi, impor: {}, templatDikenal: 
     { d: '2027-01-05', no: 'POS-20270105-BELI-001', k: 'BRS-5KG', j: 'Masuk', q: 30, h: 66000, nilai: 1980000, ket: '' },
     { d: '2027-01-05', no: 'POS-20270105-JUAL', k: 'BRS-5KG', j: 'Keluar', q: 28, h: 62000, nilai: 1736000, ket: '' }
   ];
-  const pos = { app: 'kdmp-pos-data', versi: 1, idBatch: 'B1', idTemplat: 'T1', unit: 'Sembako', dibuat: '2027-01-06T07:45:00+07:00', periode: { dari: '2027-01-05', sampai: '2027-01-05' }, jurnal, mutasiStok: ms, barangBaru: [],
+  const pos = { app: 'kdmp-pos-data', versi: 2, idBatch: 'B1', idTemplat: 'T1', unit: 'Sembako', dibuat: '2027-01-06T07:45:00+07:00', periode: { dari: '2027-01-05', sampai: '2027-01-05' }, jurnal, mutasiStok: ms, barangBaru: [],
     kontrol: { jumlahJurnal: 9, jumlahMutasi: 2, totalDebit: 5716000, totalKredit: 5716000, saldoAkhir: { '1.1.1.01': 16500000, '1.1.1.02': 5300000, '1.1.2.01': 2600000, '1.1.4.02': 4004000, '2.1.3.01': 2780000 } } };
   pos.kontrol.checksum = await P.hitungChecksum(jurnal, ms, []);
   let v = await P.validasiData(pos, ctx);
@@ -73,5 +73,7 @@ const ctx = { unit: 'Sembako', rows, barang, mutasi, impor: {}, templatDikenal: 
   x = salin(); x.jurnal.push(J('POS-20270105-SETOR', '1.1.1.02 Kas di Bank BRI', 100000, 0, 'Setoran'), J('POS-20270105-SETOR', '1.1.1.01 Kas Tunai', 0, 100000, 'Setoran'));
   x.kontrol.jumlahJurnal = 11; x.kontrol.totalDebit += 100000; x.kontrol.totalKredit += 100000; x.kontrol.checksum = await P.hitungChecksum(x.jurnal, x.mutasiStok, []);
   v = await P.validasiData(x, ctx); as.ok(!v.peringatan.some((w) => w.kode === 'KOMPONEN'), JSON.stringify(v.peringatan));
+  x = salin(); x.versi = 1; v = await P.validasiData(x, ctx); as.ok(v.galat.some((g) => g.kode === 'VERSI'), 'berkas versi lama ditolak');
+  as.strictEqual(P.VERSI, 2);
   console.log('uji kontrak POS lolos');
 })().catch((e) => { console.error('GAGAL', e); process.exit(1); });

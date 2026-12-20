@@ -11,7 +11,7 @@ Ada tiga IndexedDB yang terpisah. Tidak ada server dan tidak ada kode yang memba
 | Aplikasi | Database | Isi simpanan | Enkripsi | Berkas kode |
 | --- | --- | --- | --- | --- |
 | KDMP Akuntansi | `kdmp_akuntansi`, store `s` berisi `{k, v, t}` | kunci `meta`, `coa`, `units_custom`, `acuan`, `d_<unit>`, `snap_<unit>_<waktu>`, `lastexp_<unit>`, `lastbak` | `d_*` dan `snap_*` terenkripsi (AES-GCM, kunci dari sandi unit atau sandi Admin). `acuan`, `coa`, dan `units_custom` terbuka | `storage/kv.js`, `app/simpan.js`, `app/sesi.js` |
-| POS Sembako | `kdmp_pos_sembako`, store `s`, satu rekaman `state` | `tpl, barang, pelanggan, pemasok, tx, seq, versi, rev, acuan, posisiSaldoAwal` | tidak ada, POS tidak memakai sandi | `src/js/simpan.js` |
+| POS Sembako | `kdmp_pos_sembako`, store `s`, satu rekaman `state` | `tpl, barang, pelanggan, pemasok, penitip, tx, seq, versi, rev, acuan, posisiSaldoAwal` | tidak ada, POS tidak memakai sandi | `src/js/simpan.js` |
 | USP | `kdmp-usp`, store `kv`, satu rekaman `data` | `anggota, pinjaman, trx, tutup, batch, audit, seq, template, param, saldoAwal, berjangka, rev, acuan` | seluruh rekaman terenkripsi (AES-GCM, PBKDF2 200.000 iterasi), satu sandi per basis data | `src/simpan.js`, `src/layanan.js` |
 
 ### KDMP Akuntansi memuat beberapa pemilik data
@@ -46,7 +46,7 @@ POS (`state`):
 - `pelanggan`: `{id, nama, anggota (benar/salah), noAnggota, anggotaId (opsional), saldoAwal}`. `anggotaId` merujuk `anggotaRingkas`; bila ada, `anggota` dan `noAnggota` disegarkan dari rujukan itu.
 - `anggotaRingkas`: `[{id, no, nama, status}]`, salinan bagian `anggota.ringkas` dari USP (tanpa alamat dan telepon). Masuk lewat impor berkas `kdmp-db`; `acuan.usp` mencatat rev dan asalnya.
 - `pemasok`: `{id, nama, akun, saldoAwal}`.
-- `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR. Id transaksi, pelanggan, dan pemasok baru berupa UUID (`POS.mesin.idUnik`); data lama berid `t1`, `p1`, `s1` tetap sah dan `urut` hanya penghitung lokal.
+- `tx`: jenis JUAL, PELUNASAN, BELI, BAYAR, RJUAL, RBELI, OPNAME, SETOR, TITIP, RTITIP, BAYAR_TITIP (tiga terakhir untuk konsinyasi; barang titipan bertanda `titipan:true`, `penitip`, `setor`, dan tidak masuk FIFO/persediaan). Id transaksi, pelanggan, dan pemasok baru berupa UUID (`POS.mesin.idUnik`); data lama berid `t1`, `p1`, `s1` tetap sah dan `urut` hanya penghitung lokal.
 - `tpl`: template aktif. Jurnal dan mutasi stok POS **tidak disimpan**; keduanya dihitung dari `tx` oleh `mesin.hitung`.
 
 ## 2. Siapa menulis dan siapa membaca (kode sekarang)

@@ -21,6 +21,8 @@ POS dan USP tidak menulis langsung ke KDMP Akuntansi. Data berpindah lewat berka
 
 Backup lengkap POS dan USP hanya untuk Restore di aplikasi masing-masing. USP mengenkripsinya dan Akuntansi tidak bisa mengimpornya.
 
+POS juga menangani **konsinyasi**: barang titipan tidak dijurnal saat diterima, hanya saat terjual (utang kepada penitip + pendapatan komisi), dan pembayaran ke penitip adalah transaksi tersendiri. Kontrak POS ↔ Akuntansi kini versi 2.
+
 Yang masuk KDMP Akuntansi adalah **jurnal** (ringkasan per jenis transaksi per hari, mis. `USP-20270105-SIMPAN`), bukan transaksi satu per satu. Rincian per anggota tetap di aplikasi unit.
 
 ## Akuntansi punya buku untuk tiap unit

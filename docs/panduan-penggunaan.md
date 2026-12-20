@@ -140,9 +140,11 @@ POS tidak memakai kata sandi, jadi batasi siapa yang boleh memakai perangkatnya.
 | Bayar utang | Piutang & Utang | Pilih pemasok → isi jumlah dan sumber dana → **Simpan** |
 | Hitung stok | Stok & Opname | Isi stok fisik → **Simpan opname** |
 | Setor ke bank | Kas | Isi jumlah → **Simpan setoran** |
+| Barang titipan (konsinyasi) | Barang → Konsinyasi | Daftarkan penitip → **Terima titipan** (tanpa jurnal) → jual lewat Kasir seperti biasa → **Bayar penitip** kapan saja (boleh sebagian) |
 
 Hal yang perlu diketahui:
 
+- **Konsinyasi:** barang titipan punya *harga setor* tetap. Saat terjual, kas masuk penuh, sebesar harga setor menjadi utang kepada penitip, selisihnya menjadi pendapatan komisi. Harga jual di bawah harga setor ditolak. Titipan tidak masuk persediaan; selisih opname titipan ditanggung koperasi. Retur ke penitip tidak dijurnal. Bendahara perlu template dari Akuntansi versi terbaru (kontrak versi 2); berkas lama ditolak.
 - Total pembayaran harus sama dengan total belanja. Catat tunai sebesar total, bukan uang yang diterima sebelum kembalian.
 - Penjualan kredit hanya untuk pelanggan terdaftar. Tanpa nama pelanggan dianggap non-anggota.
 - Transaksi yang membuat stok minus ditolak. Catat pembelian lebih dulu.

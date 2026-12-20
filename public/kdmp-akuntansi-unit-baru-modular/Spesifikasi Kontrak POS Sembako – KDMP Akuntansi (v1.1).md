@@ -36,7 +36,7 @@ Template memberi POS daftar akun, barang, stok awal, dan pemetaan akun, sehingga
 | Field | Tipe | Isi |
 | --- | --- | --- |
 | `app` | teks | Selalu `kdmp-pos-template` |
-| `versi` | angka bulat | Versi kontrak, saat ini `1` |
+| `versi` | angka bulat | Versi kontrak, saat ini `2` (naik dari 1 karena konsinyasi) |
 | `idTemplat` | teks (UUID) | Dibuat baru pada setiap ekspor; dikirim kembali oleh POS di setiap data POS |
 | `dibuat` | teks ISO | Waktu ekspor, dengan zona waktu |
 | `unit` | teks | Kode unit, mis. `Sembako` |
@@ -66,7 +66,7 @@ Berkas ini membawa jurnal dan mutasi stok satu rentang tanggal. Nama berkas: `KD
 | Field | Tipe | Isi |
 | --- | --- | --- |
 | `app` | teks | Selalu `kdmp-pos-data` |
-| `versi` | angka bulat | `1` |
+| `versi` | angka bulat | `2` |
 | `idBatch` | teks (UUID) | Dibuat baru pada setiap ekspor |
 | `idTemplat` | teks | `idTemplat` dari template yang dipakai POS |
 | `unit` | teks | Harus sama dengan unit yang sedang login di KDMP Akuntansi |
@@ -107,6 +107,8 @@ POS membuat jurnal harian ringkas per jenis transaksi. Satu No Bukti adalah satu
 | `utangUsaha` | 2.1.3.01 Utang Usaha (akun per pemasok, mis. 2.1.3.02, boleh dipilih di POS) |
 | `selisihOpnameKurang` | 6.1.9.12 Beban Kerugian Penjualan |
 | `selisihOpnameLebih` | 4.1.9.02 Pendapatan Lainnya |
+| `utangPenitip` | 2.1.3.06 Utang kepada Penitip (Konsinyasi) |
+| `komisi` | 4.1.1.02 Pendapatan Komisi Konsinyasi |
 
 Akun persediaan tidak ada di `pemetaan`: tiap barang membawa akunnya sendiri (`barang.akun`), dan baris persediaan dikelompokkan per akun.
 
@@ -129,6 +131,19 @@ Aturan arus kas (mengikuti perilaku KDMP Akuntansi saat ini):
 - Retur penjualan tunai tidak punya aturan otomatis (akun lawannya pendapatan), jadi `kom` diisi eksplisit pada baris kas keluar.
 - Penjualan ke anggota dan non-anggota dipisah menjadi dua baris kas, masing-masing dengan `kom` sendiri.
 - Baris HPP sama dengan jumlah baris persediaan yang sudah dibulatkan, supaya jurnal tetap seimbang.
+
+## Konsinyasi (titip jual), kontrak versi 2
+
+Barang titipan tidak masuk jurnal saat diterima atau diretur ke penitip (`TITIP`, `RTITIP` tidak menghasilkan jurnal). Jurnal baru muncul saat barang terjual. Barang titipan tidak masuk FIFO, HPP, persediaan, `mutasiStok`, maupun `barangBaru`.
+
+| Kode | Jurnal |
+| --- | --- |
+| `JUAL` (bagian titipan) | Debit Kas/bank/piutang sebesar harga jual penuh. Kredit `utangPenitip` sebesar harga setor × jumlah, dan `komisi` sebesar sisanya. Bagian non-titipan tetap ke `penjualan`, HPP, dan persediaan. |
+| `RJUAL` (titipan) | Kebalikan: Debit `utangPenitip` dan `komisi`, Kredit kas/bank/piutang. |
+| `BAYAR_TITIP` | Debit `utangPenitip`, Kredit kas/bank. No Bukti `POS-<tgl>-BAYARTITIP`. Komponen arus kas sama dengan pembayaran utang pemasok. |
+| `OPNAME` (kurang, titipan) | Debit 6.1.9.12, Kredit `utangPenitip` (koperasi menanggung selisih). No Bukti `POS-<tgl>-OPTITIP`. Selisih lebih tidak dijurnal. |
+
+Harga jual di bawah harga setor ditolak. Template tanpa `pemetaan.utangPenitip` dan `pemetaan.komisi` ditolak POS. Berkas dengan `versi` selain 2 ditolak dengan kode galat `VERSI`. Rancangan lengkap: `docs/rancangan-konsinyasi-pos.md`.
 
 ## Aturan FIFO dan mutasi stok
 
@@ -198,7 +213,7 @@ Cara memakainya:
 - Jumlah baris, total debit/kredit, dan checksum yang tidak cocok adalah galat: berkas rusak atau diubah.
 - `saldoAkhir` dibandingkan dengan saldo Buku Besar pada `periode.sampai` setelah impor disimulasikan. Selisih hanya peringatan, karena Buku Besar juga memuat jurnal manual yang tidak berasal dari POS.
 
-Checksum hanya mendeteksi kerusakan atau perubahan yang tidak disengaja. Ia tidak membuktikan siapa pembuat berkas, karena tidak ada kunci rahasia bersama. Bila nanti perlu, versi 2 bisa memakai HMAC dengan kode integrasi yang sama di kedua aplikasi.
+Checksum hanya mendeteksi kerusakan atau perubahan yang tidak disengaja. Ia tidak membuktikan siapa pembuat berkas, karena tidak ada kunci rahasia bersama. Bila nanti perlu, versi berikutnya bisa memakai HMAC dengan kode integrasi yang sama di kedua aplikasi.
 
 ## Contoh JSON
 
@@ -209,7 +224,7 @@ Contoh berikut dipersingkat (berkas asli memuat seluruh COA dan 21 komponen arus
 ```json
 {
   "app": "kdmp-pos-template",
-  "versi": 1,
+  "versi": 2,
   "idTemplat": "b3f1c2a0-7d4e-4c55-9a10-2f6e8d1b7c33",
   "dibuat": "2027-01-02T08:30:00+07:00",
   "unit": "Sembako",
@@ -255,7 +270,7 @@ Contoh berikut dipersingkat (berkas asli memuat seluruh COA dan 21 komponen arus
 ```json
 {
   "app": "kdmp-pos-data",
-  "versi": 1,
+  "versi": 2,
   "idBatch": "7e0a9d52-3c1b-4f6a-8b27-c41d90e5a6f8",
   "idTemplat": "b3f1c2a0-7d4e-4c55-9a10-2f6e8d1b7c33",
   "unit": "Sembako",
