@@ -62,6 +62,17 @@ with sync_playwright() as p:
     ak = pg.evaluate("POS.u.hasil().jurnal.map(r => r.ak.split(' ')[0]).filter((v, i, a) => a.indexOf(v) === i)")
     assert '2.1.3.06' in ak and '4.1.1.02' in ak, ak
     assert pg.evaluate("POS.u.hasil().galat.length") == 0
+    # ganti nama dan hapus penitip
+    pg.evaluate("POS.u.pergi('Konsinyasi')"); pg.wait_for_selector('text=Konsinyasi (barang titipan)'); halaman()
+    pg.on('dialog', lambda d: d.accept('Pak Budi Baru') if d.type == 'prompt' else d.accept())
+    pg.click('[data-a="titip.ganti"] >> nth=0'); pg.wait_for_timeout(300)
+    assert 'Pak Budi Baru' in pg.evaluate("POS.S.penitip.map(p => p.nama).join('|')")
+    pg.click('[data-a="titip.hapusP"] >> nth=0'); pg.wait_for_timeout(300)
+    assert pg.evaluate("POS.S.penitip.length") == 2, 'penitip terpakai tidak boleh terhapus'
+    pg.fill('[data-f="titip.nama"]', 'Kosong'); pg.dispatch_event('[data-f="titip.nama"]', 'change'); pg.click('[data-a="titip.tambahP"]'); pg.wait_for_timeout(300)
+    n = pg.evaluate("POS.S.penitip.length")
+    pg.click('[data-a="titip.hapusP"] >> nth=%d' % (n - 1)); pg.wait_for_timeout(300)
+    assert pg.evaluate("POS.S.penitip.length") == n - 1
     # backup memuat penitip
     assert pg.evaluate("JSON.parse(JSON.stringify(POS.S)).penitip.length") == 2
     b.close()
